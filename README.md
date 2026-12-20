@@ -6,7 +6,7 @@
 
 **Your Android phone becomes a low-latency Bluetooth HID gamepad — drawn in Rust, owned by you.**
 
-[![Latest release](https://img.shields.io/badge/release-v9.0--rust-6C5CE7?style=for-the-badge&logo=github)](https://github.com/mdc385/Controlatron/releases/tag/v9.0-rust)
+[![Latest release](https://img.shields.io/badge/release-v9.1--rust-6C5CE7?style=for-the-badge&logo=github)](https://github.com/mdc385/Controlatron/releases/tag/v9.1-rust)
 [![Platform](https://img.shields.io/badge/Android-10%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white)](#-download)
 [![Engine](https://img.shields.io/badge/engine-Rust%20%C2%B7%20tiny--skia%20%C2%B7%20rustybuzz-FF7043?style=for-the-badge&logo=rust&logoColor=white)](docs/ARCHITECTURE.md)
 [![Languages](https://img.shields.io/badge/languages-9-00B894?style=for-the-badge&logo=googletranslate&logoColor=white)](#-languages)
@@ -33,7 +33,7 @@
 </tr>
 <tr>
 <td align="center"><img src="docs/images/screenshots/languages.png" alt="Language grid" width="420" /><br/><b>🌍 Languages</b><br/><sub>9 languages including full Arabic RTL</sub></td>
-<td align="center"><img src="docs/images/screenshots/system.png" alt="System tab" width="420" /><br/><b>⚙️ System</b><br/><sub>Startup, haptics, about and ownership</sub></td>
+<td align="center"><img src="docs/images/screenshots/system.png" alt="System tab" width="420" /><br/><b>⚙️ System</b><br/><sub>Startup, profiles, about and ownership</sub></td>
 </tr>
 </table>
 </div>
@@ -96,10 +96,11 @@ splash screen.
 </td>
 <td valign="top">
 
-### 🔒 Private by design
-No INTERNET permission, no accounts, no analytics, no ads, no telemetry.
-Settings stay in the app's private folder. Source available — not for
-resale.
+### 🔄 Automatic updates
+When a new version is published on GitHub Releases, an **Update** row
+appears in Settings → System — no pop-up interrupts play. One tap
+downloads the APK that matches the installed build (universal, arm64 or
+armv7), opens the Android installer and reopens the app after the update.
 
 </td>
 </tr>
@@ -109,14 +110,14 @@ resale.
 
 ## 📥 Download
 
-Get the latest APKs from the [**v9.0-rust release**](https://github.com/mdc385/Controlatron/releases/tag/v9.0-rust).
+Get the latest APKs from the [**v9.1-rust release**](https://github.com/mdc385/Controlatron/releases/tag/v9.1-rust).
 Every release ships **three APKs**:
 
 | APK | Native libraries | Use it on |
 | --- | --- | --- |
-| [**Controlatron-Rust-v9.0.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.0-rust/Controlatron-Rust-v9.0.apk) | `arm64-v8a` + `armeabi-v7a` + `x86_64` | Any phone or emulator — **recommended** |
-| [**Controlatron-Rust-v9.0-arm64.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.0-rust/Controlatron-Rust-v9.0-arm64.apk) | `arm64-v8a` | Modern 64-bit phones (smaller download) |
-| [**Controlatron-Rust-v9.0-armv7.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.0-rust/Controlatron-Rust-v9.0-armv7.apk) | `armeabi-v7a` | Older 32-bit phones |
+| [**Controlatron-Rust-v9.1.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.1-rust/Controlatron-Rust-v9.1.apk) | `arm64-v8a` + `armeabi-v7a` + `x86_64` | Any phone or emulator — **recommended** |
+| [**Controlatron-Rust-v9.1-arm64.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.1-rust/Controlatron-Rust-v9.1-arm64.apk) | `arm64-v8a` | Modern 64-bit phones (smaller download) |
+| [**Controlatron-Rust-v9.1-armv7.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.1-rust/Controlatron-Rust-v9.1-armv7.apk) | `armeabi-v7a` | Older 32-bit phones |
 
 Each APK is signed (v1 + v2 + v3) with the Controlatron release key and
 aligned with `zipalign -P 16`.
@@ -163,6 +164,27 @@ console-style device that accepts Bluetooth HID controllers.
   a **Test vibration** button.
 - 8 game presets: Default, FPS, Racing, Casual, Fighting, Retro, MOBA,
   Platformer.
+
+### 🔄 Updates
+- Quiet check on each app start against the latest GitHub release; a
+  failed check never interrupts.
+- Settings → System shows **Update available** with the new version and
+  the APK type (`universal`, `arm64` or `armv7`).
+- The app detects which APK is installed now (universal, arm64-only or
+  armv7-only) and downloads the same type for the new version.
+- Download progress is shown in the row. When the file is ready, Android
+  asks you to confirm the install. After the install the app reopens by
+  itself.
+- **Check for updates** re-checks at any time; **Up to date** means you
+  have the newest release.
+- Before the first update the row may ask for **Install unknown apps** and
+  **Display over other apps**. Android needs both: the first to start the
+  install, the second to let Controlatron reopen itself after the update.
+  The app does not draw anything over other apps.
+
+<div align="center">
+<img src="docs/images/screenshots/update.png" alt="Update row in Settings" width="640" />
+</div>
 
 ### ⚙️ System
 - 9 languages with instant switching and full RTL for Arabic.
@@ -272,9 +294,9 @@ The script compiles the Rust crate for three ABIs, compiles
 packs, aligns (`zipalign -P 16`), signs and verifies three APKs in
 `release/`:
 
-- `Controlatron-Rust-v9.0.apk` (universal)
-- `Controlatron-Rust-v9.0-arm64.apk`
-- `Controlatron-Rust-v9.0-armv7.apk`
+- `Controlatron-Rust-v9.1.apk` (universal)
+- `Controlatron-Rust-v9.1-arm64.apk`
+- `Controlatron-Rust-v9.1-armv7.apk`
 
 No Gradle is used.
 
@@ -282,10 +304,17 @@ No Gradle is used.
 
 ## 🔐 Privacy and security
 
-- **No network code.** The app does not request the INTERNET permission.
+- **Network only for updates.** The app contacts `api.github.com` to read
+  the latest release and downloads the official APK from `github.com`.
+  It has no other network code.
 - **No accounts, ads, analytics or trackers.**
-- **Local data only.** Settings are saved in the app's private data folder
+- **Local settings.** Settings are saved in the app's private data folder
   (`controlatron-rust.cfg`).
+- **Android installer and reopen permissions.** `REQUEST_INSTALL_PACKAGES` is
+  used only to hand the downloaded official update to Android's installer
+  (Android always asks you to confirm). `SYSTEM_ALERT_WINDOW` ("Display over
+  other apps") is used only so Android allows Controlatron to reopen itself
+  after the update; the app does not draw overlays.
 - **No secrets in the repository.** Keystores, passwords and personal paths
   are excluded; see [SECURITY.md](SECURITY.md).
 
@@ -326,5 +355,5 @@ this project belong to Mouhamed Dhia Chemkhi (Xoventic).
 ---
 
 <div align="center">
-<sub>Controlatron v9.0-rust · Made with Rust · <a href="README.ar.md">اقرأ بالعربية</a></sub>
+<sub>Controlatron v9.1-rust · Made with Rust · <a href="README.ar.md">اقرأ بالعربية</a></sub>
 </div>

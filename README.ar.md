@@ -6,7 +6,7 @@
 
 **حوّل هاتف أندرويد إلى يد تحكم ألعاب Bluetooth HID سريعة الاستجابة — مكتوبة بلغة Rust ومملوكة لك.**
 
-[![آخر إصدار](https://img.shields.io/badge/release-v9.0--rust-6C5CE7?style=for-the-badge&logo=github)](https://github.com/mdc385/Controlatron/releases/tag/v9.0-rust)
+[![آخر إصدار](https://img.shields.io/badge/release-v9.1--rust-6C5CE7?style=for-the-badge&logo=github)](https://github.com/mdc385/Controlatron/releases/tag/v9.1-rust)
 [![المنصة](https://img.shields.io/badge/Android-10%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white)](#-التحميل)
 [![المحرك](https://img.shields.io/badge/engine-Rust%20%C2%B7%20tiny--skia%20%C2%B7%20rustybuzz-FF7043?style=for-the-badge&logo=rust&logoColor=white)](docs/ARCHITECTURE.md)
 [![اللغات](https://img.shields.io/badge/languages-9-00B894?style=for-the-badge&logo=googletranslate&logoColor=white)](#-اللغات)
@@ -96,9 +96,11 @@
 </td>
 <td valign="top">
 
-### 🔒 خصوصية بالتصميم
-بدون إذن الإنترنت، وبدون حسابات، وبدون تحليلات، وبدون إعلانات. تُحفظ
-الإعدادات في مجلد التطبيق الخاص فقط. الكود متاح — وغير مسموح بإعادة بيعه.
+### 🔄 تحديث تلقائي
+عند نشر إصدار جديد على GitHub Releases يظهر صف **التحديث** في الإعدادات ←
+النظام — بدون أي نافذة تقاطع اللعب. بلمسة واحدة ينزّل التطبيق ملف APK
+المطابق للنسخة المثبّتة (شامل أو arm64 أو armv7)، ويفتح مثبّت أندرويد،
+ويعيد فتح التطبيق بعد التحديث.
 
 </td>
 </tr>
@@ -108,14 +110,14 @@
 
 ## 📥 التحميل
 
-احصل على أحدث ملفات APK من [**إصدار v9.0-rust**](https://github.com/mdc385/Controlatron/releases/tag/v9.0-rust).
+احصل على أحدث ملفات APK من [**إصدار v9.1-rust**](https://github.com/mdc385/Controlatron/releases/tag/v9.1-rust).
 كل إصدار يتضمّن **ثلاثة ملفات APK**:
 
 | الملف | المكتبات الأصلية | يُستخدم على |
 | --- | --- | --- |
-| [**Controlatron-Rust-v9.0.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.0-rust/Controlatron-Rust-v9.0.apk) | `arm64-v8a` + `armeabi-v7a` + `x86_64` | كل الهواتف والمحاكيات — **موصى به** |
-| [**Controlatron-Rust-v9.0-arm64.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.0-rust/Controlatron-Rust-v9.0-arm64.apk) | `arm64-v8a` | الهواتف الحديثة 64-بت (حجم أصغر) |
-| [**Controlatron-Rust-v9.0-armv7.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.0-rust/Controlatron-Rust-v9.0-armv7.apk) | `armeabi-v7a` | الهواتف القديمة 32-بت |
+| [**Controlatron-Rust-v9.1.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.1-rust/Controlatron-Rust-v9.1.apk) | `arm64-v8a` + `armeabi-v7a` + `x86_64` | كل الهواتف والمحاكيات — **موصى به** |
+| [**Controlatron-Rust-v9.1-arm64.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.1-rust/Controlatron-Rust-v9.1-arm64.apk) | `arm64-v8a` | الهواتف الحديثة 64-بت (حجم أصغر) |
+| [**Controlatron-Rust-v9.1-armv7.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.1-rust/Controlatron-Rust-v9.1-armv7.apk) | `armeabi-v7a` | الهواتف القديمة 32-بت |
 
 كل ملف موقّع (v1 + v2 + v3) بمفتاح إصدار Controlatron ومُحاذى بـ
 `zipalign -P 16`.
@@ -162,6 +164,26 @@
   **اختبار الاهتزاز**.
 - 8 إعدادات ألعاب جاهزة: Default وFPS وRacing وCasual وFighting وRetro
   وMOBA وPlatformer.
+
+### 🔄 التحديثات
+- تحقق صامت عند كل تشغيل للتطبيق من أحدث إصدار على GitHub؛
+  فشل التحقق لا يقاطع المستخدم أبدًا.
+- الإعدادات ← النظام يعرض **يتوفر تحديث** مع الإصدار الجديد ونوع الملف
+  (`universal` أو `arm64` أو `armv7`).
+- يكتشف التطبيق نوع APK المثبّت حاليًا (شامل أو arm64 فقط أو armv7 فقط)
+  وينزّل نفس النوع للإصدار الجديد.
+- تظهر نسبة التنزيل في الصف. عند جاهزية الملف يطلب أندرويد تأكيد التثبيت.
+  وبعد التثبيت يعيد التطبيق فتح نفسه تلقائيًا.
+- **التحقق من التحديثات** يعيد الفحص في أي وقت؛ **محدّث** تعني أن لديك
+  أحدث إصدار.
+- قبل أول تحديث قد يطلب الصف **تثبيت تطبيقات غير معروفة** و**العرض فوق
+  التطبيقات الأخرى**. يحتاج أندرويد إلى الإذنين: الأولى لبدء التثبيت،
+  والثانية ليسمح لـ Controlatron بإعادة فتح نفسه بعد التحديث. التطبيق لا
+  يرسم أي شيء فوق التطبيقات الأخرى.
+
+<div align="center">
+<img src="docs/images/screenshots/update.png" alt="صف التحديث في الإعدادات" width="640" />
+</div>
 
 ### ⚙️ النظام
 - 9 لغات مع تبديل فوري ودعم كامل للعربية من اليمين إلى اليسار.
@@ -253,9 +275,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File app\build.ps1
 `javac` + `d8`، ويربط الموارد عبر `aapt2`، ثم يحزم ويحاذي (`zipalign -P 16`)
 ويوقّع ويتحقق من ثلاثة ملفات APK في مجلد `release/`:
 
-- `Controlatron-Rust-v9.0.apk` (شامل)
-- `Controlatron-Rust-v9.0-arm64.apk`
-- `Controlatron-Rust-v9.0-armv7.apk`
+- `Controlatron-Rust-v9.1.apk` (شامل)
+- `Controlatron-Rust-v9.1-arm64.apk`
+- `Controlatron-Rust-v9.1-armv7.apk`
 
 بدون Gradle.
 
@@ -263,10 +285,16 @@ powershell -NoProfile -ExecutionPolicy Bypass -File app\build.ps1
 
 ## 🔐 الخصوصية والأمان
 
-- **بدون أي اتصال بالإنترنت.** التطبيق لا يطلب إذن الإنترنت.
+- **الشبكة للتحديثات فقط.** يتصل التطبيق بـ `api.github.com` لقراءة أحدث
+  إصدار وينزّل ملف APK الرسمي من `github.com`. لا يوجد أي اتصال آخر.
 - **بدون حسابات أو إعلانات أو تحليلات أو متتبّعات.**
-- **بيانات محلية فقط.** تُحفظ الإعدادات في مجلد التطبيق الخاص
+- **إعدادات محلية.** تُحفظ الإعدادات في مجلد التطبيق الخاص
   (`controlatron-rust.cfg`).
+- **إذنا المثبّت وإعادة الفتح.** يُستخدم `REQUEST_INSTALL_PACKAGES` فقط
+  لتسليم التحديث الرسمي المنزَّل إلى مثبّت أندرويد (يطلب أندرويد التأكيد
+  دائمًا). ويُستخدم `SYSTEM_ALERT_WINDOW` («العرض فوق التطبيقات الأخرى»)
+  فقط ليسمح أندرويد لـ Controlatron بإعادة فتح نفسه بعد التحديث؛ التطبيق
+  لا يرسم أي نوافذ فوق التطبيقات.
 - **بدون أسرار في المستودع.** تُستثنى المفاتيح وكلمات المرور والمسارات
   الشخصية؛ راجع [SECURITY.md](SECURITY.md).
 
@@ -307,7 +335,7 @@ Chemkhi (Xoventic). جميع الحقوق محفوظة.
 ---
 
 <div align="center">
-<sub>Controlatron v9.0-rust · صُنع بلغة Rust · <a href="README.md">Read in English</a></sub>
+<sub>Controlatron v9.1-rust · صُنع بلغة Rust · <a href="README.md">Read in English</a></sub>
 </div>
 
 </div>

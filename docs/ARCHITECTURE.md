@@ -18,12 +18,16 @@ NativeActivity (android-activity crate)
           ├── text.rs     rustybuzz shaping + fontdue rasterization
           ├── input.rs    touch ownership and hit tests
           ├── hid.rs      7-byte report encoder
-          ├── config.rs   settings, themes, presets, cfg file
-          └── i18n.rs     9-language string table
-                 │ JNI (ClassLoader -> HidBridge)
+            ├── config.rs   settings, themes, presets, cfg file
+  ├── update.rs   GitHub update state (check, download, install)
+  └── i18n.rs     9-language string table
+                 │ JNI (ClassLoader)
                  ▼
           HidBridge.java (classes.dex)
-             └── BluetoothHidDevice: registerApp, connect, sendReport, rumble
+             ├── BluetoothHidDevice: registerApp, connect, sendReport, rumble
+          UpdateBridge.java (classes.dex)
+             ├── GET releases/latest, pick APK by installed ABI, download
+             └── PackageInstaller session -> UpdateActivity -> relaunch
 ```
 
 ## Source modules (`app/controlatron/src`)
@@ -41,6 +45,7 @@ NativeActivity (android-activity crate)
 | `hid.rs` | Encodes the frozen 7-byte report: buttons, hat, axes with deadzone + curve, swaps |
 | `platform.rs` | Immersive fullscreen through JNI (WindowInsetsController, cutout mode, legacy fallback) |
 | `i18n.rs` | String table for Arabic, English, Chinese, Spanish, French, German, Portuguese, Russian, Turkish |
+| `update.rs` | JNI wrapper for `UpdateBridge`: update state, version, progress and APK type shown in Settings → System |
 
 ## Rendering pipeline
 
@@ -81,10 +86,39 @@ NativeActivity (android-activity crate)
 - Rust maps pad state to report bits in `hid.rs` (same bit layout and axis
   math as the original Java v8.1 design).
 
+## In-app update
+
+- `UpdateBridge.java` runs a quiet check on each app start against
+  `api.github.com/repos/mdc385/Controlatron/releases/latest`.
+- It compares the release tag with the installed `versionName` by number.
+  If the release is newer, it reads the installed APK's `lib/` entries to
+  see which build this phone has:
+  - `lib/arm64-v8a/` and `lib/armeabi-v7a/` -> universal APK
+  - only `lib/arm64-v8a/` -> `-arm64.apk`
+  - only `lib/armeabi-v7a/` -> `-armv7.apk`
+- The Settings → System row shows `Update available <tag> · <type>`.
+- On tap, the bridge checks the `REQUEST_INSTALL_PACKAGES` permission
+  (opens Android's "Install unknown apps" screen for the app if needed) and
+  the `SYSTEM_ALERT_WINDOW` permission (opens "Display over other apps";
+  Android 15+ needs it because the app process is gone when the install
+  ends and background activity starts are blocked), downloads the chosen APK
+  to the app cache with progress, checks the size, and commits a
+  `PackageInstaller` session.
+- The session status receiver is an invisible `UpdateActivity` (activity
+  PendingIntent). Android 10+ blocks activity starts from background
+  broadcasts, but the installer is on screen when it sends this
+  PendingIntent (the creator opts in with
+  `setPendingIntentCreatorBackgroundActivityStartMode`), so the activity may
+  start: it opens Android's confirmation dialog (`STATUS_PENDING_USER_ACTION`),
+  records failures, and relaunches Controlatron after the install
+  (`STATUS_SUCCESS`). The relaunch on `STATUS_SUCCESS` relies on the granted
+  `SYSTEM_ALERT_WINDOW` permission on Android 15+.
+
 ## Storage
 
 Settings live in the app's private files folder as a plain key=value file
-(`controlatron-rust.cfg`). No database, no network, no account.
+(`controlatron-rust.cfg`). The updater keeps the last check time in a small
+private SharedPreferences file. No database, no account.
 
 ## Build pipeline (`app/build.ps1`)
 

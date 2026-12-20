@@ -21,8 +21,18 @@ This repository is public and contains no secrets:
 - No personal computer paths, usernames or machine-specific folders are
   committed. Build scripts find the Android SDK, NDK and JDK from
   environment variables or standard install locations.
-- No telemetry, analytics, ads, trackers or third-party network calls exist
-  in the app. Controlatron has no INTERNET permission.
+
+## App network use and privacy
+
+- No telemetry, analytics, ads, trackers or crash reporters exist in the app.
+- The only network use is the update check: the app reads
+  `https://api.github.com/repos/mdc385/Controlatron/releases/latest`, and
+  when you tap the update row it downloads the official APK from
+  `https://github.com/mdc385/Controlatron/releases/...`.
+- Update downloads are verified by size and installed by Android's
+  `PackageInstaller`. Android shows the install confirmation and checks the
+  APK signature (it must match the installed Controlatron key).
+- Settings are stored only in the app's private data folder.
 
 ## App permissions
 
@@ -31,10 +41,12 @@ This repository is public and contains no secrets:
 | `BLUETOOTH_CONNECT`, `BLUETOOTH_ADVERTISE` (Android 12+) | Register and run the Bluetooth HID device |
 | `BLUETOOTH`, `BLUETOOTH_ADMIN` (Android 11 and older) | Same, older permission model |
 | `VIBRATE` | Haptic feedback and rumble from the PC |
+| `INTERNET` | Check GitHub for a new release and download its APK |
+| `REQUEST_INSTALL_PACKAGES` | Hand the downloaded official update to Android's installer (Android always asks you to confirm) |
+| `SYSTEM_ALERT_WINDOW` | Only so Android allows the app to reopen itself after the update (Android 15+ blocks background reopen without it). The app draws no overlay and opens no window over other apps. |
 
-There are no other permissions. The app stores settings only in its private
-app data folder and sends HID reports only to the paired computer.
+There are no other permissions.
 
 ## Supported versions
 
-Only the latest release (`v9.0-rust`) receives fixes.
+Only the latest release (`v9.1-rust`) receives fixes.

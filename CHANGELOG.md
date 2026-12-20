@@ -3,6 +3,34 @@
 All notable releases of Controlatron. Download the APKs from
 [GitHub Releases](../../releases).
 
+## v9.1-rust - 2026-12-20
+
+In-app updates from GitHub Releases.
+
+### Added
+- Quiet GitHub update check on each app start plus a
+  **Check for updates** row in Settings → System; it never opens a pop-up
+  by itself.
+- **Update** section in Settings → System: shows the new version and APK
+  type when an update is available, download progress, installing state,
+  and a retry option on failure.
+- Update install: the app detects the installed APK type (universal,
+  arm64-only or armv7-only), downloads the same type for the new release,
+  hands it to Android's `PackageInstaller`, and reopens after the update.
+- Permission rows in Settings → System when Android needs them: "Allow app
+  installs" and "Allow display over other apps" (the second lets Android
+  15+ reopen the app after the update; the app draws no overlay).
+- 9-language text for the update screens, including Arabic RTL and Chinese.
+- Manifest: `INTERNET`, `REQUEST_INSTALL_PACKAGES` and
+  `SYSTEM_ALERT_WINDOW` permissions and the invisible `UpdateActivity` that
+  receives the installer result and reopens the app (background broadcast
+  starts are blocked on Android 10+).
+
+### Changed
+- `app/build.ps1` compiles every Java file under `app/android` (HID bridge,
+  update bridge, update receiver).
+- App version is now `9.1-Rust` (versionCode 7).
+
 ## v9.0-rust - 2026-12-20
 
 The Rust rewrite of Controlatron, replacing the Java v8.1 app.

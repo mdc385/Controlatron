@@ -9,6 +9,7 @@
 //!   pad      pad renderer (exact Java v8.1 port)
 //!   platform fullscreen immersive JNI calls
 //!   ui       menu drawer and settings pages
+//!   update   GitHub update check, download and install
 
 #![allow(clippy::missing_safety_doc)]
 
@@ -23,6 +24,7 @@ mod platform;
 mod splash;
 mod text;
 mod ui;
+mod update;
 
 use android_activity::input::{InputEvent, KeyAction, Keycode};
 use android_activity::{AndroidApp, InputStatus, MainEvent, PollEvent};
@@ -37,6 +39,7 @@ use pad::Renderer;
 use platform::{apply_immersive, apply_keep_screen_on};
 use splash::Splash;
 use ui::Ui;
+use update::Update;
 
 const TAG: &str = "ControlatronRust";
 
@@ -79,10 +82,16 @@ pub extern "C" fn android_main(app: AndroidApp) {
         h.start(&cfg);
         ui.set_connection(h.state, &h.host, h.sent, h.failed);
     }
+    // Quiet GitHub update check; never opens a dialog by itself.
+    let mut upd = Update::new(&app);
+    if let Some(u) = upd.as_mut() {
+        u.start();
+    }
     // Set when the overlay closes on an event that is not an Up/Cancel: the
     // pad ignores that finger until it lifts, so UI taps never fall through.
     let mut pad_block = false;
     let mut last_poll = Instant::now();
+    let mut last_upd_poll = Instant::now();
     let mut last_report = [0u8; 7];
     let mut have_report = false;
     let mut last_send = Instant::now();
@@ -179,6 +188,12 @@ pub extern "C" fn android_main(app: AndroidApp) {
                                             if let Some(h) = hid.as_ref() {
                                                 h.pairing();
                                             }
+                                        }
+                                        if applied.update {
+                                            if let Some(u) = upd.as_ref() {
+                                                u.install();
+                                            }
+                                            need_draw = true;
                                         }
                                         if applied.reset_stats {
                                             if let Some(h) = hid.as_ref() {
@@ -332,6 +347,9 @@ pub extern "C" fn android_main(app: AndroidApp) {
             if let Some(h) = hid.as_ref() {
                 h.refresh();
             }
+            if let Some(u) = upd.as_ref() {
+                u.refresh();
+            }
         }
 
         // First run: after the splash, show the 4-page tutorial once.
@@ -367,6 +385,17 @@ pub extern "C" fn android_main(app: AndroidApp) {
             need_save = false;
             cfg.save(&cfg_path);
             log::info!("config saved");
+        }
+
+        // GitHub update state (quiet check, download progress, install).
+        if last_upd_poll.elapsed() >= Duration::from_millis(250) {
+            last_upd_poll = Instant::now();
+            if let Some(u) = upd.as_mut() {
+                u.poll();
+                if ui.set_update(u.state, &u.version, u.progress, &u.asset) && ui.is_open() {
+                    need_draw = true;
+                }
+            }
         }
 
         // Bluetooth HID: poll status and push the pad report when it changes.

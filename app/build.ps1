@@ -1,9 +1,9 @@
 # Controlatron v9.0 (Rust) - Android build script
 #
 # Builds three signed APKs into <repo>/release:
-#   Controlatron-Rust-v9.0.apk         universal (arm64-v8a, armeabi-v7a, x86_64)
-#   Controlatron-Rust-v9.0-arm64.apk   arm64-v8a phones only
-#   Controlatron-Rust-v9.0-armv7.apk   armeabi-v7a phones only
+#   Controlatron-Rust-v9.1.apk         universal (arm64-v8a, armeabi-v7a, x86_64)
+#   Controlatron-Rust-v9.1-arm64.apk   arm64-v8a phones only
+#   Controlatron-Rust-v9.1-armv7.apk   armeabi-v7a phones only
 #
 # Requirements:
 #   - Android SDK with platform 35/36 and NDK
@@ -22,12 +22,12 @@ $HERE = Split-Path -Parent $MyInvocation.MyCommand.Path
 $ROOT = Split-Path -Parent $HERE
 $CRATE = Join-Path $HERE 'controlatron'
 $MANIFEST = Join-Path $HERE 'AndroidManifest.xml'
-$JAVA_SRC = Join-Path $HERE 'android\com\mouha\switchpad\rust\HidBridge.java'
+$JAVA_SRCS = @(Get-ChildItem (Join-Path $HERE 'android') -Recurse -Filter *.java | ForEach-Object { $_.FullName })
 $BUILD = Join-Path $HERE 'build'
 $RELEASE = Join-Path $ROOT 'release'
 $RES = Join-Path $ROOT 'res'
 $KEYSTORE = Join-Path $ROOT 'switchpad.keystore'
-$VERSION = '9.0'
+$VERSION = '9.1'
 
 function Fail($msg) { Write-Host "FAILED: $msg"; exit 1 }
 function Check([string]$what) {
@@ -115,10 +115,10 @@ foreach ($t in $TARGETS) {
     if ($LASTEXITCODE -ne 0) { Fail "cargo build failed for $($t.Triple)" }
 }
 
-Write-Host '[2/5] Java HID bridge (javac + d8)...'
+Write-Host '[2/5] Java bridges (javac + d8)...'
 $classes = Join-Path $BUILD 'classes'
 New-Item -ItemType Directory -Path $classes -Force | Out-Null
-& $javac -encoding UTF-8 -source 8 -target 8 -Xlint:-options -classpath $PLATFORM -d $classes $JAVA_SRC
+& $javac -encoding UTF-8 -source 8 -target 8 -Xlint:-options -classpath $PLATFORM -d $classes $JAVA_SRCS
 if ($LASTEXITCODE -ne 0) { Fail 'javac failed' }
 $dex = Join-Path $BUILD 'dex'
 New-Item -ItemType Directory -Path $dex -Force | Out-Null

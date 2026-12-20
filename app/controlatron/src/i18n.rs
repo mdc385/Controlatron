@@ -488,6 +488,120 @@ fn other(lang: usize, en: &str) -> Option<&'static str> {
             "Профили меняют ощущение стика, мёртвую зону, кривую отклика, замены и частоту отчётов. Тема, язык и размеры остаются прежними.",
             "Ön ayarlar çubuk hissini, ölü bölgeyi, tepki eğrisini, takasları ve rapor hızını değiştirir. Tema, dil ve boyutlar aynı kalır.",
         ],
+        "Update" => ["Actualización", "Mise à jour", "Update", "Atualização", "Обновление", "Güncelleme"],
+        "Check for updates" => [
+            "Buscar actualizaciones",
+            "Rechercher des mises à jour",
+            "Nach Updates suchen",
+            "Verificar atualizações",
+            "Проверить обновления",
+            "Güncellemeleri denetle",
+        ],
+        "Up to date" => ["Al día", "À jour", "Aktuell", "Atualizado", "Актуально", "Güncel"],
+        "Checking for updates" => [
+            "Buscando actualizaciones",
+            "Recherche de mises à jour",
+            "Suche nach Updates",
+            "Verificando atualizações",
+            "Проверка обновлений",
+            "Güncellemeler denetleniyor",
+        ],
+        "Update available" => [
+            "Actualización disponible",
+            "Mise à jour disponible",
+            "Update verfügbar",
+            "Atualização disponível",
+            "Доступно обновление",
+            "Güncelleme var",
+        ],
+        "Downloading update" => [
+            "Descargando actualización",
+            "Téléchargement de la mise à jour",
+            "Update wird geladen",
+            "Baixando atualização",
+            "Загрузка обновления",
+            "Güncelleme indiriliyor",
+        ],
+        "Installing update" => [
+            "Instalando actualización",
+            "Installation de la mise à jour",
+            "Update wird installiert",
+            "Instalando atualização",
+            "Установка обновления",
+            "Güncelleme kuruluyor",
+        ],
+        "Update failed" => [
+            "Error de actualización",
+            "Échec de la mise à jour",
+            "Update fehlgeschlagen",
+            "Falha na atualização",
+            "Ошибка обновления",
+            "Güncelleme başarısız",
+        ],
+        "Allow app installs" => [
+            "Permitir instalar apps",
+            "Autoriser l’installation d’apps",
+            "App-Installation erlauben",
+            "Permitir instalar apps",
+            "Разрешить установку приложений",
+            "Uygulama kurulumuna izin ver",
+        ],
+        "Allow display over other apps" => [
+            "Permitir mostrar sobre otras apps",
+            "Autoriser l’affichage par-dessus d’autres apps",
+            "Über anderen Apps anzeigen erlauben",
+            "Permitir exibir sobre outros apps",
+            "Разрешить показ поверх других приложений",
+            "Diğer uygulamaların üzerinde göstermeye izin ver",
+        ],
+        "Needed so Controlatron can reopen itself after the update." => [
+            "Necesario para que Controlatron se vuelva a abrir tras la actualización.",
+            "Nécessaire pour que Controlatron se rouvre après la mise à jour.",
+            "Nötig, damit sich Controlatron nach dem Update wieder öffnet.",
+            "Necessário para o Controlatron reabrir após a atualização.",
+            "Нужно, чтобы Controlatron снова открылся после обновления.",
+            "Controlatron’un güncellemeden sonra yeniden açılması için gerekli.",
+        ],
+        "Tap to open" => [
+            "Toca para abrir",
+            "Touchez pour ouvrir",
+            "Zum Öffnen tippen",
+            "Toque para abrir",
+            "Нажмите, чтобы открыть",
+            "Açmak için dokunun",
+        ],
+        "Tap to retry" => [
+            "Toca para reintentar",
+            "Touchez pour réessayer",
+            "Zum Wiederholen tippen",
+            "Toque para tentar de novo",
+            "Нажмите, чтобы повторить",
+            "Yeniden denemek için dokunun",
+        ],
+        "The app downloads the APK that matches this build: universal, arm64 or armv7." => [
+            "La app descarga el APK que coincide con esta versión: universal, arm64 o armv7.",
+            "L’application télécharge l’APK adapté à cette version : universel, arm64 ou armv7.",
+            "Die App lädt das APK passend zu diesem Build: universell, arm64 oder armv7.",
+            "O app baixa o APK que corresponde a esta versão: universal, arm64 ou armv7.",
+            "Приложение загружает APK, подходящий этой сборке: универсальный, arm64 или armv7.",
+            "Uygulama bu yapıya uyan APK’yı indirir: evrensel, arm64 veya armv7.",
+        ],
+        "Android asks you to confirm the install. Controlatron reopens after the update." => [
+            "Android pide confirmar la instalación. Controlatron se vuelve a abrir tras la actualización.",
+            "Android demande de confirmer l’installation. Controlatron se rouvre après la mise à jour.",
+            "Android fragt nach der Bestätigung. Controlatron öffnet sich nach dem Update wieder.",
+            "O Android pede para confirmar a instalação. O Controlatron reabre após a atualização.",
+            "Android попросит подтвердить установку. Controlatron снова откроется после обновления.",
+            "Android kurulumu onaylamanızı ister. Controlatron güncellemeden sonra yeniden açılır.",
+        ],
+        "Could not check or download the update. Check the internet connection and tap again." => [
+            "No se pudo buscar ni descargar la actualización. Revisa la conexión a internet y toca de nuevo.",
+            "Impossible de rechercher ou télécharger la mise à jour. Vérifiez la connexion Internet et touchez de nouveau.",
+            "Update konnte nicht gesucht oder geladen werden. Internetverbindung prüfen und erneut tippen.",
+            "Não foi possível verificar nem baixar a atualização. Verifique a conexão à internet e toque de novo.",
+            "Не удалось проверить или загрузить обновление. Проверьте подключение к интернету и нажмите снова.",
+            "Güncelleme denetlenemedi veya indirilemedi. İnternet bağlantınızı kontrol edip yeniden dokunun.",
+        ],
         _ => return None,
     };
     Some(row[i])
@@ -616,6 +730,30 @@ pub fn zh_text(en: &str) -> Option<&'static str> {
         }
         "Presets change stick feel, deadzone, response curve, swaps and report rate. Theme, language and sizes stay the same." => {
             "预设会改变摇杆手感、死区、响应曲线、交换设置和报告率。主题、语言和尺寸保持不变。"
+        }
+        "Update" => "更新",
+        "Check for updates" => "检查更新",
+        "Up to date" => "已是最新",
+        "Checking for updates" => "正在检查更新",
+        "Update available" => "有可用更新",
+        "Downloading update" => "正在下载更新",
+        "Installing update" => "正在安装更新",
+        "Update failed" => "更新失败",
+        "Allow app installs" => "允许安装应用",
+        "Allow display over other apps" => "允许显示在其他应用上层",
+        "Needed so Controlatron can reopen itself after the update." => {
+            "用于在更新后自动重新打开 Controlatron。"
+        },
+        "Tap to open" => "点按打开",
+        "Tap to retry" => "点按重试",
+        "The app downloads the APK that matches this build: universal, arm64 or armv7." => {
+            "应用会下载与当前版本匹配的 APK：通用版、arm64 或 armv7。"
+        }
+        "Android asks you to confirm the install. Controlatron reopens after the update." => {
+            "Android 会请你确认安装。更新后 Controlatron 会自动重新打开。"
+        }
+        "Could not check or download the update. Check the internet connection and tap again." => {
+            "无法检查或下载更新。请检查网络连接后再点按一次。"
         }
         _ => return None,
     })

@@ -57,6 +57,7 @@ pub enum Action {
     ToggleInvertY,
     ResetAll,
     Pairing,
+    UpdateNow,
     Curve(usize),
     ReportRate(usize),
     ToggleHaptics,
@@ -68,6 +69,25 @@ pub enum Action {
     ToggleSplash,
     TutorialNext,
     TutorialSkip,
+}
+
+/* Must match UpdateBridge.java and src/update.rs. */
+pub const UPD_IDLE: i32 = 0;
+pub const UPD_CHECKING: i32 = 1;
+pub const UPD_UP_TO_DATE: i32 = 2;
+pub const UPD_AVAILABLE: i32 = 3;
+pub const UPD_DOWNLOADING: i32 = 4;
+pub const UPD_INSTALLING: i32 = 5;
+pub const UPD_FAILED: i32 = 6;
+pub const UPD_NEED_PERMISSION: i32 = 7;
+pub const UPD_NEED_OVERLAY: i32 = 8;
+
+#[derive(Clone, PartialEq, Default)]
+pub struct UpdateInfo {
+    pub state: i32,
+    pub version: String,
+    pub progress: i32,
+    pub asset: String,
 }
 
 #[derive(Clone, Copy)]
@@ -479,6 +499,30 @@ fn zh_text(en: &str) -> Option<&'static str> {
         "Presets change stick feel, deadzone, response curve, swaps and report rate. Theme, language and sizes stay the same." => {
             "预设会改变摇杆手感、死区、响应曲线、交换设置和报告率。主题、语言和尺寸保持不变。"
         }
+        "Update" => "更新",
+        "Check for updates" => "检查更新",
+        "Up to date" => "已是最新",
+        "Checking for updates" => "正在检查更新",
+        "Update available" => "有可用更新",
+        "Downloading update" => "正在下载更新",
+        "Installing update" => "正在安装更新",
+        "Update failed" => "更新失败",
+        "Allow app installs" => "允许安装应用",
+        "Allow display over other apps" => "允许显示在其他应用上层",
+        "Needed so Controlatron can reopen itself after the update." => {
+            "用于在更新后自动重新打开 Controlatron。"
+        },
+        "Tap to open" => "点按打开",
+        "Tap to retry" => "点按重试",
+        "The app downloads the APK that matches this build: universal, arm64 or armv7." => {
+            "应用会下载与当前版本匹配的 APK：通用版、arm64 或 armv7。"
+        }
+        "Android asks you to confirm the install. Controlatron reopens after the update." => {
+            "Android 会请你确认安装。更新后 Controlatron 会自动重新打开。"
+        }
+        "Could not check or download the update. Check the internet connection and tap again." => {
+            "无法检查或下载更新。请检查网络连接后再点按一次。"
+        }
         _ => return None,
     })
 }
@@ -496,6 +540,7 @@ struct B<'a> {
     host: &'a str,
     conn_sent: i32,
     conn_failed: i32,
+    upd: UpdateInfo,
     y: f32,
     ws: Vec<W>,
     hits: Vec<Hot>,
@@ -1559,9 +1604,99 @@ fn build_settings(b: &mut B, tab: usize) {
             ));
         }
         _ => {
-            // System tab: language, about, reset.
+            // System tab: language, update, startup, profiles, stats, about.
             b.section(&b.t("Language", "اللغة"));
             b.language_grid();
+
+            b.section(&b.t("Update", "التحديث"));
+            let (start, top) = b.card_begin();
+            let mut clickable = true;
+            let mut chevron = true;
+            let mut hint_on = false;
+            let upd_lbl: String;
+            let upd_val: String;
+            match b.upd.state {
+                UPD_CHECKING => {
+                    upd_lbl = b.t("Checking for updates", "جارٍ التحقق من التحديثات");
+                    upd_val = "…".to_string();
+                    clickable = false;
+                    chevron = false;
+                }
+                UPD_UP_TO_DATE => {
+                    upd_lbl = b.t("Check for updates", "التحقق من التحديثات");
+                    upd_val = b.t("Up to date", "محدّث");
+                }
+                UPD_AVAILABLE => {
+                    upd_lbl = b.t("Update available", "يتوفر تحديث");
+                    upd_val = if b.upd.asset.is_empty() {
+                        b.upd.version.clone()
+                    } else {
+                        format!("{} · {}", b.upd.version, b.upd.asset)
+                    };
+                    hint_on = true;
+                }
+                UPD_DOWNLOADING => {
+                    upd_lbl = b.t("Downloading update", "جارٍ تنزيل التحديث");
+                    upd_val = format!("{}%", b.upd.progress.clamp(0, 100));
+                    clickable = false;
+                    chevron = false;
+                    hint_on = true;
+                }
+                UPD_INSTALLING => {
+                    upd_lbl = b.t("Installing update", "جارٍ تثبيت التحديث");
+                    upd_val = "…".to_string();
+                    clickable = false;
+                    chevron = false;
+                    hint_on = true;
+                }
+                UPD_FAILED => {
+                    upd_lbl = b.t("Update failed", "فشل التحديث");
+                    upd_val = b.t("Tap to retry", "اضغط لإعادة المحاولة");
+                }
+                UPD_NEED_PERMISSION => {
+                    upd_lbl = b.t("Allow app installs", "اسمح بتثبيت التطبيقات");
+                    upd_val = b.t("Tap to open", "اضغط للفتح");
+                }
+                UPD_NEED_OVERLAY => {
+                    upd_lbl = b.t(
+                        "Allow display over other apps",
+                        "اسمح بالعرض فوق التطبيقات الأخرى",
+                    );
+                    upd_val = b.t("Tap to open", "اضغط للفتح");
+                }
+                _ => {
+                    upd_lbl = b.t("Checking for updates", "جارٍ التحقق من التحديثات");
+                    upd_val = "…".to_string();
+                    clickable = false;
+                    chevron = false;
+                }
+            }
+            let upd_act = if clickable { Action::UpdateNow } else { Action::SetTab(3) };
+            b.nav_row(&upd_lbl, &upd_val, upd_act, true, chevron);
+            b.card_end(start, top);
+            if hint_on {
+                if b.upd.state == UPD_AVAILABLE {
+                    b.hint(&b.t(
+                        "The app downloads the APK that matches this build: universal, arm64 or armv7.",
+                        "ينزّل التطبيق ملف APK المطابق لهذه النسخة: شامل أو arm64 أو armv7.",
+                    ));
+                } else {
+                    b.hint(&b.t(
+                        "Android asks you to confirm the install. Controlatron reopens after the update.",
+                        "يطلب أندرويد تأكيد التثبيت. يعيد Controlatron فتحه بعد التحديث.",
+                    ));
+                }
+            } else if b.upd.state == UPD_NEED_OVERLAY {
+                b.hint(&b.t(
+                    "Needed so Controlatron can reopen itself after the update.",
+                    "مطلوب لكي يعيد Controlatron فتح نفسه بعد التحديث.",
+                ));
+            } else if b.upd.state == UPD_FAILED {
+                b.hint(&b.t(
+                    "Could not check or download the update. Check the internet connection and tap again.",
+                    "تعذّر التحقق أو تنزيل التحديث. تحقق من اتصال الإنترنت واضغط مرة أخرى.",
+                ));
+            }
 
             b.section(&b.t("Startup", "بدء التشغيل"));
             let (start, top) = b.card_begin();
@@ -1612,7 +1747,7 @@ fn build_settings(b: &mut B, tab: usize) {
             let pub_lbl = b.t("Publisher", "الناشر");
             b.nav_row(&pub_lbl, "Xoventic", Action::SetTab(3), false, false);
             let ver = b.t("Version", "الإصدار");
-            b.nav_row(&ver, "9.0-Rust", Action::SetTab(3), false, false);
+            b.nav_row(&ver, "9.1-Rust", Action::SetTab(3), false, false);
             let core = b.t("Engine", "المحرك");
             b.nav_row(&core, "tiny-skia + rustybuzz", Action::SetTab(3), false, false);
             let design = b.t("Pad design", "تصميم الأزرار");
@@ -1655,6 +1790,10 @@ struct ContentKey {
     conn_state: i32,
     conn_sent: i32,
     conn_failed: i32,
+    upd_state: i32,
+    upd_progress: i32,
+    upd_version: String,
+    upd_asset: String,
     w: u32,
     h: u32,
 }
@@ -1701,6 +1840,7 @@ pub struct Ui {
     conn_host: String,
     conn_sent: i32,
     conn_failed: i32,
+    upd: UpdateInfo,
     tutorial: Option<usize>,
     cache: Option<ContentCache>,
     fling: f32,
@@ -1736,6 +1876,7 @@ impl Ui {
             conn_host: String::new(),
             conn_sent: 0,
             conn_failed: 0,
+            upd: UpdateInfo::default(),
             tutorial: None,
             cache: None,
             fling: 0.0,
@@ -1765,6 +1906,21 @@ impl Ui {
 
     pub fn conn_state(&self) -> i32 {
         self.conn_state
+    }
+
+    /// Update state from the Java bridge; returns true when the UI must redraw.
+    pub fn set_update(&mut self, state: i32, version: &str, progress: i32, asset: &str) -> bool {
+        let changed = self.upd.state != state
+            || self.upd.progress != progress
+            || self.upd.version != version
+            || self.upd.asset != asset;
+        self.upd.state = state;
+        self.upd.progress = progress;
+        self.upd.version.clear();
+        self.upd.version.push_str(version);
+        self.upd.asset.clear();
+        self.upd.asset.push_str(asset);
+        changed
     }
 
     pub fn is_open(&self) -> bool {
@@ -2403,6 +2559,10 @@ impl Ui {
             conn_state: self.conn_state,
             conn_sent: 0,
             conn_failed: 0,
+            upd_state: -1,
+            upd_progress: 0,
+            upd_version: String::new(),
+            upd_asset: String::new(),
             w: w as u32,
             h: h as u32,
         };
@@ -2489,6 +2649,10 @@ impl Ui {
             conn_state: self.conn_state,
             conn_sent: self.conn_sent,
             conn_failed: self.conn_failed,
+            upd_state: self.upd.state,
+            upd_progress: self.upd.progress,
+            upd_version: self.upd.version.clone(),
+            upd_asset: self.upd.asset.clone(),
             w: w as u32,
             h: h as u32,
         };
@@ -2500,6 +2664,7 @@ impl Ui {
                 self.conn_state,
                 self.conn_sent,
                 self.conn_failed,
+                &self.upd,
                 tab,
                 w,
                 h,
@@ -2589,6 +2754,7 @@ fn build_menu_cache(
         host,
         conn_sent: 0,
         conn_failed: 0,
+        upd: UpdateInfo::default(),
         y: 0.0,
         ws: Vec::new(),
         hits: Vec::new(),
@@ -2617,6 +2783,7 @@ fn build_settings_cache(
     conn_state: i32,
     conn_sent: i32,
     conn_failed: i32,
+    upd: &UpdateInfo,
     tab: usize,
     w: f32,
     h: f32,
@@ -2672,6 +2839,7 @@ fn build_settings_cache(
         host: "",
         conn_sent,
         conn_failed,
+        upd: upd.clone(),
         y: 14.0 * dp,
         ws: Vec::new(),
         hits: Vec::new(),
@@ -2813,6 +2981,7 @@ pub struct Applied {
     pub changed: bool,
     pub close: bool,
     pub pair: bool,
+    pub update: bool,
     pub reset_stats: bool,
     pub test_haptic: bool,
     pub save_profile: Option<usize>,
@@ -2823,6 +2992,7 @@ pub fn apply_action(action: &Action, cfg: &mut Config, ui: &mut Ui) -> Applied {
     let mut changed = false;
     let mut close = false;
     let mut pair = false;
+    let mut update = false;
     let mut reset_stats = false;
     let mut test_haptic = false;
     let mut save_profile = None;
@@ -2911,6 +3081,9 @@ pub fn apply_action(action: &Action, cfg: &mut Config, ui: &mut Ui) -> Applied {
         Action::Pairing => {
             pair = true;
         }
+        Action::UpdateNow => {
+            update = true;
+        }
         Action::Curve(i) => {
             cfg.curve = (*i).clamp(0, 3) as i32;
             changed = true;
@@ -2964,5 +3137,5 @@ pub fn apply_action(action: &Action, cfg: &mut Config, ui: &mut Ui) -> Applied {
             changed = true;
         }
     }
-    Applied { changed, close, pair, reset_stats, test_haptic, save_profile, load_profile }
+    Applied { changed, close, pair, update, reset_stats, test_haptic, save_profile, load_profile }
 }
