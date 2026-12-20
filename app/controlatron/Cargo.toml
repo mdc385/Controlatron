@@ -1,0 +1,27 @@
+[package]
+name = "controlatron-app"
+version = "0.1.0"
+edition = "2021"
+description = "Controlatron Rust app (pad screen ported from Java v8.1)"
+
+[lib]
+name = "main"
+path = "src/lib.rs"
+crate-type = ["cdylib"]
+
+[dependencies]
+android-activity = { version = "0.6", features = ["native-activity"] }
+android_logger = "0.14"
+log = "0.4"
+ndk-sys = "0.6"
+tiny-skia = { version = "0.11", default-features = false, features = ["std", "simd", "png-format"] }
+jni-sys = "0.3"
+fontdue = "0.9"
+rustybuzz = "0.20"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

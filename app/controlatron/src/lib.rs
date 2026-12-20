@@ -1,0 +1,519 @@
+//! Controlatron Rust app.
+//!
+//! Modules:
+//!   config   settings, themes, palette and persistence
+//!   geom     pad layout (Java recompute formulas)
+//!   art      embedded artwork and drawing helpers
+//!   text     font shaping and rasterizing
+//!   input    pad touch rules
+//!   pad      pad renderer (exact Java v8.1 port)
+//!   platform fullscreen immersive JNI calls
+//!   ui       menu drawer and settings pages
+
+#![allow(clippy::missing_safety_doc)]
+
+mod art;
+mod config;
+mod geom;
+mod hid;
+mod i18n;
+mod input;
+mod pad;
+mod platform;
+mod splash;
+mod text;
+mod ui;
+
+use android_activity::input::{InputEvent, KeyAction, Keycode};
+use android_activity::{AndroidApp, InputStatus, MainEvent, PollEvent};
+use std::path::PathBuf;
+use std::time::{Duration, Instant};
+
+use config::Config;
+use geom::*;
+use hid::{Hid, ST_CONNECTED};
+use input::{handle_motion, Input};
+use pad::Renderer;
+use platform::{apply_immersive, apply_keep_screen_on};
+use splash::Splash;
+use ui::Ui;
+
+const TAG: &str = "ControlatronRust";
+
+#[no_mangle]
+pub extern "C" fn android_main(app: AndroidApp) {
+    android_logger::init_once(
+        android_logger::Config::default()
+            .with_tag(TAG)
+            .with_max_level(log::LevelFilter::Info),
+    );
+    // Keep panic text in logcat so a crash report says what failed.
+    std::panic::set_hook(Box::new(|info| {
+        log::error!("panic: {info}");
+    }));
+
+    let cfg_path: PathBuf = app
+        .internal_data_path()
+        .map(|p| p.join("controlatron-rust.cfg"))
+        .unwrap_or_else(|| PathBuf::from("controlatron-rust.cfg"));
+    let mut cfg = Config::load(&cfg_path);
+    log::info!("Controlatron Rust starting (cfg {:?})", cfg_path);
+
+    let mut renderer = Renderer::new(cfg);
+    let mut input = Input::new();
+    let mut ui = Ui::new();
+    let mut splash = Splash::new(cfg.show_splash);
+    let mut geometry: Option<Geometry> = None;
+    let mut running = true;
+    let mut need_draw = true;
+    let mut want_immersive = true;
+    let mut want_keep = true;
+    let mut want_refresh = false;
+    let mut cfg_dirty = false;
+    let mut need_save = false;
+    let mut cfg_dirty_at = Instant::now();
+    let mut keep_applied = cfg.keep_screen_on;
+    let mut last_tick = Instant::now();
+    let mut hid = Hid::new(&app);
+    if let Some(h) = hid.as_mut() {
+        h.start(&cfg);
+        ui.set_connection(h.state, &h.host, h.sent, h.failed);
+    }
+    // Set when the overlay closes on an event that is not an Up/Cancel: the
+    // pad ignores that finger until it lifts, so UI taps never fall through.
+    let mut pad_block = false;
+    let mut last_poll = Instant::now();
+    let mut last_report = [0u8; 7];
+    let mut have_report = false;
+    let mut last_send = Instant::now();
+    let mut conn_snapshot = (ui_conn_state(&ui), String::new(), 0, 0);
+
+    while running {
+        let timeout = if need_draw || ui.is_animating() || splash.active() {
+            // About 120 frames per second while something moves. Input events
+            // still wake the loop at once, so touch response is not capped.
+            Duration::from_millis(8)
+        } else if need_save {
+            Duration::from_millis(80)
+        } else {
+            Duration::from_millis(250)
+        };
+        app.poll_events(Some(timeout), |event| match event {
+            PollEvent::Main(MainEvent::InitWindow { .. }) => {
+                renderer.invalidate_window();
+                need_draw = true;
+                want_immersive = true;
+                want_keep = true;
+            }
+            PollEvent::Main(MainEvent::WindowResized { .. }) => {
+                need_draw = true;
+            }
+            PollEvent::Main(MainEvent::RedrawNeeded { .. }) => {
+                need_draw = true;
+            }
+            PollEvent::Main(MainEvent::Resume { .. }) => {
+                need_draw = true;
+                want_immersive = true;
+                want_keep = true;
+                want_refresh = true;
+            }
+            PollEvent::Main(MainEvent::Pause) | PollEvent::Main(MainEvent::Stop) => {
+                if let Some(g) = geometry.as_ref() {
+                    input.release_all(g);
+                }
+                // Flush pending settings now so a kill in background keeps them.
+                if cfg_dirty || need_save {
+                    cfg_dirty = false;
+                    need_save = false;
+                    cfg.save(&cfg_path);
+                }
+                need_draw = true;
+            }
+            PollEvent::Main(MainEvent::Destroy) => {
+                if let Some(h) = hid.as_ref() {
+                    h.shutdown();
+                }
+                running = false;
+            }
+            PollEvent::Main(MainEvent::InputAvailable) => {
+                if let Ok(mut iter) = app.input_events_iter() {
+                    loop {
+                        let more = iter.next(|ev| {
+                            match ev {
+                            InputEvent::MotionEvent(m) => {
+                                if ui.is_open() {
+                                    // The pad must never receive touches while the
+                                    // overlay is visible, and must not keep a
+                                    // pressed control from an earlier finger.
+                                    if let Some(g) = geometry.as_ref() {
+                                        input.release_all(g);
+                                    }
+                                    let action = m.action();
+                                    let idx = m.pointer_index();
+                                    let ptr = m.pointer_at_index(idx);
+                                    let pid = ptr.pointer_id();
+                                    let outcome = ui.on_touch(action, pid, ptr.x(), ptr.y(), &mut cfg);
+                                    if outcome.changed {
+                                        cfg_dirty = true;
+                                        need_draw = true;
+                                    }
+                                    // Light tick when a slider steps to a new value.
+                                    if outcome.changed
+                                        && outcome.action.is_none()
+                                        && cfg.haptics
+                                        && last_tick.elapsed() >= Duration::from_millis(70)
+                                    {
+                                        last_tick = Instant::now();
+                                        if let Some(h) = hid.as_ref() {
+                                            let amp = ((90 * cfg.haptic_pct + 50) / 100).clamp(10, 255);
+                                            h.haptic(6, amp);
+                                        }
+                                    }
+                                    if let Some(act) = outcome.action {
+                                        let applied = ui::apply_action(&act, &mut cfg, &mut ui);
+                                        if applied.changed {
+                                            cfg_dirty = true;
+                                            need_draw = true;
+                                        }
+                                        if applied.pair {
+                                            if let Some(h) = hid.as_ref() {
+                                                h.pairing();
+                                            }
+                                        }
+                                        if applied.reset_stats {
+                                            if let Some(h) = hid.as_ref() {
+                                                h.reset_stats();
+                                            }
+                                            need_draw = true;
+                                        }
+                                        if applied.test_haptic {
+                                            if let Some(h) = hid.as_ref() {
+                                                let amp = ((255 * cfg.haptic_pct + 50) / 100).clamp(20, 255);
+                                                h.haptic(cfg.haptic_ms.clamp(1, 60), amp);
+                                            }
+                                        }
+                                        if let Some(slot) = applied.save_profile {
+                                            let p = cfg_path.with_file_name(format!("profile{}.cfg", slot + 1));
+                                            cfg.save(&p);
+                                            ui.show_toast(toast_saved(&cfg, slot + 1));
+                                            log::info!("profile {} saved", slot + 1);
+                                            need_draw = true;
+                                        }
+                                        if let Some(slot) = applied.load_profile {
+                                            let p = cfg_path.with_file_name(format!("profile{}.cfg", slot + 1));
+                                            if p.exists() {
+                                                let loaded = Config::load(&p);
+                                                cfg.copy_tuning_from(&loaded);
+                                                cfg_dirty = true;
+                                                ui.show_toast(toast_loaded(&cfg, slot + 1));
+                                                log::info!("profile {} loaded", slot + 1);
+                                            } else {
+                                                ui.show_toast(toast_empty(&cfg));
+                                            }
+                                            need_draw = true;
+                                        }
+                                        // Short tick on every UI button tap.
+                                        if cfg.haptics {
+                                            if let Some(h) = hid.as_ref() {
+                                                let amp = ((120 * cfg.haptic_pct + 50) / 100).clamp(10, 255);
+                                                h.haptic(cfg.haptic_ms.clamp(1, 20), amp);
+                                            }
+                                        }
+                                        if applied.close || !ui.is_open() {
+                                            if let Some(g) = geometry.as_ref() {
+                                                input.release_all(g);
+                                            }
+                                            let lifted = matches!(
+                                                action,
+                                                android_activity::input::MotionAction::Up
+                                                    | android_activity::input::MotionAction::PointerUp
+                                                    | android_activity::input::MotionAction::Cancel
+                                            );
+                                            pad_block = !lifted;
+                                            need_draw = true;
+                                        }
+                                    }
+                                    if outcome.redraw || ui.is_animating() {
+                                        need_draw = true;
+                                    }
+                                } else if let Some(g) = geometry.as_ref() {
+                                    if splash.active() {
+                                        let action = m.action();
+                                        if matches!(
+                                            action,
+                                            android_activity::input::MotionAction::Down
+                                                | android_activity::input::MotionAction::PointerDown
+                                        ) {
+                                            splash.skip();
+                                            splash = Splash::new(false);
+                                        }
+                                        input.release_all(g);
+                                        need_draw = true;
+                                    } else if pad_block {
+                                        let action = m.action();
+                                        if matches!(
+                                            action,
+                                            android_activity::input::MotionAction::Up
+                                                | android_activity::input::MotionAction::PointerUp
+                                                | android_activity::input::MotionAction::Cancel
+                                        ) {
+                                            pad_block = false;
+                                        }
+                                        input.release_all(g);
+                                    } else {
+                                        let before = input.pressed;
+                                        let (redraw, menu_tapped) = handle_motion(&mut input, g, &cfg, m);
+                                        if cfg.haptics {
+                                            let new_press = (0..before.len())
+                                                .any(|i| input.pressed[i] && !before[i]);
+                                            if new_press {
+                                                if let Some(h) = hid.as_ref() {
+                                                    let amp = ((165 * cfg.haptic_pct + 50) / 100).clamp(10, 255);
+                                                    h.haptic(cfg.haptic_ms.clamp(1, 60), amp);
+                                                }
+                                            }
+                                        }
+                                        if menu_tapped {
+                                            ui.open_menu();
+                                            need_draw = true;
+                                        } else if redraw {
+                                            need_draw = true;
+                                        }
+                                    }
+                                }
+                            }
+                            InputEvent::KeyEvent(k) => {
+                                if k.action() == KeyAction::Down && k.key_code() == Keycode::Back {
+                                    if ui.handle_back(&mut cfg) {
+                                        cfg_dirty = true;
+                                        if let Some(g) = geometry.as_ref() {
+                                            input.release_all(g);
+                                        }
+                                        need_draw = true;
+                                        return InputStatus::Handled;
+                                    }
+                                    return InputStatus::Unhandled;
+                                }
+                            }
+                            _ => {}
+                            }
+                            InputStatus::Handled
+                        });
+                        if !more {
+                            break;
+                        }
+                    }
+                }
+            }
+            _ => {}
+        });
+
+        if want_immersive {
+            if let Some(window) = app.native_window() {
+                let ptr = window.ptr().as_ptr();
+                unsafe {
+                    let w = ndk_sys::ANativeWindow_getWidth(ptr).max(0) as u32;
+                    let h = ndk_sys::ANativeWindow_getHeight(ptr).max(0) as u32;
+                    if w > 0 && h > 0 {
+                        apply_immersive(&app);
+                        want_immersive = false;
+                        need_draw = true;
+                    }
+                }
+            }
+        }
+        if want_keep {
+            apply_keep_screen_on(&app, cfg.keep_screen_on);
+            keep_applied = cfg.keep_screen_on;
+            want_keep = false;
+        }
+        if want_refresh {
+            want_refresh = false;
+            if let Some(h) = hid.as_ref() {
+                h.refresh();
+            }
+        }
+
+        // First run: after the splash, show the 4-page tutorial once.
+        if !splash.active() && !cfg.seen_intro && !ui.is_open() {
+            if cfg.show_splash {
+                splash = Splash::new(false);
+            }
+            ui.open_tutorial();
+            need_draw = true;
+        }
+
+        if cfg_dirty {
+            cfg_dirty = false;
+            renderer.cfg = cfg;
+            renderer.invalidate_static();
+            geometry = None;
+            need_draw = true;
+            if let Some(h) = hid.as_mut() {
+                h.set_style(cfg.button_style as i32);
+                h.set_rate(hid::rate_ms(cfg.report_rate));
+            }
+            if cfg.keep_screen_on != keep_applied {
+                keep_applied = cfg.keep_screen_on;
+                apply_keep_screen_on(&app, cfg.keep_screen_on);
+            }
+            cfg_dirty_at = Instant::now();
+            need_save = true;
+            log::info!("config changed");
+        }
+        // Write the config once the changes settle (a slider drag changes the
+        // settings every frame; one atomic write is enough).
+        if need_save && cfg_dirty_at.elapsed() >= Duration::from_millis(350) {
+            need_save = false;
+            cfg.save(&cfg_path);
+            log::info!("config saved");
+        }
+
+        // Bluetooth HID: poll status and push the pad report when it changes.
+        if let Some(h) = hid.as_mut() {
+            if last_poll.elapsed() >= Duration::from_millis(200) {
+                last_poll = Instant::now();
+                h.poll();
+                let changed_ui = ui.set_connection(h.state, &h.host, h.sent, h.failed);
+                if changed_ui && ui.is_open() {
+                    need_draw = true;
+                }
+                let snap = (h.state, h.host.clone(), h.sent, h.failed);
+                if snap != conn_snapshot {
+                    conn_snapshot = snap;
+                }
+            }
+            if h.state == ST_CONNECTED {
+                let report = pad_report(&input, &cfg);
+                let changed = !have_report || report != last_report;
+                let urgent = changed && (!have_report || report[4..7] != last_report[4..7]);
+                if changed || last_send.elapsed() >= Duration::from_millis(1000) {
+                    h.send(report, urgent);
+                    last_report = report;
+                    have_report = true;
+                    last_send = Instant::now();
+                }
+            } else {
+                have_report = false;
+            }
+        }
+
+        if need_draw {
+            if let Some(window) = app.native_window() {
+                let ptr = window.ptr().as_ptr();
+                let w = unsafe { ndk_sys::ANativeWindow_getWidth(ptr) }.max(0) as u32;
+                let h = unsafe { ndk_sys::ANativeWindow_getHeight(ptr) }.max(0) as u32;
+                renderer.resize(w, h);
+                let need_geo = match geometry.as_ref() {
+                    Some(g) => g.w != w as f32 || g.h != h as f32,
+                    None => true,
+                };
+                if renderer.w > 0 && renderer.h > 0 && need_geo {
+                    let g = Geometry::new(renderer.w as f32, renderer.h as f32, &cfg);
+                    input.release_all(&g);
+                    geometry = Some(g);
+                }
+            }
+            if let Some(g) = geometry.as_ref() {
+                // The settings page is fully opaque, so the pad behind it is
+                // not drawn. Menu and tutorial still show the pad.
+                if !ui.full_cover() {
+                    // With a menu or the splash on top the frame gets repainted
+                    // each time, because the overlay covers the pad layer.
+                    let overlay = ui.is_open() || splash.active();
+                    renderer.draw_pad(g, &input, overlay);
+                }
+                if ui.is_open() {
+                    let pal = cfg.palette();
+                    let Renderer { frame, text, .. } = &mut renderer;
+                    if let Some(frame) = frame.as_mut() {
+                        ui.draw(frame, &cfg, &pal, text);
+                    }
+                }
+                if splash.active() {
+                    let pal = cfg.palette();
+                    let Renderer { frame, text, .. } = &mut renderer;
+                    if let Some(frame) = frame.as_mut() {
+                        splash.draw(frame, &pal, text, cfg.rtl());
+                    }
+                }
+                renderer.present(&app);
+                need_draw = ui.is_animating() || splash.active();
+            }
+        }
+    }
+    if need_save {
+        cfg.save(&cfg_path);
+    }
+    log::info!("android_main exit");
+}
+
+fn toast_saved(cfg: &Config, slot: usize) -> String {
+    i18n::toast_saved(cfg.lang(), slot)
+}
+
+fn toast_loaded(cfg: &Config, slot: usize) -> String {
+    i18n::toast_loaded(cfg.lang(), slot)
+}
+
+fn toast_empty(cfg: &Config) -> String {
+    i18n::toast_empty(cfg.lang()).to_string()
+}
+
+fn pad_report(input: &Input, cfg: &Config) -> [u8; 7] {
+    let p = &input.pressed;
+    let mut buttons = 0u16;
+    let (face_x, face_y, face_a, face_b) = if cfg.swap_face {
+        (C_Y, C_X, C_B, C_A)
+    } else {
+        (C_X, C_Y, C_A, C_B)
+    };
+    for (ctl, bit) in [
+        (face_a, 0u16),
+        (face_b, 1),
+        (face_x, 2),
+        (face_y, 3),
+        (if cfg.swap_triggers { C_R } else { C_L }, 4),
+        (if cfg.swap_triggers { C_L } else { C_R }, 5),
+        (if cfg.swap_triggers { C_ZR } else { C_ZL }, 6),
+        (if cfg.swap_triggers { C_ZL } else { C_ZR }, 7),
+        (C_PLUS, 8),
+        (C_MINUS, 9),
+        (C_HOME, 10),
+        (C_CAPTURE, 11),
+        (C_L3, 12),
+        (C_R3, 13),
+    ] {
+        if p[ctl as usize] {
+            buttons |= 1 << bit;
+        }
+    }
+    let hat = hid::hat_from_dpad(
+        p[C_UP as usize],
+        p[C_RIGHT as usize],
+        p[C_DOWN as usize],
+        p[C_LEFT as usize],
+    );
+    let power = hid::power_for(cfg.curve, cfg.floating_stick);
+    let (lx, ly, rx, ry) = if cfg.swap_sticks {
+        (input.rx, input.ry, input.lx, input.ly)
+    } else {
+        (input.lx, input.ly, input.rx, input.ry)
+    };
+    hid::encode_report(
+        lx,
+        ly,
+        rx,
+        ry,
+        hat,
+        buttons,
+        cfg.deadzone_pct,
+        power,
+        cfg.invert_x,
+        cfg.invert_y,
+    )
+}
+
+fn ui_conn_state(ui: &Ui) -> i32 {
+    ui.conn_state()
+}

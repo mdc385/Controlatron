@@ -1,0 +1,48 @@
+# ---- build output ----------------------------------------------------
+/build/
+/build-artifacts/
+/app/build/
+/app/controlatron/target/
+*.apk
+*.aab
+*.zip
+*.exe
+*.dll
+*.so
+*.a
+*.o
+*.class
+*.dex
+*.flata
+*.jar
+
+# ---- release binaries (uploaded to GitHub Releases, not committed) ----
+/release/
+
+# ---- local scratch ---------------------------------------------------
+/_tmp/
+/.gradle/
+*.log
+crash-*.txt
+controlatron-lab-*.log
+
+# ---- old copies of the project --------------------------------------
+/backups/
+
+# ---- editors and OS --------------------------------------------------
+.idea/
+.vscode/
+*.iml
+*.swp
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# ---- secrets: signing key, env files, passwords ----------------------
+*.jks
+*.keystore
+.env
+.env.*
+
+# ---- private archive: old pre-Rust code, never published --------
+/archive/

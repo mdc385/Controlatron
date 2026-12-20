@@ -1,0 +1,2968 @@
+//! In-app UI: side menu drawer and the settings pages.
+//!
+//! Same visual language as the Java v8.1 app: gradient panels with a thin
+//! accent border, rounded cards, accent section dots, switches, sliders,
+//! theme rows and colour swatches. The whole UI is drawn with tiny-skia and
+//! handles its own touches (one pointer, drag scrolling, sliders).
+
+use android_activity::input::MotionAction;
+use tiny_skia::{
+    Color, GradientStop, LineCap, LinearGradient, Paint, PathBuilder, Pixmap, Point, Rect,
+    SpreadMode, Stroke, Transform,
+};
+
+use std::time::{Duration, Instant};
+
+use crate::art::{fill_circle, stroke_circle};
+use crate::config::*;
+use crate::i18n;
+use crate::text::{Align, TextEngine};
+
+const ROUND_K: f32 = 0.552_284_8;
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum SliderField {
+    UiScale,
+    StickScale,
+    ButtonPct,
+    MenuScale,
+    StickRange,
+    StickFreePct,
+    Deadzone,
+    HapticStrength,
+    HapticMs,
+    Hue,
+}
+
+#[derive(Clone, PartialEq, Debug)]
+pub enum Action {
+    CloseMenu,
+    GoMenu,
+    OpenSettings(usize),
+    SetTab(usize),
+    Theme(usize),
+    Accent(u32),
+    ButtonStyle(usize),
+    StickStyle(i32),
+    Language(usize),
+    Preset(usize),
+    SaveProfile(usize),
+    LoadProfile(usize),
+    ShowTutorial,
+    ResetStats,
+    TestHaptic,
+    ToggleButtons3d,
+    ToggleFloating,
+    ToggleInvertX,
+    ToggleInvertY,
+    ResetAll,
+    Pairing,
+    Curve(usize),
+    ReportRate(usize),
+    ToggleHaptics,
+    ToggleSwapFace,
+    ToggleSwapSticks,
+    ToggleSwapTriggers,
+    ToggleKeepScreenOn,
+    ToggleMenuLeft,
+    ToggleSplash,
+    TutorialNext,
+    TutorialSkip,
+}
+
+#[derive(Clone, Copy)]
+struct RectF {
+    x: f32,
+    y: f32,
+    w: f32,
+    h: f32,
+}
+
+impl RectF {
+    fn new(x: f32, y: f32, w: f32, h: f32) -> Self {
+        Self { x, y, w, h }
+    }
+    fn contains(&self, x: f32, y: f32) -> bool {
+        x >= self.x && x <= self.x + self.w && y >= self.y && y <= self.y + self.h
+    }
+    fn inflate(&self, d: f32) -> Self {
+        Self { x: self.x - d, y: self.y - d, w: self.w + 2.0 * d, h: self.h + 2.0 * d }
+    }
+    fn right(&self) -> f32 {
+        self.x + self.w
+    }
+    fn bottom(&self) -> f32 {
+        self.y + self.h
+    }
+}
+
+#[derive(Clone)]
+enum Hit {
+    Click(Action),
+    Slider(SliderField, RectF),
+}
+
+#[derive(Clone)]
+struct Hot {
+    rect: RectF,
+    hit: Hit,
+}
+
+#[derive(Clone)]
+enum W {
+    Rect { rect: RectF, fill: Option<u32>, border: Option<(u32, f32)>, radii: [f32; 4] },
+    Text { x: f32, y: f32, size: f32, color: u32, s: String, align: Align, bold: bool },
+    Circle { cx: f32, cy: f32, r: f32, fill: Option<u32>, border: Option<(u32, f32)> },
+    GradCircle { cx: f32, cy: f32, r: f32, c1: u32, c2: u32, ring: u32, ring_w: f32 },
+    Line { x1: f32, y1: f32, x2: f32, y2: f32, color: u32, width: f32 },
+    Switch { x: f32, y: f32, w: f32, h: f32, on: bool, accent: u32, panel: u32, text: u32 },
+    Slider { track: RectF, ratio: f32, accent: u32, panel: u32 },
+    Check { cx: f32, cy: f32, size: f32, color: u32 },
+}
+
+// ---- path and paint helpers -------------------------------------------------
+
+fn round_rect_path(x: f32, y: f32, w: f32, h: f32, radii: [f32; 4]) -> Option<tiny_skia::Path> {
+    if w <= 0.0 || h <= 0.0 {
+        return None;
+    }
+    let max_r = (w.min(h) / 2.0).max(0.0);
+    let tl = radii[0].clamp(0.0, max_r);
+    let tr = radii[1].clamp(0.0, max_r);
+    let br = radii[2].clamp(0.0, max_r);
+    let bl = radii[3].clamp(0.0, max_r);
+    let mut pb = PathBuilder::new();
+    pb.move_to(x + tl, y);
+    pb.line_to(x + w - tr, y);
+    if tr > 0.0 {
+        pb.cubic_to(
+            x + w - tr + tr * ROUND_K,
+            y,
+            x + w,
+            y + tr - tr * ROUND_K,
+            x + w,
+            y + tr,
+        );
+    }
+    pb.line_to(x + w, y + h - br);
+    if br > 0.0 {
+        pb.cubic_to(
+            x + w,
+            y + h - br + br * ROUND_K,
+            x + w - br + br * ROUND_K,
+            y + h,
+            x + w - br,
+            y + h,
+        );
+    }
+    pb.line_to(x + bl, y + h);
+    if bl > 0.0 {
+        pb.cubic_to(
+            x + bl - bl * ROUND_K,
+            y + h,
+            x,
+            y + h - bl + bl * ROUND_K,
+            x,
+            y + h - bl,
+        );
+    }
+    pb.line_to(x, y + tl);
+    if tl > 0.0 {
+        pb.cubic_to(x, y + tl - tl * ROUND_K, x + tl - tl * ROUND_K, y, x + tl, y);
+    }
+    pb.close();
+    pb.finish()
+}
+
+fn fill_round(pix: &mut Pixmap, rect: RectF, radii: [f32; 4], color: u32) {
+    if let Some(path) = round_rect_path(rect.x, rect.y, rect.w, rect.h, radii) {
+        let mut p = Paint::default();
+        p.anti_alias = true;
+        p.set_color(argb(color));
+        pix.fill_path(&path, &p, tiny_skia::FillRule::Winding, Transform::identity(), None);
+    }
+}
+
+fn stroke_round(pix: &mut Pixmap, rect: RectF, radii: [f32; 4], color: u32, width: f32) {
+    if let Some(path) = round_rect_path(rect.x, rect.y, rect.w, rect.h, radii) {
+        let mut p = Paint::default();
+        p.anti_alias = true;
+        p.set_color(argb(color));
+        let stroke = Stroke { width, line_cap: LineCap::Butt, ..Default::default() };
+        pix.stroke_path(&path, &p, &stroke, Transform::identity(), None);
+    }
+}
+
+fn fill_circle_color(pix: &mut Pixmap, cx: f32, cy: f32, r: f32, color: u32) {
+    let mut p = Paint::default();
+    p.anti_alias = true;
+    p.set_color(argb(color));
+    fill_circle(pix, cx, cy, r, &p);
+}
+
+fn stroke_circle_color(pix: &mut Pixmap, cx: f32, cy: f32, r: f32, color: u32, width: f32) {
+    let mut p = Paint::default();
+    p.anti_alias = true;
+    p.set_color(argb(color));
+    stroke_circle(pix, cx, cy, r, &p, width);
+}
+
+fn draw_widget(pix: &mut Pixmap, w: &W, text: &TextEngine, rtl: bool) {
+    match w {
+        W::Rect { rect, fill, border, radii } => {
+            if let Some(c) = fill {
+                fill_round(pix, *rect, *radii, *c);
+            }
+            if let Some((c, bw)) = border {
+                stroke_round(pix, *rect, *radii, *c, *bw);
+            }
+        }
+        W::Text { x, y, size, color, s, align, bold } => {
+            text.draw(pix, s, *size, *color, *x, *y, *align, rtl, *bold);
+        }
+        W::Circle { cx, cy, r, fill, border } => {
+            if let Some(c) = fill {
+                fill_circle_color(pix, *cx, *cy, *r, *c);
+            }
+            if let Some((c, bw)) = border {
+                stroke_circle_color(pix, *cx, *cy, *r, *c, *bw);
+            }
+        }
+        W::GradCircle { cx, cy, r, c1, c2, ring, ring_w } => {
+            let mut p = Paint::default();
+            p.anti_alias = true;
+            if let Some(sh) = LinearGradient::new(
+                Point::from_xy(cx - r, cy - r),
+                Point::from_xy(cx + r, cy + r),
+                vec![GradientStop::new(0.0, argb(*c1)), GradientStop::new(1.0, argb(*c2))],
+                SpreadMode::Pad,
+                Transform::identity(),
+            ) {
+                p.shader = sh;
+            }
+            fill_circle(pix, *cx, *cy, *r, &p);
+            stroke_circle_color(pix, *cx, *cy, *r, *ring, *ring_w);
+        }
+        W::Line { x1, y1, x2, y2, color, width } => {
+            let mut pb = PathBuilder::new();
+            pb.move_to(*x1, *y1);
+            pb.line_to(*x2, *y2);
+            if let Some(path) = pb.finish() {
+                let mut p = Paint::default();
+                p.anti_alias = true;
+                p.set_color(argb(*color));
+                let stroke = Stroke { width: *width, line_cap: LineCap::Butt, ..Default::default() };
+                pix.stroke_path(&path, &p, &stroke, Transform::identity(), None);
+            }
+        }
+        W::Switch { x, y, w: sw, h: sh, on, accent, panel, text: tcol } => {
+            let track = RectF::new(*x, *y, *sw, *sh);
+            let rad = sh / 2.0;
+            if *on {
+                fill_round(pix, track, [rad, rad, rad, rad], *accent);
+            } else {
+                fill_round(pix, track, [rad, rad, rad, rad], blend(*panel, 0xFFFFFFFF, 0.08));
+                stroke_round(pix, track.inflate(-0.75), [rad, rad, rad, rad], blend(*tcol, *panel, 0.52), 1.5);
+            }
+            let tr = sh / 2.0 - 3.2;
+            let cx = if *on { x + sw - sh / 2.0 } else { x + sh / 2.0 };
+            let cy = y + sh / 2.0;
+            if *on {
+                fill_circle_color(pix, cx, cy + 1.0, tr + 0.8, 0x33000000);
+                fill_circle_color(pix, cx, cy, tr, 0xFFFFFFFF);
+            } else {
+                fill_circle_color(pix, cx, cy, tr, blend(*tcol, *panel, 0.45));
+            }
+        }
+        W::Slider { track, ratio, accent, panel } => {
+            let r = track.h / 2.0;
+            fill_round(pix, *track, [r, r, r, r], blend(*panel, 0xFFFFFFFF, 0.20));
+            let thumb_r = track.h * 2.25;
+            let cx = if rtl {
+                track.x + track.w * (1.0 - ratio)
+            } else {
+                track.x + track.w * ratio
+            };
+            let (px0, px1) = if rtl {
+                (cx, track.x + track.w)
+            } else {
+                (track.x, cx)
+            };
+            if px1 > px0 {
+                fill_round(
+                    pix,
+                    RectF::new(px0, track.y, px1 - px0, track.h),
+                    [r, r, r, r],
+                    *accent,
+                );
+            }
+            let cy = track.y + track.h / 2.0;
+            fill_circle_color(pix, cx, cy + 1.5, thumb_r + 1.0, 0x40000000);
+            fill_circle_color(pix, cx, cy, thumb_r, 0xFFFFFFFF);
+            let _ = accent;
+        }
+        W::Check { cx, cy, size, color } => {
+            let s = *size;
+            let mut pb = PathBuilder::new();
+            pb.move_to(cx - s * 0.42, cy + s * 0.02);
+            pb.line_to(cx - s * 0.10, cy + s * 0.32);
+            pb.line_to(cx + s * 0.44, cy - s * 0.30);
+            if let Some(path) = pb.finish() {
+                let mut p = Paint::default();
+                p.anti_alias = true;
+                p.set_color(argb(*color));
+                let stroke = Stroke {
+                    width: s * 0.16,
+                    line_cap: LineCap::Round,
+                    line_join: tiny_skia::LineJoin::Round,
+                    ..Default::default()
+                };
+                pix.stroke_path(&path, &p, &stroke, Transform::identity(), None);
+            }
+        }
+    }
+}
+
+/// Premultiplied alpha blit of `src` onto `dst` at (dx, dy), clipped to a
+/// screen rectangle. Used for scrolling content rendered off-screen.
+fn blit(dst: &mut Pixmap, src: &Pixmap, dx: i32, dy: i32, clip: (i32, i32, i32, i32)) {
+    let (cx0, cy0, cx1, cy1) = clip;
+    let sw = src.width() as i32;
+    let sh = src.height() as i32;
+    let dw = dst.width() as i32;
+    let dh = dst.height() as i32;
+    // Source range that lands both inside the clip rect and inside the frame.
+    let sx0 = (cx0 - dx).max(-dx).max(0);
+    let sx1 = (cx1 - dx).min(dw - dx).min(sw);
+    let sy0 = (cy0 - dy).max(-dy).max(0);
+    let sy1 = (cy1 - dy).min(dh - dy).min(sh);
+    if sx0 >= sx1 || sy0 >= sy1 {
+        return;
+    }
+    let sdata = src.data();
+    let ddata = dst.data_mut();
+    let sw_us = sw as usize;
+    let dw_us = dw as usize;
+    let row_px = (sx1 - sx0) as usize;
+    for sy in sy0..sy1 {
+        let ty = sy + dy;
+        let si = ((sy as usize) * sw_us + sx0 as usize) * 4;
+        let di = ((ty as usize) * dw_us + (sx0 + dx) as usize) * 4;
+        let srow = &sdata[si..si + row_px * 4];
+        let drow = &mut ddata[di..di + row_px * 4];
+        // Fast 32-bit walk: skip transparent source pixels, copy opaque ones
+        // and blend only the anti-aliased edge pixels.
+        for (sp, dp) in srow.chunks_exact(4).zip(drow.chunks_exact_mut(4)) {
+            let sa = sp[3];
+            if sa == 0 {
+                continue;
+            }
+            if sa == 255 {
+                dp.copy_from_slice(sp);
+            } else {
+                let inv = 255 - sa as u32;
+                for k in 0..4 {
+                    let v = sp[k] as u32 + (dp[k] as u32 * inv + 127) / 255;
+                    dp[k] = v.min(255) as u8;
+                }
+            }
+        }
+    }
+}
+
+// ---- layout builder ---------------------------------------------------------
+
+/// Old Chinese lookup kept for reference; translations now live in i18n.rs.
+#[allow(dead_code)]
+fn zh_text(en: &str) -> Option<&'static str> {
+    Some(match en {
+        "MENU" => "菜单",
+        "Connected - gamepad ready" => "已连接 - 手柄就绪",
+        "Ready - pair from the PC" => "就绪 - 请从电脑配对",
+        "Starting Bluetooth..." => "正在启动蓝牙...",
+        "Disconnected - reconnecting" => "已断开 - 正在重连",
+        "Bluetooth is off" => "蓝牙已关闭",
+        "Allow Nearby devices permission" => "请允许“附近设备”权限",
+        "No Bluetooth on this phone" => "此手机没有蓝牙",
+        "Bluetooth error - retrying" => "蓝牙错误 - 正在重试",
+        "Bluetooth HID link is active" => "蓝牙 HID 连接已激活",
+        "Open Bluetooth on the PC and pair" => "在电脑上打开蓝牙并配对",
+        "Bluetooth permissions are needed" => "需要蓝牙权限",
+        "Connection is automatic after pairing" => "配对后会自动连接",
+        "Rust build - pad design matches Java v8.1" => "Rust 版本 - 按键布局与 Java v8.1 一致",
+        "SETTINGS" => "设置",
+        "PAIR A PC" => "配对电脑",
+        "Pad" => "手柄",
+        "Theme" => "主题",
+        "Button style" => "按键样式",
+        "3D buttons (experimental)" => "3D 按键（实验性）",
+        "Stick mode" => "摇杆模式",
+        "Mobile" => "移动",
+        "Fixed" => "固定",
+        "App" => "应用",
+        "All settings" => "全部设置",
+        "Settings" => "设置",
+        "Language" => "语言",
+        "Size" => "尺寸",
+        "Pad scale" => "手柄缩放",
+        "Stick size" => "摇杆大小",
+        "Button size" => "按键大小",
+        "Menu button size" => "菜单键大小",
+        "Stick style" => "摇杆样式",
+        "Auto" => "自动",
+        "Style" => "样式",
+        "Accent colour" => "强调色",
+        "Custom colour" => "自定义颜色",
+        "Stick" => "摇杆",
+        "Stick travel" => "摇杆行程",
+        "Knob travel" => "摇杆帽行程",
+        "Invert X" => "反转 X 轴",
+        "Invert Y" => "反转 Y 轴",
+        "Touch haptics" => "触摸振动",
+        "Haptic strength" => "振动强度",
+        "Haptic length" => "振动时长",
+        "Swap A/B and X/Y" => "交换 A/B 和 X/Y",
+        "Swap left and right sticks" => "交换左右摇杆",
+        "Swap L/R and ZL/ZR" => "交换 L/R 和 ZL/ZR",
+        "Menu button on the left" => "菜单键放在左侧",
+        "Deadzone" => "死区",
+        "Response curve" => "响应曲线",
+        "Report rate" => "报告率",
+        "App language" => "应用语言",
+        "Startup" => "启动",
+        "Show splash screen" => "显示启动画面",
+        "Keep screen on" => "保持屏幕常亮",
+        "Statistics" => "统计",
+        "Reports sent" => "已发送报告",
+        "Send failures" => "发送失败",
+        "Link" => "连接",
+        "Connected" => "已连接",
+        "Ready" => "就绪",
+        "Reconnecting" => "正在重连",
+        "Bluetooth off" => "蓝牙已关闭",
+        "Permission needed" => "需要权限",
+        "Starting" => "正在启动",
+        "About" => "关于",
+        "Version" => "版本",
+        "Engine" => "引擎",
+        "Pad design" => "按键布局",
+        "Reset" => "重置",
+        "Reset all settings" => "重置所有设置",
+        "Reset counters" => "重置计数",
+        "Show tutorial again" => "再次显示教程",
+        "Game presets" => "游戏预设",
+        "Default" => "默认",
+        "FPS" => "FPS",
+        "Racing" => "竞速",
+        "Casual" => "休闲",
+        "Fighting" => "格斗",
+        "Retro" => "街机",
+        "Profiles" => "配置档案",
+        "Slot" => "档案",
+        "Save" => "保存",
+        "Load" => "读取",
+        "Stores theme, look, feel and sizes in a slot. Load brings them back." => {
+            "将主题、外观、手感和尺寸保存到档案。读取可恢复这些设置。"
+        }
+        "Pad scale changes the whole deck. The other sliders resize one part each." => {
+            "手柄缩放会改变整个手柄。其他滑块分别调整各个部分。"
+        }
+        "Accent colour changes buttons, sliders and highlights. The theme gradient stays the same." => {
+            "强调色会改变按键、滑块和高亮。主题渐变保持不变。"
+        }
+        "Mobile puts the base under your thumb. Fixed keeps the ring in place, like a real stick." => {
+            "移动模式会把底座放在拇指下方。固定模式会让圆环保持在原位，像真实摇杆一样。"
+        }
+        "Restores the default theme, accent, button style and sizes." => {
+            "恢复默认主题、强调色、按键样式和尺寸。"
+        }
+        "Presets change stick feel, deadzone, response curve, swaps and report rate. Theme, language and sizes stay the same." => {
+            "预设会改变摇杆手感、死区、响应曲线、交换设置和报告率。主题、语言和尺寸保持不变。"
+        }
+        _ => return None,
+    })
+}
+
+struct B<'a> {
+    x: f32,
+    cw: f32,
+    d: f32,
+    rtl: bool,
+    lang: usize,
+    pal: Palette,
+    text: &'a TextEngine,
+    cfg: &'a Config,
+    conn_state: i32,
+    host: &'a str,
+    conn_sent: i32,
+    conn_failed: i32,
+    y: f32,
+    ws: Vec<W>,
+    hits: Vec<Hot>,
+}
+
+fn slider_spec(field: SliderField) -> (i32, i32, i32) {
+    match field {
+        SliderField::UiScale => (60, 160, 5),
+        SliderField::StickScale => (60, 160, 5),
+        SliderField::ButtonPct => (60, 160, 5),
+        SliderField::MenuScale => (60, 160, 5),
+        SliderField::StickRange => (60, 150, 5),
+        SliderField::StickFreePct => (0, 40, 2),
+        SliderField::Deadzone => (0, 30, 1),
+        SliderField::HapticStrength => (20, 100, 10),
+        SliderField::HapticMs => (5, 60, 5),
+        SliderField::Hue => (0, 360, 5),
+    }
+}
+
+fn slider_value(cfg: &Config, field: SliderField) -> i32 {
+    match field {
+        SliderField::UiScale => cfg.ui_scale_pct,
+        SliderField::StickScale => cfg.stick_scale_pct,
+        SliderField::ButtonPct => cfg.button_pct,
+        SliderField::MenuScale => cfg.menu_scale_pct,
+        SliderField::StickRange => cfg.stick_range_pct,
+        SliderField::StickFreePct => cfg.stick_free_pct,
+        SliderField::Deadzone => cfg.deadzone_pct,
+        SliderField::HapticStrength => cfg.haptic_pct,
+        SliderField::HapticMs => cfg.haptic_ms,
+        SliderField::Hue => cfg.hue_deg,
+    }
+}
+
+fn slider_apply(cfg: &mut Config, field: SliderField, v: i32) {
+    match field {
+        SliderField::UiScale => cfg.ui_scale_pct = v,
+        SliderField::StickScale => cfg.stick_scale_pct = v,
+        SliderField::ButtonPct => cfg.button_pct = v,
+        SliderField::MenuScale => cfg.menu_scale_pct = v,
+        SliderField::StickRange => cfg.stick_range_pct = v,
+        SliderField::StickFreePct => {
+            cfg.stick_free_pct = v;
+            cfg.stick_free = v > 0;
+        }
+        SliderField::Deadzone => cfg.deadzone_pct = v,
+        SliderField::HapticStrength => cfg.haptic_pct = v,
+        SliderField::HapticMs => cfg.haptic_ms = v,
+        SliderField::Hue => {
+            cfg.hue_deg = v;
+            cfg.accent_color = hue_color(v);
+        }
+    }
+}
+
+impl<'a> B<'a> {
+    fn dp(&self, v: f32) -> f32 {
+        v * self.d
+    }
+
+    fn t(&self, en: &'static str, ar: &'static str) -> String {
+        i18n::tr(self.lang, en, ar).to_string()
+    }
+
+    fn theme_name(&self, idx: usize) -> String {
+        let names = i18n::theme_names(self.lang);
+        names[idx.min(names.len() - 1)].to_string()
+    }
+
+    fn button_style_name(&self, idx: usize) -> String {
+        i18n::button_style_name(self.lang, idx).to_string()
+    }
+
+    fn measure(&self, s: &str, size: f32, bold: bool) -> f32 {
+        self.text.measure(s, size, self.rtl, bold)
+    }
+
+    fn text_at(&mut self, x: f32, y: f32, size: f32, color: u32, s: String, align: Align, bold: bool) {
+        self.ws.push(W::Text { x, y, size, color, s, align, bold });
+    }
+
+    fn divider_color(&self) -> u32 {
+        if self.pal.light_panel() { 0x22000000 } else { 0x26FFFFFF }
+    }
+
+    fn card_begin(&mut self) -> (usize, f32) {
+        (self.ws.len(), self.y)
+    }
+
+    fn card_end(&mut self, start: usize, top: f32) {
+        let h = self.y - top;
+        if h <= 0.0 {
+            return;
+        }
+        let r = self.dp(16.0);
+        let rect = RectF::new(self.x, top, self.cw, h);
+        self.ws.insert(
+            start,
+            W::Rect {
+                rect,
+                fill: Some(self.pal.surface()),
+                border: Some((self.pal.hairline(), 1.5)),
+                radii: [r, r, r, r],
+            },
+        );
+    }
+
+    fn section(&mut self, title: &str) {
+        self.y += self.dp(16.0);
+        let size = self.dp(12.5);
+        let cy = self.y + size * 0.45 + self.dp(1.0);
+        let dot_r = self.dp(3.0);
+        if self.rtl {
+            let dot_cx = self.x + self.cw - self.dp(4.0);
+            self.ws.push(W::Circle {
+                cx: dot_cx,
+                cy,
+                r: dot_r,
+                fill: Some(self.pal.accent),
+                border: None,
+            });
+            self.text_at(
+                self.x + self.cw - self.dp(15.0),
+                cy + size * 0.36,
+                size,
+                self.pal.accent_bright(),
+                title.to_string(),
+                Align::Right,
+                true,
+            );
+        } else {
+            let dot_cx = self.x + self.dp(4.0);
+            self.ws.push(W::Circle {
+                cx: dot_cx,
+                cy,
+                r: dot_r,
+                fill: Some(self.pal.accent),
+                border: None,
+            });
+            self.text_at(
+                self.x + self.dp(15.0),
+                cy + size * 0.36,
+                size,
+                self.pal.accent_bright(),
+                title.to_string(),
+                Align::Left,
+                true,
+            );
+        }
+        self.y += size + self.dp(11.0);
+    }
+
+    fn hint(&mut self, s: &str) {
+        let size = self.dp(11.5);
+        let maxw = self.cw - self.dp(6.0);
+        let color = self.pal.quiet_text();
+        let lines = wrap_text(self.text, s, size, self.rtl, i18n::is_zh(self.lang), maxw);
+        for line in lines {
+            let base = self.y + size * 0.92;
+            if self.rtl {
+                self.text_at(self.x + self.cw - self.dp(3.0), base, size, color, line, Align::Right, false);
+            } else {
+                self.text_at(self.x + self.dp(3.0), base, size, color, line, Align::Left, false);
+            }
+            self.y += size * 1.55;
+        }
+        self.y += self.dp(8.0);
+    }
+
+    fn nav_row(&mut self, label: &str, value: &str, action: Action, first: bool, chevron: bool) {
+        let h = self.dp(54.0);
+        let top = self.y;
+        let left = self.x + self.dp(16.0);
+        let right = self.x + self.cw - self.dp(16.0);
+        if !first {
+            self.ws.push(W::Line {
+                x1: left,
+                y1: top,
+                x2: right,
+                y2: top,
+                color: self.divider_color(),
+                width: 1.5,
+            });
+        }
+        let size = self.dp(15.0);
+        let base = top + h / 2.0 + size * 0.35;
+        let label_color = self.pal.label_text();
+        let value_color = self.pal.accent;
+        if self.rtl {
+            self.text_at(right, base, size, label_color, label.to_string(), Align::Right, false);
+            let chev_w = if chevron { self.dp(14.0) } else { 0.0 };
+            if chevron {
+                self.text_at(left, base, self.dp(16.0), self.pal.quiet_text(), "‹".into(), Align::Left, false);
+            }
+            self.text_at(
+                left + chev_w,
+                base,
+                self.dp(14.0),
+                value_color,
+                value.to_string(),
+                Align::Left,
+                false,
+            );
+        } else {
+            self.text_at(left, base, size, label_color, label.to_string(), Align::Left, false);
+            let chev_w = if chevron { self.dp(14.0) } else { 0.0 };
+            if chevron {
+                self.text_at(right, base, self.dp(16.0), self.pal.quiet_text(), "›".into(), Align::Right, false);
+            }
+            self.text_at(
+                right - chev_w,
+                base,
+                self.dp(14.0),
+                value_color,
+                value.to_string(),
+                Align::Right,
+                false,
+            );
+        }
+        self.hits.push(Hot { rect: RectF::new(self.x, top, self.cw, h), hit: Hit::Click(action) });
+        self.y += h;
+    }
+
+    fn toggle_row(&mut self, label: &str, on: bool, action: Action, first: bool) {
+        let h = self.dp(54.0);
+        let top = self.y;
+        let left = self.x + self.dp(16.0);
+        let right = self.x + self.cw - self.dp(16.0);
+        if !first {
+            self.ws.push(W::Line {
+                x1: left,
+                y1: top,
+                x2: right,
+                y2: top,
+                color: self.divider_color(),
+                width: 1.5,
+            });
+        }
+        let size = self.dp(15.0);
+        let base = top + h / 2.0 + size * 0.35;
+        let sw = self.dp(50.0);
+        let sh = self.dp(29.0);
+        let sy = top + (h - sh) / 2.0;
+        let sx = if self.rtl { left } else { right - sw };
+        let label_color = self.pal.label_text();
+        if self.rtl {
+            self.text_at(right, base, size, label_color, label.to_string(), Align::Right, false);
+        } else {
+            self.text_at(left, base, size, label_color, label.to_string(), Align::Left, false);
+        }
+        let (panel, text, accent) = (self.pal.panel, self.pal.text, self.pal.accent);
+        self.ws.push(W::Switch { x: sx, y: sy, w: sw, h: sh, on, accent, panel, text });
+        self.hits.push(Hot { rect: RectF::new(self.x, top, self.cw, h), hit: Hit::Click(action) });
+        self.y += h;
+    }
+
+    fn choice_row(&mut self, label: &str, options: Vec<(String, Action, bool)>, first: bool) {
+        let h = self.dp(60.0);
+        let top = self.y;
+        let left = self.x + self.dp(16.0);
+        let right = self.x + self.cw - self.dp(16.0);
+        if !first {
+            self.ws.push(W::Line {
+                x1: left,
+                y1: top,
+                x2: right,
+                y2: top,
+                color: self.divider_color(),
+                width: 1.5,
+            });
+        }
+        let size = self.dp(15.0);
+        let base = top + h / 2.0 + size * 0.35;
+        let label_color = self.pal.label_text();
+        if self.rtl {
+            self.text_at(right, base, size, label_color, label.to_string(), Align::Right, false);
+        } else {
+            self.text_at(left, base, size, label_color, label.to_string(), Align::Left, false);
+        }
+        let osize = self.dp(12.0);
+        let pill_h = self.dp(30.0);
+        let pad = self.dp(10.0);
+        let gap = self.dp(6.0);
+        let widths: Vec<f32> = options
+            .iter()
+            .map(|(s, _, on)| self.measure(s, osize, *on) + pad * 2.0)
+            .collect();
+        let total: f32 = widths.iter().sum::<f32>() + gap * (options.len().saturating_sub(1) as f32);
+        if total > right - left {
+            return;
+        }
+        let py = top + (h - pill_h) / 2.0;
+        let base_y = py + pill_h / 2.0 + osize * 0.35;
+        if self.rtl {
+            // First option sits at the right edge of the group (reading order).
+            let mut cur = left + total;
+            for (i, (s, act, on)) in options.iter().enumerate() {
+                let w = widths[i];
+                let px = cur - w;
+                cur -= w + gap;
+                let pill = RectF::new(px, py, w, pill_h);
+                let rad = pill_h / 2.0;
+                if *on {
+                    self.ws.push(W::Rect {
+                        rect: pill,
+                        fill: Some(self.pal.accent),
+                        border: None,
+                        radii: [rad, rad, rad, rad],
+                    });
+                    self.text_at(
+                        px + w / 2.0,
+                        base_y,
+                        osize,
+                        self.pal.on_accent(),
+                        s.clone(),
+                        Align::Center,
+                        true,
+                    );
+                } else {
+                    self.ws.push(W::Rect {
+                        rect: pill,
+                        fill: Some(blend(self.pal.panel, 0xFFFFFFFF, 0.05)),
+                        border: Some((self.pal.hairline(), 1.5)),
+                        radii: [rad, rad, rad, rad],
+                    });
+                    self.text_at(px + w / 2.0, base_y, osize, label_color, s.clone(), Align::Center, false);
+                }
+                self.hits.push(Hot {
+                    rect: RectF::new(px, top, w, h),
+                    hit: Hit::Click(act.clone()),
+                });
+            }
+        } else {
+            let mut cur = right - total;
+            for (i, (s, act, on)) in options.iter().enumerate() {
+                let w = widths[i];
+                let px = cur;
+                cur += w + gap;
+                let pill = RectF::new(px, py, w, pill_h);
+                let rad = pill_h / 2.0;
+                if *on {
+                    self.ws.push(W::Rect {
+                        rect: pill,
+                        fill: Some(self.pal.accent),
+                        border: None,
+                        radii: [rad, rad, rad, rad],
+                    });
+                    self.text_at(
+                        px + w / 2.0,
+                        base_y,
+                        osize,
+                        self.pal.on_accent(),
+                        s.clone(),
+                        Align::Center,
+                        true,
+                    );
+                } else {
+                    self.ws.push(W::Rect {
+                        rect: pill,
+                        fill: Some(blend(self.pal.panel, 0xFFFFFFFF, 0.05)),
+                        border: Some((self.pal.hairline(), 1.5)),
+                        radii: [rad, rad, rad, rad],
+                    });
+                    self.text_at(px + w / 2.0, base_y, osize, label_color, s.clone(), Align::Center, false);
+                }
+                self.hits.push(Hot {
+                    rect: RectF::new(px, top, w, h),
+                    hit: Hit::Click(act.clone()),
+                });
+            }
+        }
+        self.y += h;
+    }
+
+    fn slider_row(&mut self, label: &str, field: SliderField, suffix: &str, first: bool) {
+        let h = self.dp(78.0);
+        let top = self.y;
+        let left = self.x + self.dp(16.0);
+        let right = self.x + self.cw - self.dp(16.0);
+        if !first {
+            self.ws.push(W::Line {
+                x1: left,
+                y1: top,
+                x2: right,
+                y2: top,
+                color: self.divider_color(),
+                width: 1.5,
+            });
+        }
+        let (min, max, _step) = slider_spec(field);
+        let value = slider_value(self.cfg, field).clamp(min, max);
+        let ratio = (value - min) as f32 / (max - min).max(1) as f32;
+        let size = self.dp(15.0);
+        let base = top + self.dp(28.0);
+        let label_color = self.pal.label_text();
+        let suffix = if suffix == " ms" { i18n::ms_suffix(self.lang) } else { suffix };
+        let value_str = format!("{value}{suffix}");
+        let vsize = self.dp(13.5);
+        if self.rtl {
+            self.text_at(right, base, size, label_color, label.to_string(), Align::Right, false);
+            self.text_at(left, base, vsize, self.pal.accent, value_str, Align::Left, true);
+        } else {
+            self.text_at(left, base, size, label_color, label.to_string(), Align::Left, false);
+            self.text_at(right, base, vsize, self.pal.accent, value_str, Align::Right, true);
+        }
+        let track = RectF::new(left, top + self.dp(46.0), right - left, self.dp(4.0));
+        self.ws.push(W::Slider { track, ratio, accent: self.pal.accent, panel: self.pal.panel });
+        let hit_rect = RectF::new(left - self.dp(10.0), top + self.dp(8.0), right - left + self.dp(20.0), h - self.dp(10.0));
+        self.hits.push(Hot { rect: hit_rect, hit: Hit::Slider(field, track) });
+        self.y += h;
+    }
+
+    fn theme_rows(&mut self) {
+        let (start, top) = self.card_begin();
+        let row_h = self.dp(52.0);
+        let accent = self.pal.accent;
+        let text_col = self.pal.text;
+        let panel = self.pal.panel;
+        for i in 0..THEME_NAMES.len() {
+            let on = self.cfg.theme.min(THEME_NAMES.len() - 1) == i;
+            let ty = self.y;
+            let left = self.x + self.dp(10.0);
+            let right = self.x + self.cw - self.dp(10.0);
+            if i > 0 {
+                self.ws.push(W::Line {
+                    x1: left + self.dp(6.0),
+                    y1: ty,
+                    x2: right - self.dp(6.0),
+                    y2: ty,
+                    color: self.divider_color(),
+                    width: 1.5,
+                });
+            }
+            if on {
+                let hl_r = self.dp(12.0);
+                let hl = RectF::new(left, ty + self.dp(3.0), right - left, row_h - self.dp(6.0));
+                fill_rect_widget(&mut self.ws, hl, hl_r, blend(accent, panel, 0.16));
+            }
+            let r = self.dp(13.0);
+            let cx = if self.rtl { right - self.dp(10.0) - r } else { left + self.dp(10.0) + r };
+            let cy = ty + row_h / 2.0;
+            let name = self.theme_name(i);
+            let name_size = self.dp(14.5);
+            self.ws.push(W::GradCircle {
+                cx,
+                cy,
+                r,
+                c1: THEME_BG[i],
+                c2: THEME_BG2[i],
+                ring: THEME_ACCENT[i],
+                ring_w: self.dp(2.0),
+            });
+            let on_color = self.pal.on_accent();
+            let color = if on { on_color } else { blend(text_col, self.pal.bg, 0.10) };
+            if self.rtl {
+                self.text_at(
+                    cx - r - self.dp(12.0),
+                    cy + name_size * 0.35,
+                    name_size,
+                    color,
+                    name,
+                    Align::Right,
+                    on,
+                );
+                if on {
+                    self.ws.push(W::Check {
+                        cx: left + self.dp(18.0),
+                        cy,
+                        size: self.dp(16.0),
+                        color: on_color,
+                    });
+                }
+            } else {
+                self.text_at(
+                    cx + r + self.dp(12.0),
+                    cy + name_size * 0.35,
+                    name_size,
+                    color,
+                    name,
+                    Align::Left,
+                    on,
+                );
+                if on {
+                    self.ws.push(W::Check {
+                        cx: right - self.dp(18.0),
+                        cy,
+                        size: self.dp(16.0),
+                        color: on_color,
+                    });
+                }
+            }
+            self.hits.push(Hot {
+                rect: RectF::new(self.x, ty, self.cw, row_h),
+                hit: Hit::Click(Action::Theme(i)),
+            });
+            self.y += row_h;
+        }
+        self.card_end(start, top);
+    }
+
+    fn swatches(&mut self) {
+        let (start, top) = self.card_begin();
+        let r = self.dp(17.0);
+        let gap = self.dp(10.0);
+        let cols = 8usize;
+        let rows = (ACCENT_PRESETS.len() + cols - 1) / cols;
+        let total = cols as f32 * 2.0 * r + (cols as f32 - 1.0) * gap;
+        let row_gap = self.dp(14.0);
+        let h = self.dp(18.0) * 2.0 + rows as f32 * 2.0 * r + (rows as f32 - 1.0) * row_gap;
+        let x0 = self.x + (self.cw - total) / 2.0 + r;
+        let cur = if self.cfg.accent_color != 0 { self.cfg.accent_color } else { self.pal.accent };
+        for (i, c) in ACCENT_PRESETS.iter().enumerate() {
+            let row = i / cols;
+            let col = i % cols;
+            let cx = x0 + col as f32 * (2.0 * r + gap);
+            let cy = top + self.dp(18.0) + r + row as f32 * (2.0 * r + row_gap);
+            let on = *c == cur;
+            self.ws.push(W::Circle {
+                cx,
+                cy,
+                r,
+                fill: Some(*c),
+                border: Some(if on { (self.pal.text, self.dp(3.0)) } else { (self.pal.hairline(), self.dp(1.0)) }),
+            });
+            self.hits.push(Hot {
+                rect: RectF::new(cx - r - self.dp(3.0), cy - r - self.dp(7.0), 2.0 * r + self.dp(6.0), 2.0 * r + self.dp(14.0)),
+                hit: Hit::Click(Action::Accent(*c)),
+            });
+        }
+        self.y += h;
+        self.card_end(start, top);
+    }
+
+    /// 2-column grid of game preset buttons inside one card.
+    fn preset_grid(&mut self) {
+        let (start, top) = self.card_begin();
+        let pad = self.dp(12.0);
+        let gap = self.dp(10.0);
+        let cell_w = (self.cw - 2.0 * pad - gap) / 2.0;
+        let cell_h = self.dp(42.0);
+        let labels = [
+            self.t("Default", "افتراضي"),
+            self.t("FPS", "FPS"),
+            self.t("Racing", "سباق"),
+            self.t("Casual", "عادي"),
+            self.t("Fighting", "قتال"),
+            self.t("Retro", "ريترو"),
+            self.t("MOBA", "موبا"),
+            self.t("Platformer", "منصات"),
+        ];
+        let rows = (labels.len() + 1) / 2;
+        let size = self.dp(14.0);
+        let rad = cell_h / 2.0;
+        for (i, label) in labels.iter().enumerate() {
+            let row = i / 2;
+            let col = i % 2;
+            let x = self.x + pad + col as f32 * (cell_w + gap);
+            let y = top + pad + row as f32 * (cell_h + gap);
+            let rect = RectF::new(x, y, cell_w, cell_h);
+            self.ws.push(W::Rect {
+                rect,
+                fill: Some(blend(self.pal.panel, 0xFFFFFFFF, 0.06)),
+                border: Some((self.pal.accent, self.dp(1.5))),
+                radii: [rad, rad, rad, rad],
+            });
+            self.text_at(
+                x + cell_w / 2.0,
+                y + cell_h / 2.0 + size * 0.35,
+                size,
+                self.pal.accent_bright(),
+                label.clone(),
+                Align::Center,
+                true,
+            );
+            self.hits.push(Hot {
+                rect: rect.inflate(self.dp(3.0)),
+                hit: Hit::Click(Action::Preset(i)),
+            });
+        }
+        self.y = top + pad + rows as f32 * (cell_h + gap) - gap + pad;
+        self.card_end(start, top);
+    }
+
+    /// Three saved profile slots. Each row has one label and Save / Load pills.
+    fn profile_rows(&mut self) {
+        let (start, top) = self.card_begin();
+        let pad = self.dp(12.0);
+        let gap = self.dp(10.0);
+        let row_h = self.dp(46.0);
+        let pill_h = self.dp(34.0);
+        let pill_pad = self.dp(13.0);
+        let size = self.dp(14.0);
+        let osize = self.dp(12.5);
+        let save_lbl = self.t("Save", "حفظ");
+        let load_lbl = self.t("Load", "تحميل");
+        let sw = self.measure(&save_lbl, osize, true) + pill_pad * 2.0;
+        let lw = self.measure(&load_lbl, osize, true) + pill_pad * 2.0;
+        let left = self.x + pad;
+        let right = self.x + self.cw - pad;
+        for i in 0..3usize {
+            let y = top + pad + i as f32 * (row_h + gap);
+            if i > 0 {
+                self.ws.push(W::Line {
+                    x1: left,
+                    y1: y - gap / 2.0,
+                    x2: right,
+                    y2: y - gap / 2.0,
+                    color: self.divider_color(),
+                    width: 1.5,
+                });
+            }
+            let base = y + row_h / 2.0 + size * 0.35;
+            let lbl = format!("{} {}", self.t("Slot", "خانة"), i + 1);
+            let (save_x, load_x) = if self.rtl {
+                (left, left + sw + gap)
+            } else {
+                (right - sw, right - sw - gap - lw)
+            };
+            if self.rtl {
+                self.text_at(right, base, size, self.pal.label_text(), lbl, Align::Right, false);
+            } else {
+                self.text_at(left, base, size, self.pal.label_text(), lbl, Align::Left, false);
+            }
+            let py = y + (row_h - pill_h) / 2.0;
+            let base_y = py + pill_h / 2.0 + osize * 0.35;
+            let save_rect = RectF::new(save_x, py, sw, pill_h);
+            let load_rect = RectF::new(load_x, py, lw, pill_h);
+            let rad = pill_h / 2.0;
+            self.ws.push(W::Rect {
+                rect: save_rect,
+                fill: Some(self.pal.accent),
+                border: None,
+                radii: [rad, rad, rad, rad],
+            });
+            self.text_at(save_x + sw / 2.0, base_y, osize, self.pal.on_accent(), save_lbl.clone(), Align::Center, true);
+            self.ws.push(W::Rect {
+                rect: load_rect,
+                fill: Some(blend(self.pal.panel, 0xFFFFFFFF, 0.05)),
+                border: Some((self.pal.accent, self.dp(1.5))),
+                radii: [rad, rad, rad, rad],
+            });
+            self.text_at(load_x + lw / 2.0, base_y, osize, self.pal.accent_bright(), load_lbl.clone(), Align::Center, true);
+            self.hits.push(Hot {
+                rect: RectF::new(save_x, y, sw, row_h),
+                hit: Hit::Click(Action::SaveProfile(i)),
+            });
+            self.hits.push(Hot {
+                rect: RectF::new(load_x, y, lw, row_h),
+                hit: Hit::Click(Action::LoadProfile(i)),
+            });
+        }
+        self.y = top + pad + 3.0 * row_h + 2.0 * gap + pad;
+        self.card_end(start, top);
+    }
+
+    /// 3x3 grid of the nine UI languages, each shown in its own name.
+    fn language_grid(&mut self) {
+        let (start, top) = self.card_begin();
+        let pad = self.dp(12.0);
+        let gap = self.dp(8.0);
+        let cols = 3usize;
+        let cell_w = (self.cw - 2.0 * pad - gap * (cols as f32 - 1.0)) / cols as f32;
+        let cell_h = self.dp(40.0);
+        let rows = (i18n::LANG_COUNT + cols - 1) / cols;
+        let size = self.dp(13.5);
+        let rad = cell_h / 2.0;
+        let cur = self.cfg.lang();
+        for i in 0..i18n::LANG_COUNT {
+            let row = i / cols;
+            let col = if self.rtl { cols - 1 - (i % cols) } else { i % cols };
+            let x = self.x + pad + col as f32 * (cell_w + gap);
+            let y = top + pad + row as f32 * (cell_h + gap);
+            let rect = RectF::new(x, y, cell_w, cell_h);
+            let on = i == cur;
+            if on {
+                self.ws.push(W::Rect {
+                    rect,
+                    fill: Some(self.pal.accent),
+                    border: None,
+                    radii: [rad, rad, rad, rad],
+                });
+            } else {
+                self.ws.push(W::Rect {
+                    rect,
+                    fill: Some(blend(self.pal.panel, 0xFFFFFFFF, 0.06)),
+                    border: Some((self.pal.hairline(), self.dp(1.5))),
+                    radii: [rad, rad, rad, rad],
+                });
+            }
+            let color = if on { self.pal.on_accent() } else { self.pal.label_text() };
+            self.text_at(
+                x + cell_w / 2.0,
+                y + cell_h / 2.0 + size * 0.35,
+                size,
+                color,
+                i18n::LANG_NAMES[i].to_string(),
+                Align::Center,
+                on,
+            );
+            self.hits.push(Hot {
+                rect: rect.inflate(self.dp(3.0)),
+                hit: Hit::Click(Action::Language(i)),
+            });
+        }
+        self.y = top + pad + rows as f32 * (cell_h + gap) - gap + pad;
+        self.card_end(start, top);
+    }
+
+    fn action_button(&mut self, label: &str, action: Action, primary: bool) {
+        let h = self.dp(50.0);
+        let rect = RectF::new(self.x, self.y + self.dp(2.0), self.cw, h);
+        let rad = h / 2.0;
+        if primary {
+            self.ws.push(W::Rect {
+                rect,
+                fill: Some(self.pal.accent),
+                border: None,
+                radii: [rad, rad, rad, rad],
+            });
+            self.text_at(
+                rect.x + rect.w / 2.0,
+                rect.y + h / 2.0 + self.dp(15.0) * 0.35,
+                self.dp(15.0),
+                self.pal.on_accent(),
+                label.to_string(),
+                Align::Center,
+                true,
+            );
+        } else {
+            self.ws.push(W::Rect {
+                rect,
+                fill: Some(self.pal.surface()),
+                border: Some((self.pal.accent, self.dp(1.6))),
+                radii: [rad, rad, rad, rad],
+            });
+            self.text_at(
+                rect.x + rect.w / 2.0,
+                rect.y + h / 2.0 + self.dp(14.5) * 0.35,
+                self.dp(14.5),
+                self.pal.accent_bright(),
+                label.to_string(),
+                Align::Center,
+                true,
+            );
+        }
+        self.hits.push(Hot { rect: rect.inflate(self.dp(4.0)), hit: Hit::Click(action) });
+        self.y += h + self.dp(12.0);
+    }
+}
+
+/// Wraps text to `maxw`. Latin text breaks at spaces; Chinese text has no
+/// spaces, so it breaks between characters (closing punctuation stays on the
+/// line it ends).
+fn wrap_text(text: &TextEngine, s: &str, size: f32, rtl: bool, zh: bool, maxw: f32) -> Vec<String> {
+    let mut lines: Vec<String> = Vec::new();
+    if zh {
+        let mut cur = String::new();
+        for ch in s.chars() {
+            let mut trial = cur.clone();
+            trial.push(ch);
+            if !cur.is_empty() && text.measure(&trial, size, rtl, false) > maxw {
+                if "，。、；：！？）】》”’".contains(ch) {
+                    cur.push(ch);
+                    lines.push(cur);
+                    cur = String::new();
+                } else {
+                    lines.push(cur);
+                    cur = ch.to_string();
+                }
+            } else {
+                cur = trial;
+            }
+        }
+        if !cur.is_empty() {
+            lines.push(cur);
+        }
+        return lines;
+    }
+    let mut cur = String::new();
+    for word in s.split_whitespace() {
+        let trial = if cur.is_empty() { word.to_string() } else { format!("{cur} {word}") };
+        if !cur.is_empty() && text.measure(&trial, size, rtl, false) > maxw {
+            lines.push(cur);
+            cur = word.to_string();
+        } else {
+            cur = trial;
+        }
+    }
+    if !cur.is_empty() {
+        lines.push(cur);
+    }
+    lines
+}
+
+fn fill_rect_widget(ws: &mut Vec<W>, rect: RectF, radius: f32, color: u32) {
+    ws.push(W::Rect { rect, fill: Some(color), border: None, radii: [radius, radius, radius, radius] });
+}
+
+// ---- menu and settings content ---------------------------------------------
+
+fn build_menu(b: &mut B) {
+    // Header: title and a round close button.
+    let header_h = b.dp(44.0);
+    let top = b.y;
+    let title_size = b.dp(22.0);
+    let close_d = b.dp(38.0);
+    let close_cx = if b.rtl {
+        b.x + close_d / 2.0
+    } else {
+        b.x + b.cw - close_d / 2.0
+    };
+    let close_cy = top + header_h / 2.0;
+    if b.rtl {
+        b.text_at(b.x + b.cw, close_cy + title_size * 0.35, title_size, b.pal.text, b.t("MENU", "القائمة"), Align::Right, true);
+    } else {
+        b.text_at(b.x, close_cy + title_size * 0.35, title_size, b.pal.text, b.t("MENU", "القائمة"), Align::Left, true);
+    }
+    fill_circle_widget(&mut b.ws, close_cx, close_cy, close_d / 2.0, b.pal.surface(), Some((b.pal.hairline(), 1.5)));
+    let xr = close_d * 0.20;
+    b.ws.push(W::Line { x1: close_cx - xr, y1: close_cy - xr, x2: close_cx + xr, y2: close_cy + xr, color: b.pal.text, width: b.dp(2.0) });
+    b.ws.push(W::Line { x1: close_cx - xr, y1: close_cy + xr, x2: close_cx + xr, y2: close_cy - xr, color: b.pal.text, width: b.dp(2.0) });
+    b.hits.push(Hot {
+        rect: RectF::new(close_cx - close_d / 2.0 - b.dp(4.0), close_cy - close_d / 2.0 - b.dp(4.0), close_d + b.dp(8.0), close_d + b.dp(8.0)),
+        hit: Hit::Click(Action::CloseMenu),
+    });
+    b.y += header_h + b.dp(8.0);
+
+    // Status card.
+    let (start, card_top) = b.card_begin();
+    let pad = b.dp(14.0);
+    let left = b.x + pad;
+    let right = b.x + b.cw - pad;
+    let status_size = b.dp(13.5);
+    let dot_r = b.dp(4.0);
+    let row1_cy = card_top + b.dp(16.0) + pad;
+    let (status_text, dot_color) = match b.conn_state {
+        4 => (b.t("Connected - gamepad ready", "متصل - اليد جاهزة"), 0xFF34D399u32),
+        3 => (b.t("Ready - pair from the PC", "جاهز - اقترن من الكمبيوتر"), b.pal.accent),
+        0 | 1 | 2 => (b.t("Starting Bluetooth...", "جارٍ تشغيل البلوتوث..."), b.pal.accent),
+        5 => (b.t("Disconnected - reconnecting", "انقطع الاتصال - جارٍ إعادة المحاولة"), 0xFFFFB020u32),
+        6 => (b.t("Bluetooth is off", "البلوتوث مغلق"), 0xFFFFB020u32),
+        7 => (b.t("Allow Nearby devices permission", "اسمح بإذن الأجهزة القريبة"), 0xFFFFB020u32),
+        8 => (b.t("No Bluetooth on this phone", "لا يوجد بلوتوث في هذا الهاتف"), 0xFFFF5C6Cu32),
+        _ => (b.t("Bluetooth error - retrying", "خطأ في البلوتوث - إعادة المحاولة"), 0xFFFF5C6Cu32),
+    };
+    if b.rtl {
+        b.ws.push(W::Circle { cx: right - dot_r, cy: row1_cy, r: dot_r, fill: Some(dot_color), border: None });
+        b.text_at(right - dot_r * 2.0 - b.dp(8.0), row1_cy + status_size * 0.35, status_size, b.pal.accent_bright(), status_text, Align::Right, true);
+    } else {
+        b.ws.push(W::Circle { cx: left + dot_r, cy: row1_cy, r: dot_r, fill: Some(dot_color), border: None });
+        b.text_at(left + dot_r * 2.0 + b.dp(8.0), row1_cy + status_size * 0.35, status_size, b.pal.accent_bright(), status_text, Align::Left, true);
+    }
+    let info_size = b.dp(11.5);
+    let quiet = b.pal.quiet_text();
+    let line1 = if b.conn_state == 4 {
+        b.t("Bluetooth HID link is active", "اتصال البلوتوث نشط")
+    } else if b.conn_state == 3 {
+        b.t("Open Bluetooth on the PC and pair", "افتح البلوتوث في الكمبيوتر واقترن")
+    } else if b.conn_state == 7 {
+        b.t("Bluetooth permissions are needed", "أذونات البلوتوث مطلوبة")
+    } else {
+        b.t("Connection is automatic after pairing", "الاتصال تلقائي بعد الاقتران")
+    };
+    let line2 = if b.conn_state == 4 && !b.host.is_empty() {
+        format!("PC: {}", b.host)
+    } else {
+        b.t("Rust build - pad design matches Java v8.1", "نسخة رست - تصميم الأزرار مطابق للنسخة الأصلية")
+    };
+    let mut ly = row1_cy + b.dp(20.0) + info_size;
+    for line in [line1, line2] {
+        if b.rtl {
+            b.text_at(right, ly, info_size, quiet, line, Align::Right, false);
+        } else {
+            b.text_at(left, ly, info_size, quiet, line, Align::Left, false);
+        }
+        ly += info_size * 1.6;
+    }
+    b.y = ly - info_size * 1.6 + info_size * 0.4 + pad;
+    b.card_end(start, card_top);
+    b.y += b.dp(14.0);
+
+    // Primary action.
+    b.action_button(&b.t("SETTINGS", "الإعدادات"), Action::OpenSettings(1), true);
+    b.action_button(&b.t("PAIR A PC", "اقترن بجهاز كمبيوتر"), Action::Pairing, false);
+    b.y += b.dp(4.0);
+
+    // Pad section.
+    b.section(&b.t("Pad", "اليد"));
+    let (start, card_top) = b.card_begin();
+    let theme_val = b.theme_name(b.cfg.theme);
+    b.nav_row(&b.t("Theme", "السمة"), &theme_val, Action::OpenSettings(1), true, true);
+    let style_val = b.button_style_name(b.cfg.button_style);
+    b.nav_row(&b.t("Button style", "شكل الأزرار"), &style_val, Action::OpenSettings(1), false, true);
+    let sticky_val = b.t("3D buttons (experimental)", "الأزرار المجسمة (تجريبي)");
+    b.toggle_row(&sticky_val, b.cfg.buttons3d, Action::ToggleButtons3d, false);
+    let stick_val = b.t("Stick mode", "نمط العصا");
+    let mode_val = if b.cfg.floating_stick { b.t("Mobile", "متحرك") } else { b.t("Fixed", "ثابت") };
+    b.nav_row(&stick_val, &mode_val, Action::OpenSettings(2), false, true);
+    b.card_end(start, card_top);
+
+    // App section.
+    b.section(&b.t("App", "التطبيق"));
+    let (start, card_top) = b.card_begin();
+    let all_val = b.t("All settings", "كل الإعدادات");
+    b.nav_row(&b.t("Settings", "الإعدادات"), &all_val, Action::OpenSettings(1), true, true);
+    let lang_val = i18n::LANG_NAMES[b.cfg.lang()].to_string();
+    b.nav_row(&b.t("Language", "اللغة"), &lang_val, Action::OpenSettings(3), false, true);
+    b.card_end(start, card_top);
+
+    b.y += b.dp(14.0);
+    let foot_size = b.dp(11.0);
+    let foot = "Controlatron Rust 9.0  •  pad v8.1".to_string();
+    b.text_at(
+        b.x + b.cw / 2.0,
+        b.y + foot_size,
+        foot_size,
+        blend(b.pal.text, b.pal.bg, 0.50),
+        foot,
+        Align::Center,
+        false,
+    );
+    b.y += foot_size * 2.0 + b.dp(6.0);
+}
+
+fn build_settings(b: &mut B, tab: usize) {
+    match tab {
+        0 => {
+            // Pad tab: game presets and sizes.
+            b.section(&b.t("Game presets", "إعدادات اللعب الجاهزة"));
+            b.preset_grid();
+            b.y += b.dp(10.0);
+            b.hint(&b.t(
+                "Presets change stick feel, deadzone, response curve, swaps and report rate. Theme, language and sizes stay the same.",
+                "الإعدادات الجاهزة تغيّر إحساس العصا والمنطقة الميتة ومنحنى الاستجابة والتبديل ومعدل الإرسال. السمة واللغة والأحجام تبقى كما هي.",
+            ));
+            b.section(&b.t("Size", "الحجم"));
+            let (start, top) = b.card_begin();
+            b.slider_row(&b.t("Pad scale", "حجم اللوحة"), SliderField::UiScale, "%", true);
+            b.slider_row(&b.t("Stick size", "حجم العصا"), SliderField::StickScale, "%", false);
+            b.slider_row(&b.t("Button size", "حجم الأزرار"), SliderField::ButtonPct, "%", false);
+            b.slider_row(&b.t("Menu button size", "حجم زر القائمة"), SliderField::MenuScale, "%", false);
+            b.card_end(start, top);
+            b.y += b.dp(10.0);
+            b.hint(&b.t(
+                "Pad scale changes the whole deck. The other sliders resize one part each.",
+                "حجم اللوحة يغيّر اللوحة كلها. بقية المؤشرات تغيّر كل جزء على حدة.",
+            ));
+        }
+        1 => {
+            // Look tab: theme, stick style, button style, 3D, accent.
+            b.section(&b.t("Theme", "السمة"));
+            b.theme_rows();
+            b.y += b.dp(6.0);
+            b.section(&b.t("Stick style", "شكل العصا"));
+            let (start, top) = b.card_begin();
+            let auto_lbl = b.t("Auto", "تلقائي");
+            let n_lbl = b.button_style_name(0);
+            let x_lbl = b.button_style_name(1);
+            let p_lbl = b.button_style_name(2);
+            let cur_stick = b.cfg.stick_style_override;
+            let stick_options = vec![
+                (auto_lbl, Action::StickStyle(-1), cur_stick < 0),
+                (n_lbl, Action::StickStyle(0), cur_stick == 0),
+                (x_lbl, Action::StickStyle(1), cur_stick == 1),
+                (p_lbl, Action::StickStyle(2), cur_stick == 2),
+            ];
+            let lbl = b.t("Style", "الشكل");
+            b.choice_row(&lbl, stick_options, true);
+            let bs = b.cfg.button_style;
+            let face_lbl = b.t("Button style", "شكل الأزرار");
+            let face_options = vec![
+                (b.button_style_name(0), Action::ButtonStyle(0), bs == 0),
+                (b.button_style_name(1), Action::ButtonStyle(1), bs == 1),
+                (b.button_style_name(2), Action::ButtonStyle(2), bs == 2),
+            ];
+            b.choice_row(&face_lbl, face_options, false);
+            let d3 = b.t("3D buttons (experimental)", "الأزرار المجسمة (تجريبي)");
+            b.toggle_row(&d3, b.cfg.buttons3d, Action::ToggleButtons3d, false);
+            b.card_end(start, top);
+            b.y += b.dp(6.0);
+            b.section(&b.t("Accent colour", "لون التمييز"));
+            b.swatches();
+            b.y += b.dp(6.0);
+            let (start, top) = b.card_begin();
+            b.slider_row(&b.t("Custom colour", "لون مخصص"), SliderField::Hue, "°", true);
+            b.card_end(start, top);
+            b.y += b.dp(10.0);
+            b.hint(&b.t(
+                "Accent colour changes buttons, sliders and highlights. The theme gradient stays the same.",
+                "لون التمييز يغيّر الأزرار والمؤشرات والإبرازات. تدرّج السمة يبقى كما هو.",
+            ));
+        }
+        2 => {
+            // Feel tab: stick behaviour.
+            b.section(&b.t("Stick", "العصا"));
+            let (start, top) = b.card_begin();
+            let floating = b.cfg.floating_stick;
+            let mode_lbl = b.t("Stick mode", "نمط العصا");
+            let mobile = b.t("Mobile", "متحرك");
+            let fixed = b.t("Fixed", "ثابت");
+            b.choice_row(
+                &mode_lbl,
+                vec![
+                    (mobile, Action::ToggleFloating, floating),
+                    (fixed, Action::ToggleFloating, !floating),
+                ],
+                true,
+            );
+            b.slider_row(&b.t("Stick travel", "مدى العصا"), SliderField::StickRange, "%", false);
+            b.slider_row(&b.t("Knob travel", "حركة المقبض"), SliderField::StickFreePct, "%", false);
+            let invx = b.t("Invert X", "اعكس المحور الأفقي");
+            b.toggle_row(&invx, b.cfg.invert_x, Action::ToggleInvertX, false);
+            let invy = b.t("Invert Y", "اعكس المحور العمودي");
+            b.toggle_row(&invy, b.cfg.invert_y, Action::ToggleInvertY, false);
+            let hap = b.t("Touch haptics", "اهتزاز اللمس");
+            b.toggle_row(&hap, b.cfg.haptics, Action::ToggleHaptics, false);
+            b.slider_row(&b.t("Haptic strength", "قوة الاهتزاز"), SliderField::HapticStrength, "%", false);
+            b.slider_row(&b.t("Haptic length", "مدة الاهتزاز"), SliderField::HapticMs, " ms", false);
+            let sf = b.t("Swap A/B and X/Y", "بدّل A/B و X/Y");
+            b.toggle_row(&sf, b.cfg.swap_face, Action::ToggleSwapFace, false);
+            let ss = b.t("Swap left and right sticks", "بدّل العصا اليسرى واليمنى");
+            b.toggle_row(&ss, b.cfg.swap_sticks, Action::ToggleSwapSticks, false);
+            let st = b.t("Swap L/R and ZL/ZR", "بدّل L/R و ZL/ZR");
+            b.toggle_row(&st, b.cfg.swap_triggers, Action::ToggleSwapTriggers, false);
+            let ml = b.t("Menu button on the left", "زر القائمة على اليسار");
+            b.toggle_row(&ml, b.cfg.menu_left, Action::ToggleMenuLeft, false);
+            b.slider_row(&b.t("Deadzone", "المنطقة الميتة"), SliderField::Deadzone, "%", false);
+            let curve_lbl = b.t("Response curve", "منحنى الاستجابة");
+            let curve_names: Vec<String> = vec![
+                b.t("Linear", "خطي"),
+                b.t("Precision", "دقيق"),
+                b.t("Responsive", "سريع"),
+                b.t("Turbo", "توربو"),
+            ];
+            let cur_curve = b.cfg.curve.clamp(0, 3) as usize;
+            let curve_opts = curve_names
+                .into_iter()
+                .enumerate()
+                .map(|(i, n)| (n, Action::Curve(i), i == cur_curve))
+                .collect();
+            b.choice_row(&curve_lbl, curve_opts, false);
+            let rate_lbl = b.t("Report rate", "معدل الإرسال");
+            let cur_rate = b.cfg.report_rate.clamp(0, 2) as usize;
+            let rates: Vec<(String, Action, bool)> = [
+                ("125 Hz", 0usize),
+                ("250 Hz", 1),
+                ("500 Hz", 2),
+            ]
+            .into_iter()
+            .map(|(n, i)| (n.to_string(), Action::ReportRate(i), i == cur_rate))
+            .collect();
+            b.choice_row(&rate_lbl, rates, false);
+            b.card_end(start, top);
+            b.y += b.dp(6.0);
+            b.action_button(&b.t("Test vibration", "اختبار الاهتزاز"), Action::TestHaptic, false);
+            b.y += b.dp(2.0);
+            b.hint(&b.t(
+                "Mobile puts the base under your thumb. Fixed keeps the ring in place, like a real stick.",
+                "«متحرك» يضع القاعدة تحت إبهامك. «ثابت» يبقي الحلقة في مكانها مثل عصا حقيقية.",
+            ));
+        }
+        _ => {
+            // System tab: language, about, reset.
+            b.section(&b.t("Language", "اللغة"));
+            b.language_grid();
+
+            b.section(&b.t("Startup", "بدء التشغيل"));
+            let (start, top) = b.card_begin();
+            let sp = b.t("Show splash screen", "إظهار شاشة البداية");
+            b.toggle_row(&sp, b.cfg.show_splash, Action::ToggleSplash, true);
+            let ks = b.t("Keep screen on", "إبقاء الشاشة مضاءة");
+            b.toggle_row(&ks, b.cfg.keep_screen_on, Action::ToggleKeepScreenOn, false);
+            b.card_end(start, top);
+            b.y += b.dp(8.0);
+            b.action_button(&b.t("Show tutorial again", "إظهار الشرح مرة أخرى"), Action::ShowTutorial, false);
+
+            b.section(&b.t("Profiles", "الملفات الشخصية"));
+            b.profile_rows();
+            b.y += b.dp(8.0);
+            b.hint(&b.t(
+                "Stores theme, look, feel and sizes in a slot. Load brings them back.",
+                "يحفظ السمة والمظهر والإحساس والأحجام في خانة. التحميل يعيدها.",
+            ));
+
+            b.section(&b.t("Statistics", "الإحصائيات"));
+            let (start, top) = b.card_begin();
+            let sent_lbl = b.t("Reports sent", "التقارير المرسلة");
+            let sent_val = format!("{}", b.conn_sent.max(0));
+            b.nav_row(&sent_lbl, &sent_val, Action::SetTab(3), true, false);
+            let fail_lbl = b.t("Send failures", "فشل الإرسال");
+            let fail_val = format!("{}", b.conn_failed.max(0));
+            b.nav_row(&fail_lbl, &fail_val, Action::SetTab(3), false, false);
+            let state_lbl = b.t("Link", "الرابط");
+            let state_val = match b.conn_state {
+                4 => b.t("Connected", "متصل"),
+                3 => b.t("Ready", "جاهز"),
+                5 => b.t("Reconnecting", "إعادة المحاولة"),
+                6 => b.t("Bluetooth off", "البلوتوث مغلق"),
+                7 => b.t("Permission needed", "إذن مطلوب"),
+                _ => b.t("Starting", "قيد التشغيل"),
+            };
+            b.nav_row(&state_lbl, &state_val, Action::SetTab(3), false, false);
+            let reset_lbl = b.t("Reset counters", "تصفير العدادات");
+            b.nav_row(&reset_lbl, "", Action::ResetStats, false, false);
+            b.card_end(start, top);
+
+            b.section(&b.t("About", "حول التطبيق"));
+            let (start, top) = b.card_begin();
+            let app_lbl = b.t("App", "التطبيق");
+            b.nav_row(&app_lbl, "Controlatron", Action::SetTab(3), true, false);
+            let dev_lbl = b.t("Developer", "المطوّر");
+            b.nav_row(&dev_lbl, "Mouhamed Dhia Chemkhi", Action::SetTab(3), false, false);
+            let pub_lbl = b.t("Publisher", "الناشر");
+            b.nav_row(&pub_lbl, "Xoventic", Action::SetTab(3), false, false);
+            let ver = b.t("Version", "الإصدار");
+            b.nav_row(&ver, "9.0-Rust", Action::SetTab(3), false, false);
+            let core = b.t("Engine", "المحرك");
+            b.nav_row(&core, "tiny-skia + rustybuzz", Action::SetTab(3), false, false);
+            let design = b.t("Pad design", "تصميم الأزرار");
+            b.nav_row(&design, "Java v8.1", Action::SetTab(3), false, false);
+            b.card_end(start, top);
+
+            b.section(&b.t("Reset", "إعادة الضبط"));
+            b.action_button(&b.t("Reset all settings", "إعادة ضبط كل الإعدادات"), Action::ResetAll, false);
+            b.hint(&b.t(
+                "Restores the default theme, accent, button style and sizes.",
+                "يعيد السمة ولون التمييز وشكل الأزرار والأحجام إلى الوضع الافتراضي.",
+            ));
+        }
+    }
+}
+
+// ---- UI state and drawing ---------------------------------------------------
+
+struct DragState {
+    ptr: i32,
+    start_y: f32,
+    start_scroll: f32,
+    moved: bool,
+    last_y: f32,
+    last_t: Instant,
+    vel: f32,
+}
+
+pub struct TouchOutcome {
+    pub redraw: bool,
+    pub changed: bool,
+    pub action: Option<Action>,
+}
+
+#[derive(PartialEq)]
+struct ContentKey {
+    screen: Screen,
+    tab: usize,
+    cfg: Config,
+    conn_state: i32,
+    conn_sent: i32,
+    conn_failed: i32,
+    w: u32,
+    h: u32,
+}
+
+/// Widget list rendered into a pixmap once, then reused every frame until the
+/// settings or the connection state change.
+struct ContentCache {
+    key: ContentKey,
+    buf: Pixmap,
+    base: Option<Pixmap>,
+    hits: Vec<Hot>,
+    scroll_max: f32,
+    content_h: f32,
+    origin_x: f32,
+    origin_y: f32,
+    area: RectF,
+}
+
+struct Built {
+    buf: Pixmap,
+    base: Option<Pixmap>,
+    hits: Vec<Hot>,
+    scroll_max: f32,
+    content_h: f32,
+    area: RectF,
+}
+
+pub struct Ui {
+    screen: Option<Screen>,
+    anim: f32,
+    anim_start: Instant,
+    anim_dur: Duration,
+    tab: usize,
+    menu_scroll: f32,
+    scroll: [f32; 4],
+    hits: Vec<Hot>,
+    active_ptr: Option<i32>,
+    down_hit: Option<(RectF, Action, i32)>,
+    slider_drag: Option<(i32, SliderField, RectF)>,
+    scroll_drag: Option<DragState>,
+    content_area: Option<RectF>,
+    scroll_max: f32,
+    conn_state: i32,
+    conn_host: String,
+    conn_sent: i32,
+    conn_failed: i32,
+    tutorial: Option<usize>,
+    cache: Option<ContentCache>,
+    fling: f32,
+    fling_last: Instant,
+    dp: f32,
+    toast: Option<(String, Instant)>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Screen {
+    Menu,
+    Settings,
+}
+
+impl Ui {
+    pub fn new() -> Self {
+        Self {
+            screen: None,
+            anim: 0.0,
+            anim_start: Instant::now(),
+            anim_dur: Duration::ZERO,
+            tab: 1,
+            menu_scroll: 0.0,
+            scroll: [0.0; 4],
+            hits: Vec::new(),
+            active_ptr: None,
+            down_hit: None,
+            slider_drag: None,
+            scroll_drag: None,
+            content_area: None,
+            scroll_max: 0.0,
+            conn_state: 0,
+            conn_host: String::new(),
+            conn_sent: 0,
+            conn_failed: 0,
+            tutorial: None,
+            cache: None,
+            fling: 0.0,
+            fling_last: Instant::now(),
+            dp: 2.6,
+            toast: None,
+        }
+    }
+
+    /// Shows a short message pill near the bottom for 1.6 s.
+    pub fn show_toast(&mut self, s: String) {
+        self.toast = Some((s, Instant::now()));
+    }
+
+    pub fn set_connection(&mut self, state: i32, host: &str, sent: i32, failed: i32) -> bool {
+        let changed = self.conn_state != state
+            || self.conn_host != host
+            || self.conn_sent != sent
+            || self.conn_failed != failed;
+        self.conn_state = state;
+        self.conn_host.clear();
+        self.conn_host.push_str(host);
+        self.conn_sent = sent;
+        self.conn_failed = failed;
+        changed
+    }
+
+    pub fn conn_state(&self) -> i32 {
+        self.conn_state
+    }
+
+    pub fn is_open(&self) -> bool {
+        self.screen.is_some() || self.tutorial.is_some()
+    }
+
+    /// The settings page covers the whole screen, so the pad below it can be
+    /// skipped while it is open.
+    pub fn full_cover(&self) -> bool {
+        self.tutorial.is_none() && matches!(self.screen, Some(Screen::Settings))
+    }
+
+    pub fn open_tutorial(&mut self) {
+        self.tutorial = Some(0);
+        self.reset_drag();
+        self.hits.clear();
+    }
+
+    fn close_tutorial(&mut self) {
+        self.tutorial = None;
+        self.reset_drag();
+        self.hits.clear();
+    }
+
+    pub fn is_animating(&self) -> bool {
+        (self.screen.is_some()
+            && self.anim_dur > Duration::ZERO
+            && self.anim_start.elapsed() < self.anim_dur)
+            || (self.fling != 0.0 && self.screen.is_some() && self.scroll_drag.is_none())
+            || self
+                .toast
+                .as_ref()
+                .map_or(false, |(_, t)| t.elapsed() < Duration::from_millis(1600))
+    }
+
+    fn start_anim(&mut self, ms: u64) {
+        self.anim = 0.0;
+        self.anim_dur = Duration::from_millis(ms);
+        self.anim_start = Instant::now();
+    }
+
+    pub fn open_menu(&mut self) {
+        self.screen = Some(Screen::Menu);
+        self.start_anim(90);
+        self.reset_drag();
+        self.hits.clear();
+    }
+
+    pub fn close(&mut self) {
+        self.screen = None;
+        self.anim = 0.0;
+        self.anim_dur = Duration::ZERO;
+        self.reset_drag();
+        self.hits.clear();
+        self.content_area = None;
+        self.cache = None;
+    }
+
+    pub fn go_menu(&mut self) {
+        self.screen = Some(Screen::Menu);
+        self.anim = 1.0;
+        self.anim_dur = Duration::ZERO;
+        self.reset_drag();
+        self.hits.clear();
+    }
+
+    pub fn open_settings(&mut self, tab: usize) {
+        self.tab = tab.min(3);
+        self.screen = Some(Screen::Settings);
+        self.start_anim(90);
+        self.reset_drag();
+        self.hits.clear();
+    }
+
+    fn reset_drag(&mut self) {
+        self.active_ptr = None;
+        self.down_hit = None;
+        self.slider_drag = None;
+        self.scroll_drag = None;
+        self.fling = 0.0;
+    }
+
+    fn apply_tab(&mut self, tab: usize) {
+        self.tab = tab.min(3);
+        self.reset_drag();
+        self.hits.clear();
+    }
+
+    /// Android Back key: close the tutorial, go back from settings to the
+    /// menu, or close the menu. Returns true when the key was used.
+    pub fn handle_back(&mut self, cfg: &mut Config) -> bool {
+        if self.tutorial.is_some() {
+            self.close_tutorial();
+            cfg.seen_intro = true;
+            return true;
+        }
+        match self.screen {
+            Some(Screen::Settings) => {
+                self.go_menu();
+                true
+            }
+            Some(Screen::Menu) => {
+                self.close();
+                true
+            }
+            None => false,
+        }
+    }
+
+    pub fn on_touch(
+        &mut self,
+        action: MotionAction,
+        pid: i32,
+        x: f32,
+        y: f32,
+        cfg: &mut Config,
+    ) -> TouchOutcome {
+        let mut out = TouchOutcome { redraw: false, changed: false, action: None };
+        if self.screen.is_none() && self.tutorial.is_none() {
+            return out;
+        }
+        out.redraw = true;
+        if self.tutorial.is_some() {
+            match action {
+                MotionAction::Down | MotionAction::PointerDown => {
+                    if self.active_ptr.is_none() {
+                        self.active_ptr = Some(pid);
+                        if let Some(Hot { rect, hit: Hit::Click(a), .. }) = self.hit_at(x, y) {
+                            self.down_hit = Some((rect, a, pid));
+                        }
+                    }
+                }
+                MotionAction::Up | MotionAction::PointerUp | MotionAction::Cancel => {
+                    if let Some((rect, a, dpid)) = self.down_hit.take() {
+                        self.active_ptr = None;
+                        if dpid == pid
+                            && matches!(action, MotionAction::Up | MotionAction::PointerUp)
+                            && rect.contains(x, y)
+                        {
+                            out.action = Some(a);
+                        }
+                    } else {
+                        self.active_ptr = None;
+                    }
+                }
+                _ => {}
+            }
+            return out;
+        }
+        match action {
+            MotionAction::Down | MotionAction::PointerDown => {
+                self.fling = 0.0;
+                if self.active_ptr.is_some() {
+                    return out;
+                }
+                self.active_ptr = Some(pid);
+                match self.hit_at(x, y) {
+                    Some(Hot { hit: Hit::Slider(field, track), .. }) => {
+                        self.slider_drag = Some((pid, field, track));
+                        if let Some(v) = self.slider_value_at(field, track, x, cfg) {
+                            slider_apply(cfg, field, v);
+                            out.changed = true;
+                        }
+                    }
+                    Some(Hot { rect, hit: Hit::Click(a), .. }) => {
+                        self.down_hit = Some((rect, a, pid));
+                        if let Some(area) = self.content_area {
+                            if area.contains(x, y) {
+                                self.scroll_drag = Some(DragState {
+                                    ptr: pid,
+                                    start_y: y,
+                                    start_scroll: self.current_scroll(),
+                                    moved: false,
+                                    last_y: y,
+                                    last_t: Instant::now(),
+                                    vel: 0.0,
+                                });
+                            }
+                        }
+                    }
+                    None => {
+                        if let Some(area) = self.content_area {
+                            if area.contains(x, y) {
+                                self.scroll_drag = Some(DragState {
+                                    ptr: pid,
+                                    start_y: y,
+                                    start_scroll: self.current_scroll(),
+                                    moved: false,
+                                    last_y: y,
+                                    last_t: Instant::now(),
+                                    vel: 0.0,
+                                });
+                            }
+                        }
+                    }
+                }
+            }
+            MotionAction::Move => {
+                if let Some((dpid, field, track)) = self.slider_drag {
+                    if dpid == pid {
+                        if let Some(v) = self.slider_value_at(field, track, x, cfg) {
+                            if slider_value(cfg, field) != v {
+                                slider_apply(cfg, field, v);
+                                out.changed = true;
+                            }
+                        }
+                    }
+                } else if let Some(drag) = self.scroll_drag.as_mut() {
+                    if drag.ptr == pid {
+                        let now = Instant::now();
+                        let dt = now.duration_since(drag.last_t).as_secs_f32();
+                        if dt > 0.0005 {
+                            let inst = (drag.last_y - y) / dt;
+                            if inst.abs() < 12000.0 {
+                                drag.vel = drag.vel * 0.55 + inst * 0.45;
+                            }
+                            drag.last_y = y;
+                            drag.last_t = now;
+                        }
+                        let dy = drag.start_y - y;
+                        let slop = 8.0 * self.dp.max(1.0);
+                        if dy.abs() > slop {
+                            drag.moved = true;
+                            self.down_hit = None;
+                        }
+                        let ns = (drag.start_scroll + dy).clamp(0.0, self.scroll_max);
+                        self.set_current_scroll(ns);
+                    }
+                }
+            }
+            MotionAction::Up | MotionAction::PointerUp | MotionAction::Cancel => {
+                if let Some(drag) = self.scroll_drag.take() {
+                    if drag.ptr == pid {
+                        self.active_ptr = None;
+                        if drag.moved {
+                            self.down_hit = None;
+                            let fresh = drag.last_t.elapsed() < Duration::from_millis(90);
+                            let v = drag.vel.clamp(-8000.0, 8000.0);
+                            self.fling = if fresh && v.abs() >= 150.0 { v } else { 0.0 };
+                            self.fling_last = Instant::now();
+                            return out;
+                        }
+                    }
+                }
+                if let Some((dpid, _, _)) = self.slider_drag.take() {
+                    if dpid == pid {
+                        self.active_ptr = None;
+                        self.down_hit = None;
+                        return out;
+                    }
+                }
+                if let Some((rect, a, dpid)) = self.down_hit.take() {
+                    self.active_ptr = None;
+                    if dpid == pid && matches!(action, MotionAction::Up | MotionAction::PointerUp) && rect.contains(x, y) {
+                        out.action = Some(a);
+                    }
+                } else {
+                    self.active_ptr = None;
+                }
+            }
+            _ => {}
+        }
+        out
+    }
+
+    fn hit_at(&self, x: f32, y: f32) -> Option<Hot> {
+        for hot in self.hits.iter().rev() {
+            if hot.rect.contains(x, y) {
+                return Some(hot.clone());
+            }
+        }
+        None
+    }
+
+    fn slider_value_at(&self, field: SliderField, track: RectF, x: f32, cfg: &Config) -> Option<i32> {
+        let (min, max, step) = slider_spec(field);
+        let mut ratio = ((x - track.x) / track.w).clamp(0.0, 1.0);
+        if cfg.rtl() {
+            ratio = 1.0 - ratio;
+        }
+        let raw = min as f32 + ratio * (max - min) as f32;
+        let snapped = min + ((raw - min as f32) / step as f32).round() as i32 * step;
+        Some(snapped.clamp(min, max))
+    }
+
+    fn current_scroll(&self) -> f32 {
+        match self.screen {
+            Some(Screen::Menu) => self.menu_scroll,
+            Some(Screen::Settings) => self.scroll[self.tab.min(3)],
+            None => 0.0,
+        }
+    }
+
+    fn set_current_scroll(&mut self, v: f32) {
+        match self.screen {
+            Some(Screen::Menu) => self.menu_scroll = v,
+            Some(Screen::Settings) => self.scroll[self.tab.min(3)] = v,
+            None => {}
+        }
+    }
+
+    fn step_fling(&mut self) {
+        if self.fling == 0.0
+            || self.scroll_drag.is_some()
+            || self.slider_drag.is_some()
+            || self.screen.is_none()
+        {
+            return;
+        }
+        let now = Instant::now();
+        let dt = now.duration_since(self.fling_last).as_secs_f32().clamp(0.0, 0.05);
+        self.fling_last = now;
+        if dt <= 0.0 {
+            return;
+        }
+        let cur = self.current_scroll();
+        let raw = cur + self.fling * dt;
+        let ns = raw.clamp(0.0, self.scroll_max);
+        self.set_current_scroll(ns);
+        if (ns - raw).abs() > 0.5 {
+            self.fling = 0.0;
+            return;
+        }
+        self.fling *= (-3.5f32 * dt).exp();
+        if self.fling.abs() < 20.0 {
+            self.fling = 0.0;
+        }
+    }
+
+    /// Draws the open overlay on top of the pad frame.
+    pub fn draw(
+        &mut self,
+        frame: &mut Pixmap,
+        cfg: &Config,
+        pal: &Palette,
+        text: &TextEngine,
+    ) {
+        if self.tutorial.is_some() {
+            self.hits.clear();
+            let w = frame.width() as f32;
+            let h = frame.height() as f32;
+            self.draw_tutorial(frame, cfg, pal, text, w, h);
+            return;
+        }
+        let Some(screen) = self.screen else {
+            self.hits.clear();
+            return;
+        };
+        self.step_fling();
+        if self.anim_dur.is_zero() {
+            self.anim = 1.0;
+        } else {
+            let t = (self.anim_start.elapsed().as_secs_f32()
+                / self.anim_dur.as_secs_f32())
+            .clamp(0.0, 1.0);
+            self.anim = t;
+        }
+        let ease = 1.0 - (1.0 - self.anim).powi(3);
+        self.hits.clear();
+        let w = frame.width() as f32;
+        let h = frame.height() as f32;
+        self.dp = w.min(h) / 411.43;
+        match screen {
+            Screen::Menu => self.draw_menu(frame, cfg, pal, text, w, h, ease),
+            Screen::Settings => self.draw_settings(frame, cfg, pal, text, w, h, ease),
+        }
+        self.draw_toast(frame, pal, text, w, h, cfg.rtl());
+    }
+
+    fn draw_toast(
+        &mut self,
+        frame: &mut Pixmap,
+        pal: &Palette,
+        text: &TextEngine,
+        w: f32,
+        h: f32,
+        rtl: bool,
+    ) {
+        let elapsed = match self.toast.as_ref() {
+            Some((_, t)) => t.elapsed().as_secs_f32(),
+            None => return,
+        };
+        if elapsed >= 1.6 {
+            self.toast = None;
+            return;
+        }
+        let msg = match self.toast.as_ref() {
+            Some((m, _)) => m.clone(),
+            None => return,
+        };
+        let alpha = if elapsed > 1.25 {
+            ((1.6 - elapsed) / 0.35).clamp(0.0, 1.0)
+        } else {
+            1.0
+        };
+        let dp = w.min(h) / 411.43;
+        let with_a = |c: u32| {
+            let a = (((c >> 24) & 0xFF) as f32 * alpha).round().clamp(0.0, 255.0) as u32;
+            (c & 0x00FFFFFF) | (a << 24)
+        };
+        let size = 14.0 * dp;
+        let tw = text.measure(&msg, size, rtl, true);
+        let pad_x = 18.0 * dp;
+        let bh = size + 20.0 * dp;
+        let bw = (tw + pad_x * 2.0).min(w - 32.0 * dp);
+        let bx = (w - bw) / 2.0;
+        let by = h - bh - 26.0 * dp;
+        let rect = RectF::new(bx, by, bw, bh);
+        let rad = bh / 2.0;
+        fill_round(frame, rect, [rad; 4], with_a(blend(pal.panel, pal.accent, 0.22)));
+        stroke_round(frame, rect, [rad; 4], with_a(pal.accent), 1.2 * dp);
+        text.draw(
+            frame,
+            &msg,
+            size,
+            with_a(pal.text),
+            bx + bw / 2.0,
+            by + bh / 2.0 + size * 0.35,
+            Align::Center,
+            rtl,
+            true,
+        );
+    }
+
+    /// First-run tutorial: dim scrim, centered card, 4 pages, SKIP / NEXT / START.
+    fn draw_tutorial(
+        &mut self,
+        frame: &mut Pixmap,
+        cfg: &Config,
+        pal: &Palette,
+        text: &TextEngine,
+        w: f32,
+        h: f32,
+    ) {
+        let lang = cfg.lang();
+        let rtl = i18n::rtl(lang);
+        let zh = i18n::is_zh(lang);
+        let step = self.tutorial.unwrap_or(0).min(3);
+        let dp = w.min(h) / 411.43;
+        let mut p = Paint::default();
+        p.set_color(Color::from_rgba8(0, 0, 0, 0xE6));
+        if let Some(r) = Rect::from_xywh(0.0, 0.0, w, h) {
+            frame.fill_rect(r, &p, Transform::identity(), None);
+        }
+        let pages = i18n::tutorial_pages(lang);
+        let (title, body) = pages[step];
+
+        let pad_x = 20.0 * dp;
+        let pad_top = 18.0 * dp;
+        let pad_bottom = 16.0 * dp;
+        let card_w = (380.0 * dp).min(w * 0.86);
+        let max_text_w = card_w - 2.0 * pad_x;
+        let count_size = 11.0 * dp;
+        let title_size = 24.0 * dp;
+        let body_size = 14.0 * dp;
+        let line_h = body_size + 5.0 * dp;
+
+        let lines = wrap_text(text, body, body_size, rtl, zh, max_text_w);
+        let body_h = if lines.is_empty() { body_size } else { lines.len() as f32 * line_h - 5.0 * dp };
+        let dots_h = 7.0 * dp;
+        let button_h = 46.0 * dp;
+        let card_h = pad_top + count_size + 6.0 * dp + title_size + 10.0 * dp + body_h
+            + 16.0 * dp + dots_h + 16.0 * dp + button_h + pad_bottom;
+        let card_x = (w - card_w) / 2.0;
+        let card_y = (h - card_h) / 2.0;
+        let rad = 26.0 * dp;
+        let card_rect = RectF::new(card_x, card_y, card_w, card_h);
+        if let Some(path) = round_rect_path(card_x, card_y, card_w, card_h, [rad; 4]) {
+            let mut cp = Paint::default();
+            cp.anti_alias = true;
+            if let Some(sh) = LinearGradient::new(
+                Point::from_xy(card_x, card_y),
+                Point::from_xy(card_x, card_y + card_h),
+                vec![
+                    GradientStop::new(0.0, argb(blend(pal.panel, 0xFFFFFFFF, 0.09))),
+                    GradientStop::new(1.0, argb(blend(pal.panel, 0xFF000000, 0.16))),
+                ],
+                SpreadMode::Pad,
+                Transform::identity(),
+            ) {
+                cp.shader = sh;
+            }
+            frame.fill_path(&path, &cp, tiny_skia::FillRule::Winding, Transform::identity(), None);
+        }
+        stroke_round(frame, card_rect, [rad; 4], blend(pal.accent, 0xFFFFFFFF, 0.18), 1.2 * dp);
+
+        let anchor_x = if rtl { card_x + card_w - pad_x } else { card_x + pad_x };
+        let align = if rtl { Align::Right } else { Align::Left };
+        let mut y = card_y + pad_top;
+        let count = format!("{} / 4", step + 1);
+        text.draw(frame, &count, count_size, pal.accent, anchor_x, y + count_size, align, rtl, true);
+        y += count_size + 6.0 * dp;
+        text.draw(frame, title, title_size, pal.text, anchor_x, y + title_size, align, rtl, true);
+        y += title_size + 10.0 * dp;
+        let quiet = pal.quiet_text();
+        for (i, line) in lines.iter().enumerate() {
+            let by = y + body_size + i as f32 * line_h;
+            text.draw(frame, line, body_size, quiet, anchor_x, by, align, rtl, false);
+        }
+        y += body_h + 16.0 * dp;
+
+        // Page dots.
+        let mut dx = if rtl { card_x + card_w - pad_x } else { card_x + pad_x };
+        for i in 0..4 {
+            let dw = if i == step { 18.0 * dp } else { 7.0 * dp };
+            let x0 = if rtl { dx - dw } else { dx };
+            let col = if i == step { pal.accent } else { blend(pal.text, pal.bg, 0.72) };
+            fill_round(frame, RectF::new(x0, y, dw, dots_h), [3.5 * dp; 4], col);
+            dx += if rtl { -(dw + 5.0 * dp) } else { dw + 5.0 * dp };
+        }
+        y += dots_h + 16.0 * dp;
+
+        // Actions: SKIP outline + NEXT/START filled.
+        let gap = 8.0 * dp;
+        let total_w = card_w - 2.0 * pad_x;
+        let skip_w = (total_w - gap) * 0.4;
+        let next_w = (total_w - gap) * 0.6;
+        let content_left = card_x + pad_x;
+        let content_right = card_x + card_w - pad_x;
+        let (skip_x, next_x) = if rtl {
+            (content_right - skip_w, content_left)
+        } else {
+            (content_left, content_left + skip_w + gap)
+        };
+        let skip_rect = RectF::new(skip_x, y, skip_w, button_h);
+        let next_rect = RectF::new(next_x, y, next_w, button_h);
+        let br = 14.0 * dp;
+        fill_round(frame, skip_rect, [br; 4], pal.surface());
+        stroke_round(frame, skip_rect, [br; 4], pal.accent, 1.6 * dp);
+        fill_round(frame, next_rect, [br; 4], pal.accent);
+        let skip_lbl = i18n::tutorial_skip(lang);
+        let next_lbl = i18n::tutorial_next(lang, step == 3);
+        let skip_size = 14.5 * dp;
+        let next_size = 15.0 * dp;
+        text.draw(
+            frame,
+            skip_lbl,
+            skip_size,
+            pal.accent_bright(),
+            skip_rect.x + skip_rect.w / 2.0,
+            skip_rect.y + button_h / 2.0 + skip_size * 0.35,
+            Align::Center,
+            rtl,
+            true,
+        );
+        text.draw(
+            frame,
+            next_lbl,
+            next_size,
+            pal.on_accent(),
+            next_rect.x + next_rect.w / 2.0,
+            next_rect.y + button_h / 2.0 + next_size * 0.35,
+            Align::Center,
+            rtl,
+            true,
+        );
+        self.hits.push(Hot {
+            rect: skip_rect.inflate(4.0 * dp),
+            hit: Hit::Click(Action::TutorialSkip),
+        });
+        self.hits.push(Hot {
+            rect: next_rect.inflate(4.0 * dp),
+            hit: Hit::Click(Action::TutorialNext),
+        });
+    }
+
+    fn draw_menu(
+        &mut self,
+        frame: &mut Pixmap,
+        cfg: &Config,
+        pal: &Palette,
+        text: &TextEngine,
+        w: f32,
+        h: f32,
+        ease: f32,
+    ) {
+        let rtl = cfg.rtl();
+        let mm = w.min(h);
+        // Scrim over the pad.
+        {
+            let a0 = (0xE0 as f32 * ease) as u8;
+            let a1 = (0xB4 as f32 * ease) as u8;
+            let mut p = Paint::default();
+            if let Some(sh) = LinearGradient::new(
+                Point::from_xy(0.0, 0.0),
+                Point::from_xy(w, h),
+                vec![
+                    GradientStop::new(0.0, Color::from_rgba8(0, 0, 0, a0)),
+                    GradientStop::new(1.0, Color::from_rgba8(0, 0, 0, a1)),
+                ],
+                SpreadMode::Pad,
+                Transform::identity(),
+            ) {
+                p.shader = sh;
+            }
+            if let Some(r) = Rect::from_xywh(0.0, 0.0, w, h) {
+                frame.fill_rect(r, &p, Transform::identity(), None);
+            }
+        }
+        let dp = mm / 411.43;
+        let dw = (w * 0.44).max(320.0 * dp).min(w * 0.50);
+        let dx = if rtl { w - dw * ease } else { -(dw * (1.0 - ease)) };
+        let r = mm * 0.030;
+        let radii = if rtl { [r, 0.0, 0.0, r] } else { [0.0, r, r, 0.0] };
+        let rect = RectF::new(dx, 0.0, dw, h);
+        // Panel gradient.
+        if let Some(path) = round_rect_path(rect.x, rect.y, rect.w, rect.h, radii) {
+            let mut p = Paint::default();
+            p.anti_alias = true;
+            if let Some(sh) = LinearGradient::new(
+                Point::from_xy(dx + dw, 0.0),
+                Point::from_xy(dx, h),
+                vec![
+                    GradientStop::new(0.0, argb(blend(pal.panel, 0xFFFFFFFF, 0.06))),
+                    GradientStop::new(1.0, argb(blend(pal.panel, 0xFF000000, 0.28))),
+                ],
+                SpreadMode::Pad,
+                Transform::identity(),
+            ) {
+                p.shader = sh;
+            }
+            frame.fill_path(&path, &p, tiny_skia::FillRule::Winding, Transform::identity(), None);
+        }
+        stroke_round(frame, rect, radii, blend(pal.accent, 0xFFFFFFFF, 0.14), 1.5);
+
+        let pad = 16.0 * dp;
+        let area_x = dx + pad;
+        let area_w = dw - 2.0 * pad;
+        let area_y = 12.0 * dp;
+        let area_h = h - area_y - 18.0 * dp;
+
+        let key = ContentKey {
+            screen: Screen::Menu,
+            tab: 0,
+            cfg: *cfg,
+            conn_state: self.conn_state,
+            conn_sent: 0,
+            conn_failed: 0,
+            w: w as u32,
+            h: h as u32,
+        };
+        if self.cache.as_ref().map_or(true, |c| c.key != key) {
+            match build_menu_cache(cfg, pal, text, self.conn_state, &self.conn_host, w, h) {
+                Some(b) => {
+                    self.cache = Some(ContentCache {
+                        key,
+                        buf: b.buf,
+                        base: b.base,
+                        hits: b.hits,
+                        scroll_max: b.scroll_max,
+                        content_h: b.content_h,
+                        origin_x: 0.0,
+                        origin_y: 0.0,
+                        area: b.area,
+                    });
+                }
+                None => {
+                    self.cache = None;
+                    return;
+                }
+            }
+        }
+        let Some(c) = self.cache.as_ref() else { return };
+        let scroll_max = c.scroll_max;
+        self.scroll_max = scroll_max;
+        self.menu_scroll = self.menu_scroll.clamp(0.0, scroll_max);
+        let area = RectF::new(area_x, area_y, area_w, area_h);
+        self.content_area = Some(area);
+        let scroll = self.menu_scroll;
+        let ax = area_x.round() as i32;
+        let ay = area_y.round() as i32;
+        let dy = (area_y - scroll) as i32;
+        blit(
+            frame,
+            &c.buf,
+            ax,
+            dy,
+            (
+                ax,
+                ay,
+                (area_x + area_w).round() as i32,
+                (area_y + area_h).round() as i32,
+            ),
+        );
+        // Hit areas: scrim first, then drawer content.
+        self.hits.push(Hot { rect: RectF::new(0.0, 0.0, w, h), hit: Hit::Click(Action::CloseMenu) });
+        for hot in &c.hits {
+            let shifted = RectF::new(
+                hot.rect.x + area_x,
+                hot.rect.y + area_y - scroll,
+                hot.rect.w,
+                hot.rect.h,
+            );
+            let hit = match &hot.hit {
+                Hit::Click(a) => Hit::Click(a.clone()),
+                Hit::Slider(f, t) => Hit::Slider(
+                    *f,
+                    RectF::new(t.x + area_x, t.y + area_y - scroll, t.w, t.h),
+                ),
+            };
+            self.hits.push(Hot { rect: shifted, hit });
+        }
+    }
+
+    fn draw_settings(
+        &mut self,
+        frame: &mut Pixmap,
+        cfg: &Config,
+        pal: &Palette,
+        text: &TextEngine,
+        w: f32,
+        h: f32,
+        ease: f32,
+    ) {
+        let mm = w.min(h);
+        let dp = mm / 411.43;
+        let tab = self.tab.min(3);
+        let key = ContentKey {
+            screen: Screen::Settings,
+            tab,
+            cfg: *cfg,
+            conn_state: self.conn_state,
+            conn_sent: self.conn_sent,
+            conn_failed: self.conn_failed,
+            w: w as u32,
+            h: h as u32,
+        };
+        if self.cache.as_ref().map_or(true, |c| c.key != key) {
+            match build_settings_cache(
+                cfg,
+                pal,
+                text,
+                self.conn_state,
+                self.conn_sent,
+                self.conn_failed,
+                tab,
+                w,
+                h,
+            ) {
+                Some(b) => {
+                    self.cache = Some(ContentCache {
+                        key,
+                        buf: b.buf,
+                        base: b.base,
+                        hits: b.hits,
+                        scroll_max: b.scroll_max,
+                        content_h: b.content_h,
+                        origin_x: 0.0,
+                        origin_y: 0.0,
+                        area: b.area,
+                    });
+                }
+                None => {
+                    self.cache = None;
+                    return;
+                }
+            }
+        }
+        let Some(c) = self.cache.as_ref() else { return };
+        let scroll_max = c.scroll_max;
+        self.scroll_max = scroll_max;
+        self.scroll[tab] = self.scroll[tab].clamp(0.0, scroll_max);
+        self.content_area = Some(c.area);
+        let scroll = self.scroll[tab];
+        let slide = (1.0 - ease) * 26.0 * dp;
+        let fw = frame.width() as i32;
+        let fh = frame.height() as i32;
+        if let Some(base) = c.base.as_ref() {
+            if base.width() == frame.width() && base.height() == frame.height() {
+                frame.data_mut().copy_from_slice(base.data());
+            }
+        }
+        let dy = (slide - scroll).round() as i32;
+        blit(frame, &c.buf, 0, dy, (0, 0, fw, fh));
+        for hot in &c.hits {
+            let shifted = RectF::new(
+                hot.rect.x,
+                hot.rect.y - scroll + slide,
+                hot.rect.w,
+                hot.rect.h,
+            );
+            let hit = match &hot.hit {
+                Hit::Click(a) => Hit::Click(a.clone()),
+                Hit::Slider(f, t) => Hit::Slider(
+                    *f,
+                    RectF::new(t.x, t.y - scroll + slide, t.w, t.h),
+                ),
+            };
+            self.hits.push(Hot { rect: shifted, hit });
+        }
+    }
+}
+
+fn build_menu_cache(
+    cfg: &Config,
+    pal: &Palette,
+    text: &TextEngine,
+    conn_state: i32,
+    host: &str,
+    w: f32,
+    h: f32,
+) -> Option<Built> {
+    let lang = cfg.lang();
+    let rtl = i18n::rtl(lang);
+    let mm = w.min(h);
+    let dp = mm / 411.43;
+    let dw = (w * 0.44).max(320.0 * dp).min(w * 0.50);
+    let pad = 16.0 * dp;
+    let area_w = dw - 2.0 * pad;
+    let area_y = 12.0 * dp;
+    let area_h = h - area_y - 18.0 * dp;
+    let mut b = B {
+        x: 0.0,
+        cw: area_w,
+        d: dp,
+        rtl,
+        lang,
+        pal: *pal,
+        text,
+        cfg,
+        conn_state,
+        host,
+        conn_sent: 0,
+        conn_failed: 0,
+        y: 0.0,
+        ws: Vec::new(),
+        hits: Vec::new(),
+    };
+    build_menu(&mut b);
+    let content_h = b.y.ceil().max(1.0);
+    let max_scroll = (content_h - area_h).max(0.0);
+    let mut buf = Pixmap::new(area_w.ceil().max(1.0) as u32, content_h as u32)?;
+    for wi in &b.ws {
+        draw_widget(&mut buf, wi, text, rtl);
+    }
+    Some(Built {
+        buf,
+        base: None,
+        hits: b.hits,
+        scroll_max: max_scroll,
+        content_h,
+        area: RectF::new(0.0, 0.0, area_w, area_h),
+    })
+}
+
+fn build_settings_cache(
+    cfg: &Config,
+    pal: &Palette,
+    text: &TextEngine,
+    conn_state: i32,
+    conn_sent: i32,
+    conn_failed: i32,
+    tab: usize,
+    w: f32,
+    h: f32,
+) -> Option<Built> {
+    let lang = cfg.lang();
+    let rtl = i18n::rtl(lang);
+    let mm = w.min(h);
+    let dp = mm / 411.43;
+    let wpx = w.ceil().max(1.0) as u32;
+    let hscreen = h.ceil().max(1.0) as u32;
+    let mut base = Pixmap::new(wpx, hscreen)?;
+    {
+        let mut p = Paint::default();
+        if let Some(sh) = LinearGradient::new(
+            Point::from_xy(w, 0.0),
+            Point::from_xy(0.0, h),
+            vec![
+                GradientStop::new(0.0, argb(blend(pal.panel, 0xFFFFFFFF, 0.06))),
+                GradientStop::new(1.0, argb(blend(pal.panel, 0xFF000000, 0.28))),
+            ],
+            SpreadMode::Pad,
+            Transform::identity(),
+        ) {
+            p.shader = sh;
+        }
+        if let Some(r) = Rect::from_xywh(0.0, 0.0, w, h) {
+            base.fill_rect(r, &p, Transform::identity(), None);
+        }
+    }
+    stroke_round(
+        &mut base,
+        RectF::new(0.75, 0.75, w - 1.5, h - 1.5),
+        [0.0; 4],
+        blend(pal.accent, 0xFFFFFFFF, 0.08),
+        1.5,
+    );
+
+    let col_w = w.min(620.0 * dp);
+    let col_x = (w - col_w) / 2.0;
+    let pad_x = col_x + 16.0 * dp;
+    let cw = col_w - 32.0 * dp;
+
+    let mut b = B {
+        x: pad_x,
+        cw,
+        d: dp,
+        rtl,
+        lang,
+        pal: *pal,
+        text,
+        cfg,
+        conn_state,
+        host: "",
+        conn_sent,
+        conn_failed,
+        y: 14.0 * dp,
+        ws: Vec::new(),
+        hits: Vec::new(),
+    };
+
+    // Back pill.
+    let pill_h = 38.0 * dp;
+    let back_txt = i18n::tr(lang, "Back", "رجوع");
+    let back_size = 13.5 * dp;
+    let back_w = b.measure(back_txt, back_size, false) + 34.0 * dp;
+    let pill_x = if rtl { pad_x + cw - back_w } else { pad_x };
+    let pill_y = b.y;
+    let pill = RectF::new(pill_x, pill_y, back_w, pill_h);
+    b.ws.push(W::Rect {
+        rect: pill,
+        fill: Some(blend(pal.panel, 0xFFFFFFFF, 0.05)),
+        border: Some((pal.hairline(), 1.5)),
+        radii: [pill_h / 2.0; 4],
+    });
+    b.text_at(
+        pill_x + back_w / 2.0,
+        pill_y + pill_h / 2.0 + back_size * 0.35,
+        back_size,
+        pal.label_text(),
+        back_txt.to_string(),
+        Align::Center,
+        false,
+    );
+    b.hits.push(Hot { rect: pillow_hit(pill, dp), hit: Hit::Click(Action::GoMenu) });
+
+    // Title.
+    let title_size = 26.0 * dp;
+    let title_base = pill_y + pill_h + 36.0 * dp;
+    let title_txt = i18n::tr(lang, "Settings", "الإعدادات");
+    if rtl {
+        b.text_at(pad_x + cw, title_base, title_size, pal.text, title_txt.to_string(), Align::Right, true);
+    } else {
+        b.text_at(pad_x, title_base, title_size, pal.text, title_txt.to_string(), Align::Left, true);
+    }
+
+    // Breadcrumb pieces drawn separately so Arabic words keep their shape.
+    let sub_size = 11.5 * dp;
+    let sub_base = title_base + 22.0 * dp;
+    let sub_col = pal.quiet_text();
+    let names = i18n::theme_names(lang);
+    let theme_name = names[cfg.theme.min(names.len() - 1)];
+    if rtl {
+        let pieces = [
+            "Controlatron".to_string(),
+            " / السمة".to_string(),
+            format!(" {theme_name} / "),
+            "v8.1".to_string(),
+        ];
+        let mut x = pad_x + cw;
+        for piece in pieces {
+            let pw = b.measure(&piece, sub_size, false);
+            b.text_at(x - pw, sub_base, sub_size, sub_col, piece, Align::Left, false);
+            x -= pw;
+        }
+    } else {
+        let sub = format!("Controlatron  /  {theme_name}  /  v8.1");
+        b.text_at(pad_x, sub_base, sub_size, sub_col, sub, Align::Left, false);
+    }
+
+    // Tabs.
+    let tabs_y = sub_base + 13.0 * dp;
+    let tabs_h = 46.0 * dp;
+    let tabs = RectF::new(pad_x, tabs_y, cw, tabs_h);
+    b.ws.push(W::Rect {
+        rect: tabs,
+        fill: Some(blend(pal.panel, 0xFFFFFFFF, 0.06)),
+        border: Some((pal.hairline(), 1.5)),
+        radii: [tabs_h / 2.0; 4],
+    });
+    let tab_labels = [
+        i18n::tr(lang, "Pad", "اليد"),
+        i18n::tr(lang, "Look", "المظهر"),
+        i18n::tr(lang, "Feel", "الإحساس"),
+        i18n::tr(lang, "System", "النظام"),
+    ];
+    let slot_w = cw / 4.0;
+    let tab_size = 13.5 * dp;
+    for i in 0..4usize {
+        let slot = if rtl { 3 - i } else { i };
+        let sx = pad_x + slot as f32 * slot_w;
+        let slot_rect = RectF::new(sx, tabs_y, slot_w, tabs_h);
+        let on = tab == i;
+        if on {
+            b.ws.push(W::Rect {
+                rect: slot_rect.inflate(-3.0 * dp),
+                fill: Some(pal.accent),
+                border: None,
+                radii: [(tabs_h / 2.0 - 3.0 * dp); 4],
+            });
+        }
+        let color = if on { pal.on_accent() } else { pal.label_text() };
+        b.text_at(
+            sx + slot_w / 2.0,
+            tabs_y + tabs_h / 2.0 + tab_size * 0.35,
+            tab_size,
+            color,
+            tab_labels[i].to_string(),
+            Align::Center,
+            on,
+        );
+        b.hits.push(Hot { rect: slot_rect, hit: Hit::Click(Action::SetTab(i)) });
+    }
+
+    // Whole page scrolls, header included.
+    b.y = tabs_y + tabs_h + 12.0 * dp;
+    build_settings(&mut b, tab);
+    let content_h = (b.y + 18.0 * dp).ceil().max(1.0);
+    let max_scroll = (content_h - h).max(0.0);
+    let hpx = content_h as u32;
+    let mut buf = Pixmap::new(wpx, hpx)?;
+    for wi in &b.ws {
+        draw_widget(&mut buf, wi, text, rtl);
+    }
+    Some(Built {
+        buf,
+        base: Some(base),
+        hits: b.hits,
+        scroll_max: max_scroll,
+        content_h,
+        area: RectF::new(0.0, 0.0, w, h),
+    })
+}
+fn fill_circle_widget(ws: &mut Vec<W>, cx: f32, cy: f32, r: f32, fill: u32, border: Option<(u32, f32)>) {
+    ws.push(W::Circle { cx, cy, r, fill: Some(fill), border });
+}
+
+fn pillow_hit(rect: RectF, dp: f32) -> RectF {
+    rect.inflate(4.0 * dp)
+}
+
+// ---- actions applied by the event loop --------------------------------------
+
+pub struct Applied {
+    pub changed: bool,
+    pub close: bool,
+    pub pair: bool,
+    pub reset_stats: bool,
+    pub test_haptic: bool,
+    pub save_profile: Option<usize>,
+    pub load_profile: Option<usize>,
+}
+
+pub fn apply_action(action: &Action, cfg: &mut Config, ui: &mut Ui) -> Applied {
+    let mut changed = false;
+    let mut close = false;
+    let mut pair = false;
+    let mut reset_stats = false;
+    let mut test_haptic = false;
+    let mut save_profile = None;
+    let mut load_profile = None;
+    match action {
+        Action::CloseMenu => {
+            ui.close();
+            close = true;
+        }
+        Action::GoMenu => {
+            ui.go_menu();
+        }
+        Action::OpenSettings(tab) => {
+            ui.open_settings(*tab);
+        }
+        Action::SetTab(t) => {
+            if ui.tab != *t {
+                ui.apply_tab(*t);
+            }
+        }
+        Action::Theme(i) => {
+            cfg.theme = (*i).min(THEME_BG.len() - 1);
+            changed = true;
+        }
+        Action::Accent(c) => {
+            cfg.accent_color = *c;
+            changed = true;
+        }
+        Action::ButtonStyle(i) => {
+            cfg.button_style = (*i).min(2);
+            changed = true;
+        }
+        Action::StickStyle(v) => {
+            cfg.stick_style_override = (*v).clamp(-1, 2);
+            changed = true;
+        }
+        Action::Language(lang) => {
+            cfg.lang = i18n::clamp_lang(*lang as i32) as i32;
+            changed = true;
+        }
+        Action::Preset(i) => {
+            apply_preset(cfg, *i);
+            changed = true;
+        }
+        Action::SaveProfile(i) => {
+            save_profile = Some((*i).min(2));
+        }
+        Action::LoadProfile(i) => {
+            load_profile = Some((*i).min(2));
+        }
+        Action::ShowTutorial => {
+            cfg.seen_intro = false;
+            ui.open_tutorial();
+            changed = true;
+        }
+        Action::ResetStats => {
+            reset_stats = true;
+        }
+        Action::TestHaptic => {
+            test_haptic = true;
+        }
+        Action::ToggleButtons3d => {
+            cfg.buttons3d = !cfg.buttons3d;
+            changed = true;
+        }
+        Action::ToggleFloating => {
+            cfg.floating_stick = !cfg.floating_stick;
+            changed = true;
+        }
+        Action::ToggleInvertX => {
+            cfg.invert_x = !cfg.invert_x;
+            changed = true;
+        }
+        Action::ToggleInvertY => {
+            cfg.invert_y = !cfg.invert_y;
+            changed = true;
+        }
+        Action::ResetAll => {
+            let seen = cfg.seen_intro;
+            let lang = cfg.lang;
+            *cfg = Config::default();
+            cfg.seen_intro = seen;
+            cfg.lang = lang;
+            changed = true;
+        }
+        Action::Pairing => {
+            pair = true;
+        }
+        Action::Curve(i) => {
+            cfg.curve = (*i).clamp(0, 3) as i32;
+            changed = true;
+        }
+        Action::ReportRate(i) => {
+            cfg.report_rate = (*i).clamp(0, 2) as i32;
+            changed = true;
+        }
+        Action::ToggleHaptics => {
+            cfg.haptics = !cfg.haptics;
+            changed = true;
+        }
+        Action::ToggleSwapFace => {
+            cfg.swap_face = !cfg.swap_face;
+            changed = true;
+        }
+        Action::ToggleSwapSticks => {
+            cfg.swap_sticks = !cfg.swap_sticks;
+            changed = true;
+        }
+        Action::ToggleSwapTriggers => {
+            cfg.swap_triggers = !cfg.swap_triggers;
+            changed = true;
+        }
+        Action::ToggleKeepScreenOn => {
+            cfg.keep_screen_on = !cfg.keep_screen_on;
+            changed = true;
+        }
+        Action::ToggleMenuLeft => {
+            cfg.menu_left = !cfg.menu_left;
+            changed = true;
+        }
+        Action::ToggleSplash => {
+            cfg.show_splash = !cfg.show_splash;
+            changed = true;
+        }
+        Action::TutorialNext => {
+            if let Some(step) = ui.tutorial {
+                if step + 1 >= 4 {
+                    ui.close_tutorial();
+                    cfg.seen_intro = true;
+                    changed = true;
+                } else {
+                    ui.tutorial = Some(step + 1);
+                }
+            }
+        }
+        Action::TutorialSkip => {
+            ui.close_tutorial();
+            cfg.seen_intro = true;
+            changed = true;
+        }
+    }
+    Applied { changed, close, pair, reset_stats, test_haptic, save_profile, load_profile }
+}

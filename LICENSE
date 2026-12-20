@@ -1,0 +1,64 @@
+CONTROLATRON SOURCE-AVAILABLE LICENSE
+Version 1.0 - December 2026
+
+Copyright (c) 2026 Mouhamed Dhia Chemkhi (Xoventic). All rights reserved.
+Owner: Mouhamed Dhia Chemkhi, publishing under the name Xoventic.
+Project: Controlatron (all source code, artwork, icons, sounds, UI design,
+documentation and other original files in this repository).
+
+By downloading, copying, viewing or using any part of this repository you
+agree to every term below. If you do not agree, do not use the project.
+
+1. OWNERSHIP
+   The project is the exclusive property of the Owner. It is licensed, not
+   sold. No ownership, copyright, trademark or other right is transferred
+   to you. All rights not expressly granted here stay with the Owner.
+
+2. WHAT YOU MAY DO
+   - View and study the source code.
+   - Modify the source code and build it for your own personal, private,
+     non-commercial use.
+   - Use an official unmodified build for your own personal use.
+   - Share a link to this repository.
+   These rights apply only if you keep this license, the copyright notice
+   and the author credit (Mouhamed Dhia Chemkhi / Xoventic) intact in every
+   copy and modification and state clearly what you changed.
+
+3. WHAT YOU MAY NOT DO
+   You may NOT, without the Owner's prior written permission:
+   - Sell, rent, license, sublicense or otherwise make money from the
+     project, its code, its builds or any modification of it.
+   - Distribute, publish, upload, share or republish the project or any
+     modified or derivative version of it (source or compiled), including
+     on app stores, websites, file hosts, package registries or mod packs.
+   - Use the project or any part of it (code, art, sounds, icons, design)
+     in any product, app, game, service, project or work that was not
+     created by the Owner or is not expressly authorized by the Owner in
+     writing.
+   - Use it for any commercial purpose, in a company or for a client,
+     or as part of paid work.
+   - Remove, hide or alter any copyright, license, author or publisher
+     notice, or claim the project or any part of it as your own.
+   - Use the project's name, icon or artwork in a way that suggests
+     endorsement or affiliation without permission.
+
+4. THIRD-PARTY COMPONENTS
+   Open-source libraries (Rust crates) and fonts bundled with the project
+   remain under their own licenses, listed in THIRD_PARTY_NOTICES.md.
+   This license covers only the Owner's original work. Nothing in this
+   license limits your rights under those third-party licenses.
+
+5. TERMINATION
+   Any violation of these terms automatically and immediately ends your
+   right to use the project. You must then delete every copy, modification
+   and build you have. The Owner may also take legal action.
+
+6. NO WARRANTY
+   The project is provided "AS IS", without warranty of any kind, express
+   or implied, including merchantability, fitness for a particular purpose
+   and non-infringement. In no event shall the Owner be liable for any
+   claim, damage or other liability arising from the project or its use.
+
+7. CONTACT
+   Permission requests: Mouhamed Dhia Chemkhi (Xoventic) via GitHub
+   https://github.com/mdc385

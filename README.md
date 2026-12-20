@@ -1,0 +1,330 @@
+<div align="center">
+
+<img src="res/drawable-nodpi/app_icon.png" alt="Controlatron" width="150" />
+
+# Controlatron
+
+**Your Android phone becomes a low-latency Bluetooth HID gamepad — drawn in Rust, owned by you.**
+
+[![Latest release](https://img.shields.io/badge/release-v9.0--rust-6C5CE7?style=for-the-badge&logo=github)](https://github.com/mdc385/Controlatron/releases/tag/v9.0-rust)
+[![Platform](https://img.shields.io/badge/Android-10%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white)](#-download)
+[![Engine](https://img.shields.io/badge/engine-Rust%20%C2%B7%20tiny--skia%20%C2%B7%20rustybuzz-FF7043?style=for-the-badge&logo=rust&logoColor=white)](docs/ARCHITECTURE.md)
+[![Languages](https://img.shields.io/badge/languages-9-00B894?style=for-the-badge&logo=googletranslate&logoColor=white)](#-languages)
+[![License](https://img.shields.io/badge/license-Source--Available%20%C2%B7%20No%20Resale-E17055?style=for-the-badge)](LICENSE)
+[![Owner](https://img.shields.io/badge/owner-Mouhamed%20Dhia%20Chemkhi%20%C2%B7%20Xoventic-2D3436?style=for-the-badge)](https://github.com/mdc385)
+
+**English** · [العربية](README.ar.md)
+
+</div>
+
+---
+
+## 📸 Preview
+
+<div align="center">
+<table>
+<tr>
+<td align="center"><img src="docs/images/screenshots/pad.png" alt="Pad screen" width="420" /><br/><b>🎮 Pad</b><br/><sub>Console-style gamepad, pixel-matched to Java v8.1</sub></td>
+<td align="center"><img src="docs/images/screenshots/menu.png" alt="Side menu" width="420" /><br/><b>📂 Menu</b><br/><sub>Link status, presets and shortcuts</sub></td>
+</tr>
+<tr>
+<td align="center"><img src="docs/images/screenshots/themes.png" alt="Themes" width="420" /><br/><b>🎨 Themes</b><br/><sub>14 gradient themes and accent colours</sub></td>
+<td align="center"><img src="docs/images/screenshots/feel.png" alt="Feel settings" width="420" /><br/><b>🎛️ Feel</b><br/><sub>Deadzone, curves, swaps and report rate</sub></td>
+</tr>
+<tr>
+<td align="center"><img src="docs/images/screenshots/languages.png" alt="Language grid" width="420" /><br/><b>🌍 Languages</b><br/><sub>9 languages including full Arabic RTL</sub></td>
+<td align="center"><img src="docs/images/screenshots/system.png" alt="System tab" width="420" /><br/><b>⚙️ System</b><br/><sub>Startup, haptics, about and ownership</sub></td>
+</tr>
+</table>
+</div>
+
+> Screenshots come from the Android emulator (API 35, 2400×1080).
+
+---
+
+## ✨ What is Controlatron?
+
+Controlatron turns an Android phone into a wireless **Bluetooth HID gamepad**
+that any PC, console-style game or emulator sees as a normal controller.
+The whole interface — pad, menus, settings, text — is drawn in Rust with
+`tiny-skia` and shaped with `rustybuzz`, so there is no Java UI framework,
+no WebView and no ads. The pad is a line-for-line port of the original Java
+v8.1 design, verified against it pixel by pixel.
+
+<table>
+<tr>
+<td width="33%" valign="top">
+
+### 🎮 True HID gamepad
+Standard Bluetooth HID device role with report ID 1, rumble output report
+and feature report 3. 7-byte frozen layout gives the PC a real gamepad —
+no PC driver or app needed.
+
+</td>
+<td width="33%" valign="top">
+
+### ⚡ Low latency
+125 / 250 / 500 Hz report rate, 8 ms frame pacing, cached static pad layer
+and dirty-rect redraws. Stick movement is sent on change, buttons go out
+immediately.
+
+</td>
+<td width="33%" valign="top">
+
+### 🎨 Made to look good
+14 gradient themes, 16 accent presets, custom hue, Nintendo / Xbox /
+PlayStation button styles, matching sticks and optional 3D button caps.
+
+</td>
+</tr>
+<tr>
+<td valign="top">
+
+### 🕹️ Tuned for every game
+8 presets — Default, FPS, Racing, Casual, Fighting, Retro, MOBA,
+Platformer — change stick feel, deadzone, curve, swaps and report rate in
+one tap.
+
+</td>
+<td valign="top">
+
+### 🌍 9 languages
+العربية · English · 中文 · Español · Français · Deutsch · Português ·
+Русский · Türkçe. Arabic is fully right-to-left, with a calligraphic
+splash screen.
+
+</td>
+<td valign="top">
+
+### 🔒 Private by design
+No INTERNET permission, no accounts, no analytics, no ads, no telemetry.
+Settings stay in the app's private folder. Source available — not for
+resale.
+
+</td>
+</tr>
+</table>
+
+---
+
+## 📥 Download
+
+Get the latest APKs from the [**v9.0-rust release**](https://github.com/mdc385/Controlatron/releases/tag/v9.0-rust).
+Every release ships **three APKs**:
+
+| APK | Native libraries | Use it on |
+| --- | --- | --- |
+| [**Controlatron-Rust-v9.0.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.0-rust/Controlatron-Rust-v9.0.apk) | `arm64-v8a` + `armeabi-v7a` + `x86_64` | Any phone or emulator — **recommended** |
+| [**Controlatron-Rust-v9.0-arm64.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.0-rust/Controlatron-Rust-v9.0-arm64.apk) | `arm64-v8a` | Modern 64-bit phones (smaller download) |
+| [**Controlatron-Rust-v9.0-armv7.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.0-rust/Controlatron-Rust-v9.0-armv7.apk) | `armeabi-v7a` | Older 32-bit phones |
+
+Each APK is signed (v1 + v2 + v3) with the Controlatron release key and
+aligned with `zipalign -P 16`.
+
+**Requirements:** Android 10 (API 29) or newer, Bluetooth, and a PC or
+console-style device that accepts Bluetooth HID controllers.
+
+### Install
+
+1. Download the APK for your phone (or the universal one if unsure).
+2. Open it on the phone and allow installing from this source.
+3. Launch **Controlatron**, allow the Nearby devices / Bluetooth permission.
+4. Press **PAIR A PC**, then pair "Controlatron" from the PC's Bluetooth
+   settings. It reconnects automatically next time.
+
+---
+
+## 🧩 Features
+
+### 🎮 Pad
+- 18 controls: A/B/X/Y, D-pad, L/R, ZL/ZR, L3/R3, PLUS, MINUS, HOME,
+  CAPTURE and MENU, with two analog sticks.
+- Multi-touch with one finger per control — a second finger cannot steal a
+  stick or button.
+- Mobile sticks (base follows the finger inside a clamp circle) or fixed
+  sticks; adjustable travel, knob travel and deadzone snap.
+- Focus mode hides non-essential controls for a clean screen.
+- MENU button can sit on the left for right-handed or left-handed use.
+- Pad, stick, button and menu button sizes are adjustable.
+
+### 🎨 Look
+- 14 gradient themes + 16 accent presets + custom hue picker.
+- Nintendo, Xbox and PlayStation button faces and labels, with automatic or
+  overridden stick style.
+- Optional 3D button caps with a pressed look.
+- Adjustable button size, pad scale and UI scale.
+
+### 🎛️ Feel
+- Deadzone 0–30 % and 4 response curves: Linear, Precision, Responsive,
+  Turbo.
+- Invert X / Invert Y, swap A/B and X/Y, swap L/R and ZL/ZR, swap sticks.
+- Report rate: 125 Hz, 250 Hz or 500 Hz.
+- Touch haptics with strength and length, PC rumble to phone vibration, and
+  a **Test vibration** button.
+- 8 game presets: Default, FPS, Racing, Casual, Fighting, Retro, MOBA,
+  Platformer.
+
+### ⚙️ System
+- 9 languages with instant switching and full RTL for Arabic.
+- Keep screen on, menu side, show splash screen, replay tutorial.
+- Live statistics: reports sent, send failures, link state.
+- About: developer **Mouhamed Dhia Chemkhi**, publisher **Xoventic**,
+  version, engine and design source.
+
+### 🔗 Bluetooth HID link
+- Registers as a Bluetooth HID device, becomes discoverable for pairing
+  and reconnects to the bonded PC.
+- Sends the frozen 7-byte report (same axis math, deadzone and curve as
+  the legacy native core) at the chosen rate, with a 1 s heartbeat.
+- Push buttons bypass the rate limit.
+- PC rumble output report drives the phone vibration motor.
+- Clear link states in the menu: starting, ready, connected, disconnected,
+  Bluetooth off, permission needed, retrying.
+
+### 🌍 Languages
+| | | | |
+| --- | --- | --- | --- |
+| 🇸🇦 العربية (RTL) | 🇬🇧 English | 🇨🇳 中文 | 🇪🇸 Español |
+| 🇫🇷 Français | 🇩🇪 Deutsch | 🇵🇹 Português | 🇷🇺 Русский |
+| 🇹🇷 Türkçe | | | |
+
+Arabic text is shaped and laid out right-to-left in Rust; Chinese uses
+bundled Noto Sans SC subsets, and Cyrillic uses a system font fallback.
+
+---
+
+## 🏗️ Architecture
+
+```text
+┌──────────────────────────────────────────────────────────────────────┐
+│                      Controlatron app (Rust)                         │
+│  app/controlatron/src                                               │
+│                                                                      │
+│  lib.rs       NativeActivity loop, input routing, redraw             │
+│  config.rs    settings, 14 themes, presets, cfg file                 │
+│  geom.rs      pad geometry (Java v8.1 formulas)                      │
+│  art.rs       embedded PNG artwork                                   │
+│  text.rs      rustybuzz + fontdue: Arabic, CJK, Cyrillic, labels     │
+│  input.rs     hit tests, sticks, finger ownership                    │
+│  pad.rs       cached static pad layer + dynamic overlay              │
+│  ui.rs        side menu, 4 settings tabs, widgets                     │
+│  hid.rs       7-byte HID report encoder (deadzone, curve)            │
+│  platform.rs  fullscreen / immersive JNI calls                       │
+│  i18n.rs      9-language string table                                │
+└───────────────┬──────────────────────────────────────────────────────┘
+                │ JNI
+┌───────────────▼──────────────────────────────────────────────────────┐
+│  HidBridge.java  (compiled to classes.dex)                           │
+│  BluetoothHidDevice registration · sender thread · rumble · pairing  │
+└───────────────┬──────────────────────────────────────────────────────┘
+                │ Bluetooth HID (report ID 1, 7 bytes)
+             PC / game
+```
+
+### Repository layout
+
+```text
+Controlatron/
+├── app/                       Android app (Rust)
+│   ├── AndroidManifest.xml
+│   ├── build.ps1              builds universal + arm64 + armv7 APKs
+│   ├── android/…/HidBridge.java   Bluetooth HID JNI bridge
+│   └── controlatron/          Rust crate (src/, Cargo.toml)
+├── res/                       shared Android resources (icons, fonts, sounds)
+├── assets/                    shared assets (Roboto, Aref Ruqaa, icon art)
+├── tools/                     icon, artwork and font-subset generators
+├── docs/                      architecture, development log, design, images
+│   ├── ARCHITECTURE.md
+│   ├── DEVELOPMENT.md
+│   ├── design/                design system notes
+│   ├── images/                previews and app screenshots
+│   └── release-notes/         older version notes (v4.1 – v8.1)
+├── CHANGELOG.md
+├── SECURITY.md
+├── THIRD_PARTY_NOTICES.md
+├── LICENSE                    Controlatron Source-Available License
+└── README.md / README.ar.md
+```
+
+More detail: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+---
+
+## 🛠️ Build from source
+
+**Requirements**
+
+- Android SDK with platform 35/36 and NDK (found via `ANDROID_SDK_ROOT` or
+  standard install folders)
+- JDK 17 (`JAVA_HOME`)
+- Rust with targets `aarch64-linux-android`, `armv7-linux-androideabi`,
+  `x86_64-linux-android`
+- `switchpad.keystore` in the repository root and the password in an
+  environment variable — never in a file:
+
+```powershell
+$env:SWITCHPAD_KS_PASS = '<keystore password>'
+powershell -NoProfile -ExecutionPolicy Bypass -File app\build.ps1
+```
+
+The script compiles the Rust crate for three ABIs, compiles
+`HidBridge.java` with `javac` + `d8`, links resources with `aapt2`, then
+packs, aligns (`zipalign -P 16`), signs and verifies three APKs in
+`release/`:
+
+- `Controlatron-Rust-v9.0.apk` (universal)
+- `Controlatron-Rust-v9.0-arm64.apk`
+- `Controlatron-Rust-v9.0-armv7.apk`
+
+No Gradle is used.
+
+---
+
+## 🔐 Privacy and security
+
+- **No network code.** The app does not request the INTERNET permission.
+- **No accounts, ads, analytics or trackers.**
+- **Local data only.** Settings are saved in the app's private data folder
+  (`controlatron-rust.cfg`).
+- **No secrets in the repository.** Keystores, passwords and personal paths
+  are excluded; see [SECURITY.md](SECURITY.md).
+
+---
+
+## 📄 License
+
+**Controlatron Source-Available License v1.0** — © 2026 Mouhamed Dhia
+Chemkhi (Xoventic). All rights reserved.
+
+| You can | You cannot |
+| --- | --- |
+| ✅ Read and study the source code | ❌ Sell, rent or make money from it |
+| ✅ Modify it for your own personal use | ❌ Publish or redistribute it or modified versions |
+| ✅ Use official builds for personal use | ❌ Use it in any project/app/product not created by the owner |
+| ✅ Link to this repository | ❌ Use it commercially or for a client |
+| ✅ Keep credit to the owner | ❌ Claim it as your own or remove notices |
+
+Full text: [LICENSE](LICENSE). Third-party open-source components remain
+under their own licenses — see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+---
+
+## 👤 Owner
+
+<div align="center">
+
+### Mouhamed Dhia Chemkhi
+**Developer & owner · Xoventic**
+
+[![GitHub](https://img.shields.io/badge/GitHub-mdc385-181717?style=flat-square&logo=github)](https://github.com/mdc385)
+
+All original code, artwork, icons, sounds, UI design and documentation in
+this project belong to Mouhamed Dhia Chemkhi (Xoventic).
+
+</div>
+
+---
+
+<div align="center">
+<sub>Controlatron v9.0-rust · Made with Rust · <a href="README.ar.md">اقرأ بالعربية</a></sub>
+</div>
