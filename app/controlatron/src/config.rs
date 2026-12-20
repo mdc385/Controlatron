@@ -8,60 +8,25 @@ use std::path::Path;
 
 use crate::i18n;
 
-pub const THEME_BG: [u32; 14] = [
-    0xFF070B16, 0xFF04171B, 0xFF1B0A14, 0xFF06170F, 0xFFF4F7FC, 0xFF1E0B12, 0xFF101114,
-    0xFF0B0620, 0xFFEAF4FF, 0xFF1A0A06, 0xFF120B24, 0xFF071A16, 0xFF0A0014, 0xFF2E3440,
+pub const THEME_COUNT: usize = 5;
+pub const THEME_BG: [u32; THEME_COUNT] = [
+    0xFF070B16, 0xFF04171B, 0xFF1B0A14, 0xFF06170F, 0xFFF4F7FC,
 ];
-pub const THEME_BG2: [u32; 14] = [
-    0xFF02040A, 0xFF01090E, 0xFF0B0409, 0xFF020A06, 0xFFE4EAF5, 0xFF0D0408, 0xFF07080A,
-    0xFF05030F, 0xFFD6E8FA, 0xFF0C0402, 0xFF07040F, 0xFF03100D, 0xFF04000A, 0xFF242933,
+pub const THEME_BG2: [u32; THEME_COUNT] = [
+    0xFF02040A, 0xFF01090E, 0xFF0B0409, 0xFF020A06, 0xFFE4EAF5,
 ];
-pub const THEME_PANEL: [u32; 14] = [
-    0xFF111827, 0xFF0A2A2E, 0xFF2A1220, 0xFF0D2418, 0xFFFFFFFF, 0xFF2E1620, 0xFF1C1E24,
-    0xFF1A1233, 0xFFFFFFFF, 0xFF2A140C, 0xFF1E1738, 0xFF103029, 0xFF1B0F2E, 0xFF3B4252,
+pub const THEME_PANEL: [u32; THEME_COUNT] = [
+    0xFF111827, 0xFF0A2A2E, 0xFF2A1220, 0xFF0D2418, 0xFFFFFFFF,
 ];
-pub const THEME_ACCENT: [u32; 14] = [
-    0xFF6EA8FF, 0xFF38E8C8, 0xFFFF7EB6, 0xFF62E08A, 0xFF2563EB, 0xFFFF8A3D, 0xFFE5E7EB,
-    0xFFB26BFF, 0xFF0EA5E9, 0xFFFF6B35, 0xFFD4AF37, 0xFF5EEAD4, 0xFFFF2BD6, 0xFF88C0D0,
+pub const THEME_ACCENT: [u32; THEME_COUNT] = [
+    0xFF6EA8FF, 0xFF38E8C8, 0xFFFF7EB6, 0xFF62E08A, 0xFF2563EB,
 ];
 
-pub const THEME_NAMES: [&str; 14] = [
-    "Midnight", "Ocean", "Sakura", "Forest", "Daylight", "Sunset", "Mono", "Cyber", "Ice", "Ember",
-    "Royal", "Mint", "Neon", "Nord",
+pub const THEME_NAMES: [&str; THEME_COUNT] = ["Midnight", "Ocean", "Sakura", "Forest", "Daylight"];
+pub const THEME_NAMES_AR: [&str; THEME_COUNT] = [
+    "منتصف الليل", "المحيط", "ساكورا", "الغابة", "ضوء النهار",
 ];
-pub const THEME_NAMES_AR: [&str; 14] = [
-    "منتصف الليل", "المحيط", "ساكورا", "الغابة", "ضوء النهار", "الغروب", "أحادي", "سايبر", "جليد", "جمر",
-    "ملكي", "نعناع", "نيون", "نورد",
-];
-pub const THEME_NAMES_ZH: [&str; 14] = [
-    "午夜", "海洋", "樱花", "森林", "日光", "日落", "单色", "赛博", "冰蓝", "余烬", "皇家", "薄荷",
-    "霓虹", "北境",
-];
-
-/// Full-brightness accent colour for a hue in degrees (0..360).
-pub fn hue_color(hue_deg: i32) -> u32 {
-    let h = (hue_deg.rem_euclid(360)) as f32 / 60.0;
-    let s = 0.72f32;
-    let v = 1.0f32;
-    let c = v * s;
-    let x = c * (1.0 - (h % 2.0 - 1.0).abs());
-    let (r, g, b) = match h as i32 {
-        0 => (c, x, 0.0),
-        1 => (x, c, 0.0),
-        2 => (0.0, c, x),
-        3 => (0.0, x, c),
-        4 => (x, 0.0, c),
-        _ => (c, 0.0, x),
-    };
-    let m = v - c;
-    let to = |f: f32| ((f + m) * 255.0).round().clamp(0.0, 255.0) as u32;
-    0xFF000000 | (to(r) << 16) | (to(g) << 8) | to(b)
-}
-
-pub const ACCENT_PRESETS: [u32; 16] = [
-    0xFF3B82F6, 0xFF22C55E, 0xFFEC4899, 0xFFF97316, 0xFF8B5CF6, 0xFFEF4444, 0xFF06B6D4, 0xFFEAB308,
-    0xFFFF6A00, 0xFFFF2D55, 0xFF00E5FF, 0xFFA3E635, 0xFFF43F5E, 0xFF14B8A6, 0xFFD946EF, 0xFF94A3B8,
-];
+pub const THEME_NAMES_ZH: [&str; THEME_COUNT] = ["午夜", "海洋", "樱花", "森林", "日光"];
 
 pub const BUTTON_STYLE_NAMES: [&str; 3] = ["Nintendo", "Xbox", "PlayStation"];
 pub const BUTTON_STYLE_AR: [&str; 3] = ["نينتندو", "إكس بوكس", "بلايستيشن"];
@@ -187,11 +152,10 @@ impl Palette {
 pub struct Config {
     pub theme: usize,
     pub button_style: usize, // 0 Nintendo, 1 Xbox, 2 PlayStation
+    pub buttons3d: bool, // experimental raised pad buttons
     pub stick_style_override: i32, // -1 follows button style
-    pub accent_color: u32, // 0 = theme accent
     pub lang: i32, // 0 Arabic, 1 English, 2 Chinese, 3 Spanish, 4 French, 5 German, 6 Portuguese, 7 Russian, 8 Turkish
     pub focus_mode: bool,
-    pub buttons3d: bool,
     pub floating_stick: bool,
     pub stick_free: bool,
     pub stick_free_pct: i32,
@@ -204,7 +168,6 @@ pub struct Config {
     pub haptics: bool,
     pub haptic_pct: i32, // touch haptic strength 20..100 %
     pub haptic_ms: i32, // touch haptic length 5..60 ms
-    pub hue_deg: i32, // custom accent hue 0..360
     pub swap_face: bool, // swap A/B and X/Y in the gamepad report
     pub swap_sticks: bool, // swap left and right sticks in the gamepad report
     pub swap_triggers: bool, // swap L/R and ZL/ZR in the gamepad report
@@ -223,11 +186,10 @@ impl Default for Config {
         Self {
             theme: 0,
             button_style: 0,
+            buttons3d: false,
             stick_style_override: 2,
-            accent_color: 0xFF3B82F6,
             lang: 0,
             focus_mode: false,
-            buttons3d: true,
             floating_stick: true,
             stick_free: true,
             stick_free_pct: 22,
@@ -240,7 +202,6 @@ impl Default for Config {
             haptics: true,
             haptic_pct: 100,
             haptic_ms: 14,
-            hue_deg: 210,
             swap_face: false,
             swap_sticks: false,
             swap_triggers: false,
@@ -270,18 +231,13 @@ impl Config {
     }
 
     pub fn palette(&self) -> Palette {
-        let t = self.theme.min(THEME_BG.len() - 1);
+        let t = self.theme.min(THEME_COUNT - 1);
         let bg = THEME_BG[t];
-        let accent = if self.accent_color != 0 {
-            self.accent_color
-        } else {
-            THEME_ACCENT[t]
-        };
         Palette {
             bg,
             bg2: THEME_BG2[t],
             panel: THEME_PANEL[t],
-            accent,
+            accent: THEME_ACCENT[t],
             text: if light_surface(bg) { 0xFF11151C } else { 0xFFF4F7FF },
         }
     }
@@ -291,10 +247,9 @@ impl Config {
     pub fn copy_tuning_from(&mut self, other: &Config) {
         self.theme = other.theme;
         self.button_style = other.button_style;
-        self.stick_style_override = other.stick_style_override;
-        self.accent_color = other.accent_color;
-        self.focus_mode = other.focus_mode;
         self.buttons3d = other.buttons3d;
+        self.stick_style_override = other.stick_style_override;
+        self.focus_mode = other.focus_mode;
         self.floating_stick = other.floating_stick;
         self.stick_free = other.stick_free;
         self.stick_free_pct = other.stick_free_pct;
@@ -307,7 +262,6 @@ impl Config {
         self.haptics = other.haptics;
         self.haptic_pct = other.haptic_pct;
         self.haptic_ms = other.haptic_ms;
-        self.hue_deg = other.hue_deg;
         self.swap_face = other.swap_face;
         self.swap_sticks = other.swap_sticks;
         self.swap_triggers = other.swap_triggers;
@@ -338,10 +292,10 @@ impl Config {
                 continue;
             };
             match key.trim() {
-                "theme" => cfg.theme = v.clamp(0, THEME_BG.len() as i64 - 1) as usize,
+                "theme" => cfg.theme = v.clamp(0, THEME_COUNT as i64 - 1) as usize,
                 "button_style" => cfg.button_style = v.clamp(0, 2) as usize,
+                "buttons3d" => cfg.buttons3d = v != 0,
                 "stick_style_override" => cfg.stick_style_override = v.clamp(-1, 2) as i32,
-                "accent_color" => cfg.accent_color = v as u32,
                 "lang" => {
                     cfg.lang = i18n::clamp_lang(v as i32) as i32;
                     lang_seen = true;
@@ -349,7 +303,6 @@ impl Config {
                 "arabic" => legacy_ar = v != 0,
                 "chinese" => legacy_zh = v != 0,
                 "focus_mode" => cfg.focus_mode = v != 0,
-                "buttons3d" => cfg.buttons3d = v != 0,
                 "floating_stick" => cfg.floating_stick = v != 0,
                 "stick_free" => cfg.stick_free = v != 0,
                 "stick_free_pct" => cfg.stick_free_pct = v.clamp(0, 40) as i32,
@@ -362,7 +315,6 @@ impl Config {
                 "haptics" => cfg.haptics = v != 0,
                 "haptic_pct" => cfg.haptic_pct = v.clamp(20, 100) as i32,
                 "haptic_ms" => cfg.haptic_ms = v.clamp(5, 60) as i32,
-                "hue_deg" => cfg.hue_deg = v.clamp(0, 360) as i32,
                 "swap_face" => cfg.swap_face = v != 0,
                 "swap_sticks" => cfg.swap_sticks = v != 0,
                 "swap_triggers" => cfg.swap_triggers = v != 0,
@@ -393,21 +345,20 @@ impl Config {
         let b = |v: bool| if v { 1 } else { 0 };
         let body = format!(
             "version=1\n\
-             theme={}\nbutton_style={}\nstick_style_override={}\naccent_color={}\n\
-             lang={}\narabic={}\nchinese={}\nfocus_mode={}\nbuttons3d={}\nfloating_stick={}\nstick_free={}\n\
+             theme={}\nbutton_style={}\nbuttons3d={}\nstick_style_override={}\n\
+             lang={}\narabic={}\nchinese={}\nfocus_mode={}\nfloating_stick={}\nstick_free={}\n\
              stick_free_pct={}\nstick_range_pct={}\ninvert_x={}\ninvert_y={}\n\
-             deadzone_pct={}\ncurve={}\nreport_rate={}\nhaptics={}\nhaptic_pct={}\nhaptic_ms={}\nhue_deg={}\n\
+             deadzone_pct={}\ncurve={}\nreport_rate={}\nhaptics={}\nhaptic_pct={}\nhaptic_ms={}\n\
              swap_face={}\nswap_sticks={}\nswap_triggers={}\nkeep_screen_on={}\nmenu_left={}\nshow_splash={}\nseen_intro={}\n\
              ui_scale_pct={}\nstick_scale_pct={}\nbutton_pct={}\nmenu_scale_pct={}\n",
             self.theme,
             self.button_style,
+            b(self.buttons3d),
             self.stick_style_override,
-            self.accent_color,
             self.lang(),
             b(self.rtl()),
             b(self.is_zh()),
             b(self.focus_mode),
-            b(self.buttons3d),
             b(self.floating_stick),
             b(self.stick_free),
             self.stick_free_pct,
@@ -420,7 +371,6 @@ impl Config {
             b(self.haptics),
             self.haptic_pct,
             self.haptic_ms,
-            self.hue_deg,
             b(self.swap_face),
             b(self.swap_sticks),
             b(self.swap_triggers),

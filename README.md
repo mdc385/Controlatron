@@ -6,7 +6,7 @@
 
 **Your Android phone becomes a low-latency Bluetooth HID gamepad — drawn in Rust, owned by you.**
 
-[![Latest release](https://img.shields.io/badge/release-v9.1--rust-6C5CE7?style=for-the-badge&logo=github)](https://github.com/mdc385/Controlatron/releases/tag/v9.1-rust)
+[![Latest release](https://img.shields.io/badge/release-v9.2--rust-6C5CE7?style=for-the-badge&logo=github)](https://github.com/mdc385/Controlatron/releases/tag/v9.2-rust)
 [![Platform](https://img.shields.io/badge/Android-10%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white)](#-download)
 [![Engine](https://img.shields.io/badge/engine-Rust%20%C2%B7%20tiny--skia%20%C2%B7%20rustybuzz-FF7043?style=for-the-badge&logo=rust&logoColor=white)](docs/ARCHITECTURE.md)
 [![Languages](https://img.shields.io/badge/languages-9-00B894?style=for-the-badge&logo=googletranslate&logoColor=white)](#-languages)
@@ -28,7 +28,7 @@
 <td align="center"><img src="docs/images/screenshots/menu.png" alt="Side menu" width="420" /><br/><b>📂 Menu</b><br/><sub>Link status, presets and shortcuts</sub></td>
 </tr>
 <tr>
-<td align="center"><img src="docs/images/screenshots/themes.png" alt="Themes" width="420" /><br/><b>🎨 Themes</b><br/><sub>14 gradient themes and accent colours</sub></td>
+<td align="center"><img src="docs/images/screenshots/themes.png" alt="Themes" width="420" /><br/><b>🎨 Themes</b><br/><sub>5 gradient themes</sub></td>
 <td align="center"><img src="docs/images/screenshots/feel.png" alt="Feel settings" width="420" /><br/><b>🎛️ Feel</b><br/><sub>Deadzone, curves, swaps and report rate</sub></td>
 </tr>
 <tr>
@@ -72,7 +72,7 @@ immediately.
 <td width="33%" valign="top">
 
 ### 🎨 Made to look good
-14 gradient themes, 16 accent presets, custom hue, Nintendo / Xbox /
+5 gradient themes, Nintendo / Xbox /
 PlayStation button styles, matching sticks and optional 3D button caps.
 
 </td>
@@ -110,14 +110,14 @@ armv7), opens the Android installer and reopens the app after the update.
 
 ## 📥 Download
 
-Get the latest APKs from the [**v9.1-rust release**](https://github.com/mdc385/Controlatron/releases/tag/v9.1-rust).
+Get the latest APKs from the [**v9.2-rust release**](https://github.com/mdc385/Controlatron/releases/tag/v9.2-rust).
 Every release ships **three APKs**:
 
 | APK | Native libraries | Use it on |
 | --- | --- | --- |
-| [**Controlatron-Rust-v9.1.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.1-rust/Controlatron-Rust-v9.1.apk) | `arm64-v8a` + `armeabi-v7a` + `x86_64` | Any phone or emulator — **recommended** |
-| [**Controlatron-Rust-v9.1-arm64.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.1-rust/Controlatron-Rust-v9.1-arm64.apk) | `arm64-v8a` | Modern 64-bit phones (smaller download) |
-| [**Controlatron-Rust-v9.1-armv7.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.1-rust/Controlatron-Rust-v9.1-armv7.apk) | `armeabi-v7a` | Older 32-bit phones |
+| [**Controlatron-Rust-v9.2.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.2-rust/Controlatron-Rust-v9.2.apk) | `arm64-v8a` + `armeabi-v7a` + `x86_64` | Any phone or emulator — **recommended** |
+| [**Controlatron-Rust-v9.2-arm64.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.2-rust/Controlatron-Rust-v9.2-arm64.apk) | `arm64-v8a` | Modern 64-bit phones (smaller download) |
+| [**Controlatron-Rust-v9.2-armv7.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.2-rust/Controlatron-Rust-v9.2-armv7.apk) | `armeabi-v7a` | Older 32-bit phones |
 
 Each APK is signed (v1 + v2 + v3) with the Controlatron release key and
 aligned with `zipalign -P 16`.
@@ -149,7 +149,7 @@ console-style device that accepts Bluetooth HID controllers.
 - Pad, stick, button and menu button sizes are adjustable.
 
 ### 🎨 Look
-- 14 gradient themes + 16 accent presets + custom hue picker.
+- 5 gradient themes.
 - Nintendo, Xbox and PlayStation button faces and labels, with automatic or
   overridden stick style.
 - Optional 3D button caps with a pressed look.
@@ -223,7 +223,7 @@ bundled Noto Sans SC subsets, and Cyrillic uses a system font fallback.
 │  app/controlatron/src                                               │
 │                                                                      │
 │  lib.rs       NativeActivity loop, input routing, redraw             │
-│  config.rs    settings, 14 themes, presets, cfg file                 │
+│  config.rs    settings, 5 themes, presets, cfg file                 │
 │  geom.rs      pad geometry (Java v8.1 formulas)                      │
 │  art.rs       embedded PNG artwork                                   │
 │  text.rs      rustybuzz + fontdue: Arabic, CJK, Cyrillic, labels     │
@@ -294,9 +294,9 @@ The script compiles the Rust crate for three ABIs, compiles
 packs, aligns (`zipalign -P 16`), signs and verifies three APKs in
 `release/`:
 
-- `Controlatron-Rust-v9.1.apk` (universal)
-- `Controlatron-Rust-v9.1-arm64.apk`
-- `Controlatron-Rust-v9.1-armv7.apk`
+- `Controlatron-Rust-v9.2.apk` (universal)
+- `Controlatron-Rust-v9.2-arm64.apk`
+- `Controlatron-Rust-v9.2-armv7.apk`
 
 No Gradle is used.
 
@@ -355,5 +355,5 @@ this project belong to Mouhamed Dhia Chemkhi (Xoventic).
 ---
 
 <div align="center">
-<sub>Controlatron v9.1-rust · Made with Rust · <a href="README.ar.md">اقرأ بالعربية</a></sub>
+<sub>Controlatron v9.2-rust · Made with Rust · <a href="README.ar.md">اقرأ بالعربية</a></sub>
 </div>

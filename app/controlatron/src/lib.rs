@@ -69,6 +69,7 @@ pub extern "C" fn android_main(app: AndroidApp) {
     let mut geometry: Option<Geometry> = None;
     let mut running = true;
     let mut need_draw = true;
+    let mut overlay_prev = false;
     let mut want_immersive = true;
     let mut want_keep = true;
     let mut want_refresh = false;
@@ -446,12 +447,17 @@ pub extern "C" fn android_main(app: AndroidApp) {
             if let Some(g) = geometry.as_ref() {
                 // The settings page is fully opaque, so the pad behind it is
                 // not drawn. Menu and tutorial still show the pad.
+                let overlay = ui.is_open() || splash.active();
+                let overlay_drawn = overlay;
                 if !ui.full_cover() {
                     // With a menu or the splash on top the frame gets repainted
                     // each time, because the overlay covers the pad layer.
-                    let overlay = ui.is_open() || splash.active();
-                    renderer.draw_pad(g, &input, overlay);
+                    // Also force a full pad repaint on the first frame after an
+                    // overlay closes, so no stale overlay pixels stay behind.
+                    let pad_force = overlay || overlay_prev;
+                    renderer.draw_pad(g, &input, pad_force);
                 }
+                overlay_prev = overlay;
                 if ui.is_open() {
                     let pal = cfg.palette();
                     let Renderer { frame, text, .. } = &mut renderer;
@@ -467,7 +473,7 @@ pub extern "C" fn android_main(app: AndroidApp) {
                     }
                 }
                 renderer.present(&app);
-                need_draw = ui.is_animating() || splash.active();
+                need_draw = ui.is_animating() || splash.active() || overlay_drawn;
             }
         }
     }

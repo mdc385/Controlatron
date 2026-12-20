@@ -133,15 +133,21 @@ fn size_key(size_px: f32) -> u32 {
 
 impl TextEngine {
     pub fn new() -> Self {
-        let latin = load_system(&[
-            "/system/fonts/Roboto-Regular.ttf",
-            "/system/fonts/RobotoStatic-Regular.ttf",
-        ])
-        .or_else(|| LoadedFont::load(TAJAWAL_REGULAR.to_vec(), 0));
+        // Bundled Roboto Medium/Black give the same clean Latin UI on every
+        // device; system fonts are only a fallback.
+        let latin = LoadedFont::load(ROBOTO_MEDIUM.to_vec(), 0)
+            .or_else(|| {
+                load_system(&[
+                    "/system/fonts/Roboto-Regular.ttf",
+                    "/system/fonts/RobotoStatic-Regular.ttf",
+                ])
+            })
+            .or_else(|| LoadedFont::load(TAJAWAL_REGULAR.to_vec(), 0));
         let latin_bold = load_system(&[
             "/system/fonts/Roboto-Bold.ttf",
             "/system/fonts/Roboto-Medium.ttf",
-        ]);
+        ])
+        .or_else(|| LoadedFont::load(ROBOTO_BLACK.to_vec(), 0));
         let arabic = load_system(&[
             "/system/fonts/NotoNaskhArabic-Regular.ttf",
             "/system/fonts/NotoNaskhArabicUI-Regular.ttf",

@@ -6,7 +6,7 @@
 
 **حوّل هاتف أندرويد إلى يد تحكم ألعاب Bluetooth HID سريعة الاستجابة — مكتوبة بلغة Rust ومملوكة لك.**
 
-[![آخر إصدار](https://img.shields.io/badge/release-v9.1--rust-6C5CE7?style=for-the-badge&logo=github)](https://github.com/mdc385/Controlatron/releases/tag/v9.1-rust)
+[![آخر إصدار](https://img.shields.io/badge/release-v9.2--rust-6C5CE7?style=for-the-badge&logo=github)](https://github.com/mdc385/Controlatron/releases/tag/v9.2-rust)
 [![المنصة](https://img.shields.io/badge/Android-10%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white)](#-التحميل)
 [![المحرك](https://img.shields.io/badge/engine-Rust%20%C2%B7%20tiny--skia%20%C2%B7%20rustybuzz-FF7043?style=for-the-badge&logo=rust&logoColor=white)](docs/ARCHITECTURE.md)
 [![اللغات](https://img.shields.io/badge/languages-9-00B894?style=for-the-badge&logo=googletranslate&logoColor=white)](#-اللغات)
@@ -29,7 +29,7 @@
 <td align="center"><img src="docs/images/screenshots/menu.png" alt="القائمة الجانبية" width="420" /><br/><b>📂 القائمة</b><br/><sub>حالة الاتصال والإعدادات الجاهزة والاختصارات</sub></td>
 </tr>
 <tr>
-<td align="center"><img src="docs/images/screenshots/themes.png" alt="السمات" width="420" /><br/><b>🎨 السمات</b><br/><sub>14 سمة متدرجة وألوان تمييز</sub></td>
+<td align="center"><img src="docs/images/screenshots/themes.png" alt="السمات" width="420" /><br/><b>🎨 السمات</b><br/><sub>5 سمات متدرجة وألوان تمييز</sub></td>
 <td align="center"><img src="docs/images/screenshots/feel.png" alt="إعدادات الإحساس" width="420" /><br/><b>🎛️ الإحساس</b><br/><sub>المنطقة الميتة والمنحنيات والتبديل ومعدل الإرسال</sub></td>
 </tr>
 <tr>
@@ -72,7 +72,7 @@
 <td width="33%" valign="top">
 
 ### 🎨 تصميم متقن
-14 سمة متدرجة، و16 لون تمييز جاهز، ولون مخصص، وأشكال أزرار Nintendo
+5 سمات متدرجة، وأشكال أزرار Nintendo
 وXbox وPlayStation، وعصي متناسقة، وأزرار مجسّمة اختيارية.
 
 </td>
@@ -110,14 +110,14 @@
 
 ## 📥 التحميل
 
-احصل على أحدث ملفات APK من [**إصدار v9.1-rust**](https://github.com/mdc385/Controlatron/releases/tag/v9.1-rust).
+احصل على أحدث ملفات APK من [**إصدار v9.2-rust**](https://github.com/mdc385/Controlatron/releases/tag/v9.2-rust).
 كل إصدار يتضمّن **ثلاثة ملفات APK**:
 
 | الملف | المكتبات الأصلية | يُستخدم على |
 | --- | --- | --- |
-| [**Controlatron-Rust-v9.1.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.1-rust/Controlatron-Rust-v9.1.apk) | `arm64-v8a` + `armeabi-v7a` + `x86_64` | كل الهواتف والمحاكيات — **موصى به** |
-| [**Controlatron-Rust-v9.1-arm64.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.1-rust/Controlatron-Rust-v9.1-arm64.apk) | `arm64-v8a` | الهواتف الحديثة 64-بت (حجم أصغر) |
-| [**Controlatron-Rust-v9.1-armv7.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.1-rust/Controlatron-Rust-v9.1-armv7.apk) | `armeabi-v7a` | الهواتف القديمة 32-بت |
+| [**Controlatron-Rust-v9.2.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.2-rust/Controlatron-Rust-v9.2.apk) | `arm64-v8a` + `armeabi-v7a` + `x86_64` | كل الهواتف والمحاكيات — **موصى به** |
+| [**Controlatron-Rust-v9.2-arm64.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.2-rust/Controlatron-Rust-v9.2-arm64.apk) | `arm64-v8a` | الهواتف الحديثة 64-بت (حجم أصغر) |
+| [**Controlatron-Rust-v9.2-armv7.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.2-rust/Controlatron-Rust-v9.2-armv7.apk) | `armeabi-v7a` | الهواتف القديمة 32-بت |
 
 كل ملف موقّع (v1 + v2 + v3) بمفتاح إصدار Controlatron ومُحاذى بـ
 `zipalign -P 16`.
@@ -149,7 +149,7 @@
 - أحجام قابلة للضبط للوحة والعصا والأزرار وزر القائمة.
 
 ### 🎨 المظهر
-- 14 سمة متدرجة + 16 لون تمييز جاهز + منتقي لون مخصص.
+- 5 سمات متدرجة.
 - أشكال Nintendo وXbox وPlayStation للأزرار والتسميات، مع شكل عصا تلقائي
   أو مخصص.
 - أزرار مجسّمة اختيارية بمظهر مضغوط.
@@ -220,7 +220,7 @@
 ```text
 app/controlatron/src
   lib.rs       حلقة NativeActivity وتوزيع اللمس وإعادة الرسم
-  config.rs    الإعدادات و14 سمة والإعدادات الجاهزة وملف الحفظ
+  config.rs    الإعدادات و5 سمات والإعدادات الجاهزة وملف الحفظ
   geom.rs      هندسة اليد (معادلات Java v8.1)
   art.rs       صور PNG المضمّنة
   text.rs      rustybuzz + fontdue: العربية والصينية والروسية والتسميات
@@ -275,9 +275,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File app\build.ps1
 `javac` + `d8`، ويربط الموارد عبر `aapt2`، ثم يحزم ويحاذي (`zipalign -P 16`)
 ويوقّع ويتحقق من ثلاثة ملفات APK في مجلد `release/`:
 
-- `Controlatron-Rust-v9.1.apk` (شامل)
-- `Controlatron-Rust-v9.1-arm64.apk`
-- `Controlatron-Rust-v9.1-armv7.apk`
+- `Controlatron-Rust-v9.2.apk` (شامل)
+- `Controlatron-Rust-v9.2-arm64.apk`
+- `Controlatron-Rust-v9.2-armv7.apk`
 
 بدون Gradle.
 
@@ -335,7 +335,7 @@ Chemkhi (Xoventic). جميع الحقوق محفوظة.
 ---
 
 <div align="center">
-<sub>Controlatron v9.1-rust · صُنع بلغة Rust · <a href="README.md">Read in English</a></sub>
+<sub>Controlatron v9.2-rust · صُنع بلغة Rust · <a href="README.md">Read in English</a></sub>
 </div>
 
 </div>

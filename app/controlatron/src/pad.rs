@@ -7,11 +7,162 @@ use tiny_skia::{
 use android_activity::AndroidApp;
 
 use crate::art::{draw_bitmap, fill_circle, stroke_circle, Assets};
-use crate::config::{argb, argb_with_alpha, blend, Config, Palette};
+use crate::config::{argb, blend, Config, Palette};
 use crate::geom::*;
 use crate::i18n;
 use crate::input::Input;
 use crate::text::TextEngine;
+
+const ROUND_K: f32 = 0.552_284_8;
+
+fn round_rect_path(x: f32, y: f32, w: f32, h: f32, r: f32) -> Option<tiny_skia::Path> {
+    if w <= 0.0 || h <= 0.0 {
+        return None;
+    }
+    let r = r.clamp(0.0, w.min(h) / 2.0);
+    let mut pb = PathBuilder::new();
+    pb.move_to(x + r, y);
+    pb.line_to(x + w - r, y);
+    if r > 0.0 {
+        pb.cubic_to(x + w - r + r * ROUND_K, y, x + w, y + r - r * ROUND_K, x + w, y + r);
+    }
+    pb.line_to(x + w, y + h - r);
+    if r > 0.0 {
+        pb.cubic_to(x + w, y + h - r + r * ROUND_K, x + w - r + r * ROUND_K, y + h, x + w - r, y + h);
+    }
+    pb.line_to(x + r, y + h);
+    if r > 0.0 {
+        pb.cubic_to(x + r - r * ROUND_K, y + h, x, y + h - r + r * ROUND_K, x, y + h - r);
+    }
+    pb.line_to(x, y + r);
+    if r > 0.0 {
+        pb.cubic_to(x, y + r - r * ROUND_K, x + r - r * ROUND_K, y, x + r, y);
+    }
+    pb.close();
+    pb.finish()
+}
+
+/// Experimental 3D pad buttons: a raised base with a coloured rim and a
+/// darker lip. The original glyph art sits on top so the real button face
+/// stays visible.
+fn draw_glyph_3d(
+    pix: &mut Pixmap,
+    assets: &Assets,
+    pal: &Palette,
+    ctl: i32,
+    bmp_idx: usize,
+    x: f32,
+    y: f32,
+    r: f32,
+    on: bool,
+) {
+    let (face_col, edge_col) = match ctl {
+        C_A => (0xFF34D399u32, 0xFF0E8A5Cu32),
+        C_B => (0xFFF87171u32, 0xFFB02A2Au32),
+        C_X => (0xFF60A5FAu32, 0xFF2563EBu32),
+        C_Y => (0xFFFBBF24u32, 0xFFB45309u32),
+        _ => {
+            let f = if pal.light_panel() {
+                blend(pal.panel, 0xFF000000, 0.12)
+            } else {
+                blend(pal.panel, 0xFFFFFFFF, 0.30)
+            };
+            (f, blend(f, 0xFF000000, 0.52))
+        }
+    };
+    let depth = (r * 0.24).max(2.0);
+    let press = if on { depth * 0.55 } else { 0.0 };
+    let fy = y + press;
+    let lip_shift = if on { depth * 0.50 } else { depth };
+    let pill = matches!(ctl, C_L | C_R | C_ZL | C_ZR);
+
+    let mut shadow = Paint::default();
+    shadow.anti_alias = true;
+    shadow.set_color(Color::from_rgba8(0, 0, 0, if on { 0x48 } else { 0x66 }));
+
+    if pill {
+        let bw = r * 2.36;
+        let bh = r * 1.82;
+        let rad = bh * 0.46;
+        let bx = x - bw / 2.0;
+        if let Some(path) =
+            round_rect_path(bx, fy + depth * 1.15 - bh / 2.0, bw, bh, rad)
+        {
+            pix.fill_path(&path, &shadow, tiny_skia::FillRule::Winding, Transform::identity(), None);
+        }
+        if let Some(path) =
+            round_rect_path(bx, fy + lip_shift - bh / 2.0, bw, bh, rad)
+        {
+            let mut lp = Paint::default();
+            lp.anti_alias = true;
+            lp.set_color(argb(edge_col));
+            pix.fill_path(&path, &lp, tiny_skia::FillRule::Winding, Transform::identity(), None);
+        }
+        if let Some(path) =
+            round_rect_path(bx, fy - bh / 2.0, bw, bh, rad)
+        {
+            let mut fp = Paint::default();
+            fp.anti_alias = true;
+            if let Some(sh) = LinearGradient::new(
+                Point::from_xy(x, fy - bh / 2.0),
+                Point::from_xy(x, fy + bh / 2.0),
+                vec![
+                    GradientStop::new(0.0, argb(blend(face_col, 0xFFFFFFFF, if on { 0.10 } else { 0.34 }))),
+                    GradientStop::new(0.55, argb(face_col)),
+                    GradientStop::new(1.0, argb(blend(face_col, 0xFF000000, 0.22))),
+                ],
+                SpreadMode::Pad,
+                Transform::identity(),
+            ) {
+                fp.shader = sh;
+            }
+            pix.fill_path(&path, &fp, tiny_skia::FillRule::Winding, Transform::identity(), None);
+        }
+    } else {
+        let br = r * 1.22;
+        fill_circle(pix, x, fy + depth * 1.20, br * 1.02, &shadow);
+        let mut lp = Paint::default();
+        lp.anti_alias = true;
+        lp.set_color(argb(edge_col));
+        fill_circle(pix, x, fy + lip_shift, br, &lp);
+        let mut fp = Paint::default();
+        fp.anti_alias = true;
+        if let Some(sh) = RadialGradient::new(
+            Point::from_xy(x - br * 0.38, fy - br * 0.46),
+            Point::from_xy(x, fy),
+            br * 1.75,
+            vec![
+                GradientStop::new(0.0, argb(blend(face_col, 0xFFFFFFFF, if on { 0.12 } else { 0.42 }))),
+                GradientStop::new(0.55, argb(face_col)),
+                GradientStop::new(1.0, argb(blend(face_col, 0xFF000000, 0.20))),
+            ],
+            SpreadMode::Pad,
+            Transform::identity(),
+        ) {
+            fp.shader = sh;
+        }
+        fill_circle(pix, x, fy, br, &fp);
+    }
+
+    if let Some(b) = assets.get(bmp_idx) {
+        let size = r * 2.06;
+        draw_bitmap(
+            pix,
+            b,
+            x,
+            fy,
+            size,
+            FilterQuality::Bilinear,
+            if on { 0.88 } else { 1.0 },
+        );
+    }
+    if on {
+        let mut ring = Paint::default();
+        ring.anti_alias = true;
+        ring.set_color(Color::from_rgba8(255, 255, 255, 0x40));
+        stroke_circle(pix, x, fy, r * 0.98, &ring, 1.5f32.max(r * 0.06));
+    }
+}
 
 fn draw_glyph(
     pix: &mut Pixmap,
@@ -26,82 +177,7 @@ fn draw_glyph(
     let p = g.pc[ctl as usize];
     let (x, y, r) = (p[0], p[1], p[2]);
     if cfg.buttons3d {
-        let press = if on { 0.955 } else { 1.0 };
-        let cap = r * 1.16 * press;
-        let lift = if on { 0.0 } else { 2.0f32.max(r * 0.10) };
-        if !on {
-            let mut shadow = Paint::default();
-            shadow.anti_alias = true;
-            shadow.set_color(Color::from_rgba8(0, 0, 0, 0x70));
-            fill_circle(pix, x, y + lift * 2.05, cap * 0.99, &shadow);
-            shadow.set_color(Color::from_rgba8(0, 0, 0, 0x2E));
-            fill_circle(pix, x, y + lift * 1.22, cap * 1.09, &shadow);
-        }
-        let gcx = x - cap * 0.34;
-        let gcy = y + lift - cap * 0.46;
-        let mut cap_paint = Paint::default();
-        cap_paint.anti_alias = true;
-        // Java sets Paint colour to 0x2E000000 for the contact shadow and then
-        // sets the shader without resetting the colour, so the cap gradient is
-        // drawn with alpha 0x2E (46). On a pressed (on) cap the alpha is 255.
-        let cap_alpha = if on { 255u8 } else { 0x2E };
-        if let Some(shader) = RadialGradient::new(
-            Point::from_xy(gcx, gcy),
-            Point::from_xy(gcx, gcy),
-            cap * 1.80,
-            vec![
-                GradientStop::new(
-                    0.0,
-                    argb_with_alpha(
-                        blend(pal.panel, 0xFFFFFFFF, if on { 0.20 } else { 0.66 }),
-                        cap_alpha,
-                    ),
-                ),
-                GradientStop::new(
-                    1.0,
-                    argb_with_alpha(
-                        blend(pal.panel, 0xFF000000, if on { 0.66 } else { 0.44 }),
-                        cap_alpha,
-                    ),
-                ),
-            ],
-            SpreadMode::Pad,
-            Transform::identity(),
-        ) {
-            cap_paint.shader = shader;
-        }
-        fill_circle(pix, x, y + lift * 0.55, cap, &cap_paint);
-
-        let bezel_w = 1.0f32.max(r * 0.048);
-        let mut bezel = Paint::default();
-        bezel.anti_alias = true;
-        bezel.set_color(argb(blend(pal.panel, 0xFFFFFFFF, if on { 0.10 } else { 0.34 })));
-        stroke_circle(pix, x, y + lift * 0.55, cap - bezel_w / 2.0, &bezel, bezel_w);
-
-        if on {
-            let mut inner = Paint::default();
-            inner.anti_alias = true;
-            inner.set_color(Color::from_rgba8(0, 0, 0, 0x3D));
-            stroke_circle(pix, x, y + r * 0.02, cap * 0.80, &inner, 1.0f32.max(r * 0.075));
-        } else {
-            let mut spec = Paint::default();
-            spec.anti_alias = true;
-            spec.set_color(Color::from_rgba8(255, 255, 255, 0x26));
-            fill_circle(pix, x - cap * 0.20, y + lift - cap * 0.34, cap * 0.44, &spec);
-        }
-
-        if let Some(b) = assets.get(bmp_idx) {
-            let gsize = r * 2.02 * if on { 0.97 } else { 1.0 };
-            draw_bitmap(
-                pix,
-                b,
-                x,
-                y + lift * 0.55,
-                gsize,
-                FilterQuality::Bilinear,
-                if on { 225.0 / 255.0 } else { 1.0 },
-            );
-        }
+        draw_glyph_3d(pix, assets, pal, ctl, bmp_idx, x, y, r, on);
         return;
     }
     if on {
@@ -352,27 +428,56 @@ impl Renderer {
             draw_glyph(&mut pixmap, &self.asset_store, g, &cfg, &pal, ctl, bmp, false);
         }
 
-        // MENU button: accent disc + three white lines.
-        let mut disc = Paint::default();
-        disc.anti_alias = true;
-        disc.set_color(argb(blend(pal.accent, 0xFF000000, 0.30)));
-        fill_circle(&mut pixmap, g.menu_x, g.menu_y, g.menu_r, &disc);
+        // MENU button: raised 3D gradient disc with a darker lip and white bars.
+        let mr = g.menu_r;
+        let mcx = g.menu_x;
+        let mcy = g.menu_y;
+        let mdepth = (mr * 0.18).max(mm * 0.008);
+        let mut mshadow = Paint::default();
+        mshadow.anti_alias = true;
+        mshadow.set_color(Color::from_rgba8(0, 0, 0, 0x66));
+        fill_circle(&mut pixmap, mcx, mcy + mdepth * 1.35, mr * 1.04, &mshadow);
 
-        let lw = g.menu_r * 0.95;
+        let mut mlip = Paint::default();
+        mlip.anti_alias = true;
+        mlip.set_color(argb(blend(pal.accent, 0xFF000000, 0.40)));
+        fill_circle(&mut pixmap, mcx, mcy + mdepth, mr, &mlip);
+
+        let face_cy = mcy - mdepth * 0.15;
+        let mut mface = Paint::default();
+        mface.anti_alias = true;
+        if let Some(shader) = RadialGradient::new(
+            Point::from_xy(mcx - mr * 0.38, face_cy - mr * 0.48),
+            Point::from_xy(mcx, face_cy),
+            mr * 1.55,
+            vec![
+                GradientStop::new(0.0, argb(blend(pal.accent, 0xFFFFFFFF, 0.42))),
+                GradientStop::new(0.55, argb(pal.accent)),
+                GradientStop::new(1.0, argb(blend(pal.accent, 0xFF000000, 0.22))),
+            ],
+            SpreadMode::Pad,
+            Transform::identity(),
+        ) {
+            mface.shader = shader;
+        }
+        fill_circle(&mut pixmap, mcx, face_cy, mr * 0.93, &mface);
+
+        let lw = mr * 0.90;
+        let bar_w = (mr * 0.17).max(2.0);
         let mut lines = PathBuilder::new();
         for i in -1..=1 {
-            let yy = g.menu_y + i as f32 * g.menu_r * 0.34;
-            lines.move_to(g.menu_x - lw / 2.0, yy);
-            lines.line_to(g.menu_x + lw / 2.0, yy);
+            let yy = face_cy + i as f32 * mr * 0.34;
+            lines.move_to(mcx - lw / 2.0, yy);
+            lines.line_to(mcx + lw / 2.0, yy);
         }
         if let Some(path) = lines.finish() {
             let mut line_paint = Paint::default();
             line_paint.anti_alias = true;
             line_paint.set_color(Color::WHITE);
             let stroke = Stroke {
-                width: (mm * 0.006).max(2.0),
-                line_cap: LineCap::Butt,
-                line_join: LineJoin::Miter,
+                width: bar_w,
+                line_cap: LineCap::Round,
+                line_join: LineJoin::Round,
                 ..Default::default()
             };
             pixmap.stroke_path(&path, &line_paint, &stroke, Transform::identity(), None);

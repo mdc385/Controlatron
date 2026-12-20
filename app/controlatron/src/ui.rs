@@ -31,7 +31,6 @@ enum SliderField {
     Deadzone,
     HapticStrength,
     HapticMs,
-    Hue,
 }
 
 #[derive(Clone, PartialEq, Debug)]
@@ -41,8 +40,8 @@ pub enum Action {
     OpenSettings(usize),
     SetTab(usize),
     Theme(usize),
-    Accent(u32),
     ButtonStyle(usize),
+    ToggleButtons3d,
     StickStyle(i32),
     Language(usize),
     Preset(usize),
@@ -51,7 +50,6 @@ pub enum Action {
     ShowTutorial,
     ResetStats,
     TestHaptic,
-    ToggleButtons3d,
     ToggleFloating,
     ToggleInvertX,
     ToggleInvertY,
@@ -133,6 +131,9 @@ enum W {
     Rect { rect: RectF, fill: Option<u32>, border: Option<(u32, f32)>, radii: [f32; 4] },
     Text { x: f32, y: f32, size: f32, color: u32, s: String, align: Align, bold: bool },
     Circle { cx: f32, cy: f32, r: f32, fill: Option<u32>, border: Option<(u32, f32)> },
+    Btn3d { rect: RectF, radius: f32, face: u32, edge: u32, depth: f32 },
+    XIcon { cx: f32, cy: f32, size: f32, color: u32, width: f32 },
+    Chevron { cx: f32, cy: f32, size: f32, color: u32, width: f32, dir: i8 },
     GradCircle { cx: f32, cy: f32, r: f32, c1: u32, c2: u32, ring: u32, ring_w: f32 },
     Line { x1: f32, y1: f32, x2: f32, y2: f32, color: u32, width: f32 },
     Switch { x: f32, y: f32, w: f32, h: f32, on: bool, accent: u32, panel: u32, text: u32 },
@@ -248,6 +249,68 @@ fn draw_widget(pix: &mut Pixmap, w: &W, text: &TextEngine, rtl: bool) {
                 stroke_circle_color(pix, *cx, *cy, *r, *c, *bw);
             }
         }
+        W::Btn3d { rect, radius, face, edge, depth } => {
+            let r = (*radius).min(rect.w.min(rect.h) / 2.0);
+            let lip = RectF::new(rect.x, rect.y + *depth, rect.w, rect.h);
+            fill_round(pix, lip, [r, r, r, r], *edge);
+            if let Some(path) = round_rect_path(rect.x, rect.y, rect.w, rect.h, [r, r, r, r]) {
+                let mut p = Paint::default();
+                p.anti_alias = true;
+                if let Some(sh) = LinearGradient::new(
+                    Point::from_xy(rect.x, rect.y),
+                    Point::from_xy(rect.x, rect.y + rect.h),
+                    vec![
+                        GradientStop::new(0.0, argb(blend(*face, 0xFFFFFFFF, 0.14))),
+                        GradientStop::new(0.45, argb(*face)),
+                        GradientStop::new(1.0, argb(blend(*face, 0xFF000000, 0.08))),
+                    ],
+                    SpreadMode::Pad,
+                    Transform::identity(),
+                ) {
+                    p.shader = sh;
+                }
+                pix.fill_path(&path, &p, tiny_skia::FillRule::Winding, Transform::identity(), None);
+            }
+        }
+        W::Chevron { cx, cy, size, color, width, dir } => {
+            let s = *size / 2.0;
+            let d = if *dir >= 0 { 1.0 } else { -1.0 };
+            let mut pb = PathBuilder::new();
+            pb.move_to(cx - s * d, cy - s);
+            pb.line_to(cx + s * d, *cy);
+            pb.line_to(cx - s * d, cy + s);
+            if let Some(path) = pb.finish() {
+                let mut p = Paint::default();
+                p.anti_alias = true;
+                p.set_color(argb(*color));
+                let stroke = Stroke {
+                    width: *width,
+                    line_cap: LineCap::Round,
+                    line_join: tiny_skia::LineJoin::Round,
+                    ..Default::default()
+                };
+                pix.stroke_path(&path, &p, &stroke, Transform::identity(), None);
+            }
+        }
+        W::XIcon { cx, cy, size, color, width } => {
+            let s = *size / 2.0;
+            for (dx0, dy0, dx1, dy1) in [(-s, -s, s, s), (-s, s, s, -s)] {
+                let mut pb = PathBuilder::new();
+                pb.move_to(cx + dx0, cy + dy0);
+                pb.line_to(cx + dx1, cy + dy1);
+                if let Some(path) = pb.finish() {
+                    let mut p = Paint::default();
+                    p.anti_alias = true;
+                    p.set_color(argb(*color));
+                    let stroke = Stroke {
+                        width: *width,
+                        line_cap: LineCap::Round,
+                        ..Default::default()
+                    };
+                    pix.stroke_path(&path, &p, &stroke, Transform::identity(), None);
+                }
+            }
+        }
         W::GradCircle { cx, cy, r, c1, c2, ring, ring_w } => {
             let mut p = Paint::default();
             p.anti_alias = true;
@@ -261,7 +324,9 @@ fn draw_widget(pix: &mut Pixmap, w: &W, text: &TextEngine, rtl: bool) {
                 p.shader = sh;
             }
             fill_circle(pix, *cx, *cy, *r, &p);
-            stroke_circle_color(pix, *cx, *cy, *r, *ring, *ring_w);
+            if *ring_w > 0.0 {
+                stroke_circle_color(pix, *cx, *cy, *r, *ring, *ring_w);
+            }
         }
         W::Line { x1, y1, x2, y2, color, width } => {
             let mut pb = PathBuilder::new();
@@ -281,8 +346,7 @@ fn draw_widget(pix: &mut Pixmap, w: &W, text: &TextEngine, rtl: bool) {
             if *on {
                 fill_round(pix, track, [rad, rad, rad, rad], *accent);
             } else {
-                fill_round(pix, track, [rad, rad, rad, rad], blend(*panel, 0xFFFFFFFF, 0.08));
-                stroke_round(pix, track.inflate(-0.75), [rad, rad, rad, rad], blend(*tcol, *panel, 0.52), 1.5);
+                fill_round(pix, track, [rad, rad, rad, rad], blend(*panel, 0xFFFFFFFF, 0.16));
             }
             let tr = sh / 2.0 - 3.2;
             let cx = if *on { x + sw - sh / 2.0 } else { x + sh / 2.0 };
@@ -317,9 +381,10 @@ fn draw_widget(pix: &mut Pixmap, w: &W, text: &TextEngine, rtl: bool) {
                 );
             }
             let cy = track.y + track.h / 2.0;
-            fill_circle_color(pix, cx, cy + 1.5, thumb_r + 1.0, 0x40000000);
+            fill_circle_color(pix, cx, cy + thumb_r * 0.22, thumb_r, 0x44000000);
             fill_circle_color(pix, cx, cy, thumb_r, 0xFFFFFFFF);
-            let _ = accent;
+            stroke_circle_color(pix, cx, cy, thumb_r - 1.0, *accent, (track.h * 0.20).max(2.0));
+            fill_circle_color(pix, cx, cy, thumb_r * 0.28, *accent);
         }
         W::Check { cx, cy, size, color } => {
             let s = *size;
@@ -416,6 +481,7 @@ fn zh_text(en: &str) -> Option<&'static str> {
         "Theme" => "主题",
         "Button style" => "按键样式",
         "3D buttons (experimental)" => "3D 按键（实验性）",
+        "Experimental - not finished yet. The 3D look is a preview; some shapes are still simple." => "实验性功能，尚未完成。3D 外观仅为预览，部分按键仍为简单形状。",
         "Stick mode" => "摇杆模式",
         "Mobile" => "移动",
         "Fixed" => "固定",
@@ -557,7 +623,6 @@ fn slider_spec(field: SliderField) -> (i32, i32, i32) {
         SliderField::Deadzone => (0, 30, 1),
         SliderField::HapticStrength => (20, 100, 10),
         SliderField::HapticMs => (5, 60, 5),
-        SliderField::Hue => (0, 360, 5),
     }
 }
 
@@ -572,7 +637,6 @@ fn slider_value(cfg: &Config, field: SliderField) -> i32 {
         SliderField::Deadzone => cfg.deadzone_pct,
         SliderField::HapticStrength => cfg.haptic_pct,
         SliderField::HapticMs => cfg.haptic_ms,
-        SliderField::Hue => cfg.hue_deg,
     }
 }
 
@@ -590,10 +654,6 @@ fn slider_apply(cfg: &mut Config, field: SliderField, v: i32) {
         SliderField::Deadzone => cfg.deadzone_pct = v,
         SliderField::HapticStrength => cfg.haptic_pct = v,
         SliderField::HapticMs => cfg.haptic_ms = v,
-        SliderField::Hue => {
-            cfg.hue_deg = v;
-            cfg.accent_color = hue_color(v);
-        }
     }
 }
 
@@ -624,7 +684,29 @@ impl<'a> B<'a> {
     }
 
     fn divider_color(&self) -> u32 {
-        if self.pal.light_panel() { 0x22000000 } else { 0x26FFFFFF }
+        if self.pal.light_panel() { 0x1A000000 } else { 0x1AFFFFFF }
+    }
+
+    /// Faces and lips for the 3D buttons (Duolingo style).
+    fn accent_face(&self) -> u32 {
+        self.pal.accent
+    }
+    fn accent_edge(&self) -> u32 {
+        blend(self.pal.accent, 0xFF000000, 0.38)
+    }
+    fn neutral_face(&self) -> u32 {
+        if self.pal.light_panel() {
+            blend(self.pal.panel, 0xFF000000, 0.06)
+        } else {
+            blend(self.pal.panel, 0xFFFFFFFF, 0.16)
+        }
+    }
+    fn neutral_edge(&self) -> u32 {
+        if self.pal.light_panel() {
+            blend(self.pal.panel, 0xFF000000, 0.22)
+        } else {
+            blend(self.pal.panel, 0xFF000000, 0.42)
+        }
     }
 
     fn card_begin(&mut self) -> (usize, f32) {
@@ -643,7 +725,7 @@ impl<'a> B<'a> {
             W::Rect {
                 rect,
                 fill: Some(self.pal.surface()),
-                border: Some((self.pal.hairline(), 1.5)),
+                border: None,
                 radii: [r, r, r, r],
             },
         );
@@ -667,7 +749,7 @@ impl<'a> B<'a> {
                 self.x + self.cw - self.dp(15.0),
                 cy + size * 0.36,
                 size,
-                self.pal.accent_bright(),
+                self.pal.label_text(),
                 title.to_string(),
                 Align::Right,
                 true,
@@ -685,7 +767,7 @@ impl<'a> B<'a> {
                 self.x + self.dp(15.0),
                 cy + size * 0.36,
                 size,
-                self.pal.accent_bright(),
+                self.pal.label_text(),
                 title.to_string(),
                 Align::Left,
                 true,
@@ -730,11 +812,21 @@ impl<'a> B<'a> {
         let base = top + h / 2.0 + size * 0.35;
         let label_color = self.pal.label_text();
         let value_color = self.pal.accent;
+        let chev_w = if chevron { self.dp(16.0) } else { 0.0 };
+        let chev_half = self.dp(4.5);
+        let chev_col = blend(self.pal.text, self.pal.bg, 0.45);
+        let chev_width = self.dp(2.0);
         if self.rtl {
             self.text_at(right, base, size, label_color, label.to_string(), Align::Right, false);
-            let chev_w = if chevron { self.dp(14.0) } else { 0.0 };
             if chevron {
-                self.text_at(left, base, self.dp(16.0), self.pal.quiet_text(), "‹".into(), Align::Left, false);
+                self.ws.push(W::Chevron {
+                    cx: left + chev_half,
+                    cy: top + h / 2.0,
+                    size: self.dp(7.5),
+                    color: chev_col,
+                    width: chev_width,
+                    dir: -1,
+                });
             }
             self.text_at(
                 left + chev_w,
@@ -747,9 +839,15 @@ impl<'a> B<'a> {
             );
         } else {
             self.text_at(left, base, size, label_color, label.to_string(), Align::Left, false);
-            let chev_w = if chevron { self.dp(14.0) } else { 0.0 };
             if chevron {
-                self.text_at(right, base, self.dp(16.0), self.pal.quiet_text(), "›".into(), Align::Right, false);
+                self.ws.push(W::Chevron {
+                    cx: right - chev_half,
+                    cy: top + h / 2.0,
+                    size: self.dp(7.5),
+                    color: chev_col,
+                    width: chev_width,
+                    dir: 1,
+                });
             }
             self.text_at(
                 right - chev_w,
@@ -762,6 +860,36 @@ impl<'a> B<'a> {
             );
         }
         self.hits.push(Hot { rect: RectF::new(self.x, top, self.cw, h), hit: Hit::Click(action) });
+        self.y += h;
+    }
+
+
+    fn info_row(&mut self, label: &str, value: &str, first: bool) {
+        let h = self.dp(50.0);
+        let top = self.y;
+        let left = self.x + self.dp(16.0);
+        let right = self.x + self.cw - self.dp(16.0);
+        if !first {
+            self.ws.push(W::Line {
+                x1: left,
+                y1: top,
+                x2: right,
+                y2: top,
+                color: self.divider_color(),
+                width: 1.5,
+            });
+        }
+        let size = self.dp(15.0);
+        let base = top + h / 2.0 + size * 0.35;
+        let label_color = self.pal.label_text();
+        let value_color = self.pal.quiet_text();
+        if self.rtl {
+            self.text_at(right, base, size, label_color, label.to_string(), Align::Right, false);
+            self.text_at(left, base, self.dp(14.0), value_color, value.to_string(), Align::Left, false);
+        } else {
+            self.text_at(left, base, size, label_color, label.to_string(), Align::Left, false);
+            self.text_at(right, base, self.dp(14.0), value_color, value.to_string(), Align::Right, false);
+        }
         self.y += h;
     }
 
@@ -799,7 +927,8 @@ impl<'a> B<'a> {
     }
 
     fn choice_row(&mut self, label: &str, options: Vec<(String, Action, bool)>, first: bool) {
-        let h = self.dp(60.0);
+        let h = self.dp(66.0);
+        let depth = self.dp(4.0);
         let top = self.y;
         let left = self.x + self.dp(16.0);
         let right = self.x + self.cw - self.dp(16.0);
@@ -822,7 +951,7 @@ impl<'a> B<'a> {
             self.text_at(left, base, size, label_color, label.to_string(), Align::Left, false);
         }
         let osize = self.dp(12.0);
-        let pill_h = self.dp(30.0);
+        let pill_h = self.dp(32.0);
         let pad = self.dp(10.0);
         let gap = self.dp(6.0);
         let widths: Vec<f32> = options
@@ -833,7 +962,7 @@ impl<'a> B<'a> {
         if total > right - left {
             return;
         }
-        let py = top + (h - pill_h) / 2.0;
+        let py = top + (h - pill_h - depth) / 2.0;
         let base_y = py + pill_h / 2.0 + osize * 0.35;
         if self.rtl {
             // First option sits at the right edge of the group (reading order).
@@ -845,11 +974,12 @@ impl<'a> B<'a> {
                 let pill = RectF::new(px, py, w, pill_h);
                 let rad = pill_h / 2.0;
                 if *on {
-                    self.ws.push(W::Rect {
+                    self.ws.push(W::Btn3d {
                         rect: pill,
-                        fill: Some(self.pal.accent),
-                        border: None,
-                        radii: [rad, rad, rad, rad],
+                        radius: rad,
+                        face: self.accent_face(),
+                        edge: self.accent_edge(),
+                        depth,
                     });
                     self.text_at(
                         px + w / 2.0,
@@ -861,11 +991,12 @@ impl<'a> B<'a> {
                         true,
                     );
                 } else {
-                    self.ws.push(W::Rect {
+                    self.ws.push(W::Btn3d {
                         rect: pill,
-                        fill: Some(blend(self.pal.panel, 0xFFFFFFFF, 0.05)),
-                        border: Some((self.pal.hairline(), 1.5)),
-                        radii: [rad, rad, rad, rad],
+                        radius: rad,
+                        face: self.neutral_face(),
+                        edge: self.neutral_edge(),
+                        depth,
                     });
                     self.text_at(px + w / 2.0, base_y, osize, label_color, s.clone(), Align::Center, false);
                 }
@@ -883,11 +1014,12 @@ impl<'a> B<'a> {
                 let pill = RectF::new(px, py, w, pill_h);
                 let rad = pill_h / 2.0;
                 if *on {
-                    self.ws.push(W::Rect {
+                    self.ws.push(W::Btn3d {
                         rect: pill,
-                        fill: Some(self.pal.accent),
-                        border: None,
-                        radii: [rad, rad, rad, rad],
+                        radius: rad,
+                        face: self.accent_face(),
+                        edge: self.accent_edge(),
+                        depth,
                     });
                     self.text_at(
                         px + w / 2.0,
@@ -899,11 +1031,12 @@ impl<'a> B<'a> {
                         true,
                     );
                 } else {
-                    self.ws.push(W::Rect {
+                    self.ws.push(W::Btn3d {
                         rect: pill,
-                        fill: Some(blend(self.pal.panel, 0xFFFFFFFF, 0.05)),
-                        border: Some((self.pal.hairline(), 1.5)),
-                        radii: [rad, rad, rad, rad],
+                        radius: rad,
+                        face: self.neutral_face(),
+                        edge: self.neutral_edge(),
+                        depth,
                     });
                     self.text_at(px + w / 2.0, base_y, osize, label_color, s.clone(), Align::Center, false);
                 }
@@ -978,7 +1111,7 @@ impl<'a> B<'a> {
             if on {
                 let hl_r = self.dp(12.0);
                 let hl = RectF::new(left, ty + self.dp(3.0), right - left, row_h - self.dp(6.0));
-                fill_rect_widget(&mut self.ws, hl, hl_r, blend(accent, panel, 0.16));
+                fill_rect_widget(&mut self.ws, hl, hl_r, blend(accent, panel, 0.88));
             }
             let r = self.dp(13.0);
             let cx = if self.rtl { right - self.dp(10.0) - r } else { left + self.dp(10.0) + r };
@@ -992,10 +1125,10 @@ impl<'a> B<'a> {
                 c1: THEME_BG[i],
                 c2: THEME_BG2[i],
                 ring: THEME_ACCENT[i],
-                ring_w: self.dp(2.0),
+                ring_w: 0.0,
             });
-            let on_color = self.pal.on_accent();
-            let color = if on { on_color } else { blend(text_col, self.pal.bg, 0.10) };
+            let color = blend(text_col, self.pal.bg, if on { 0.0 } else { 0.12 });
+            let check_color = self.pal.accent;
             if self.rtl {
                 self.text_at(
                     cx - r - self.dp(12.0),
@@ -1011,7 +1144,7 @@ impl<'a> B<'a> {
                         cx: left + self.dp(18.0),
                         cy,
                         size: self.dp(16.0),
-                        color: on_color,
+                        color: check_color,
                     });
                 }
             } else {
@@ -1029,7 +1162,7 @@ impl<'a> B<'a> {
                         cx: right - self.dp(18.0),
                         cy,
                         size: self.dp(16.0),
-                        color: on_color,
+                        color: check_color,
                     });
                 }
             }
@@ -1042,44 +1175,12 @@ impl<'a> B<'a> {
         self.card_end(start, top);
     }
 
-    fn swatches(&mut self) {
-        let (start, top) = self.card_begin();
-        let r = self.dp(17.0);
-        let gap = self.dp(10.0);
-        let cols = 8usize;
-        let rows = (ACCENT_PRESETS.len() + cols - 1) / cols;
-        let total = cols as f32 * 2.0 * r + (cols as f32 - 1.0) * gap;
-        let row_gap = self.dp(14.0);
-        let h = self.dp(18.0) * 2.0 + rows as f32 * 2.0 * r + (rows as f32 - 1.0) * row_gap;
-        let x0 = self.x + (self.cw - total) / 2.0 + r;
-        let cur = if self.cfg.accent_color != 0 { self.cfg.accent_color } else { self.pal.accent };
-        for (i, c) in ACCENT_PRESETS.iter().enumerate() {
-            let row = i / cols;
-            let col = i % cols;
-            let cx = x0 + col as f32 * (2.0 * r + gap);
-            let cy = top + self.dp(18.0) + r + row as f32 * (2.0 * r + row_gap);
-            let on = *c == cur;
-            self.ws.push(W::Circle {
-                cx,
-                cy,
-                r,
-                fill: Some(*c),
-                border: Some(if on { (self.pal.text, self.dp(3.0)) } else { (self.pal.hairline(), self.dp(1.0)) }),
-            });
-            self.hits.push(Hot {
-                rect: RectF::new(cx - r - self.dp(3.0), cy - r - self.dp(7.0), 2.0 * r + self.dp(6.0), 2.0 * r + self.dp(14.0)),
-                hit: Hit::Click(Action::Accent(*c)),
-            });
-        }
-        self.y += h;
-        self.card_end(start, top);
-    }
-
     /// 2-column grid of game preset buttons inside one card.
     fn preset_grid(&mut self) {
         let (start, top) = self.card_begin();
         let pad = self.dp(12.0);
-        let gap = self.dp(10.0);
+        let gap = self.dp(12.0);
+        let depth = self.dp(4.0);
         let cell_w = (self.cw - 2.0 * pad - gap) / 2.0;
         let cell_h = self.dp(42.0);
         let labels = [
@@ -1099,29 +1200,30 @@ impl<'a> B<'a> {
             let row = i / 2;
             let col = i % 2;
             let x = self.x + pad + col as f32 * (cell_w + gap);
-            let y = top + pad + row as f32 * (cell_h + gap);
+            let y = top + pad + row as f32 * (cell_h + depth + gap);
             let rect = RectF::new(x, y, cell_w, cell_h);
-            self.ws.push(W::Rect {
+            self.ws.push(W::Btn3d {
                 rect,
-                fill: Some(blend(self.pal.panel, 0xFFFFFFFF, 0.06)),
-                border: Some((self.pal.accent, self.dp(1.5))),
-                radii: [rad, rad, rad, rad],
+                radius: rad,
+                face: self.neutral_face(),
+                edge: self.neutral_edge(),
+                depth,
             });
             self.text_at(
                 x + cell_w / 2.0,
                 y + cell_h / 2.0 + size * 0.35,
                 size,
-                self.pal.accent_bright(),
+                self.pal.label_text(),
                 label.clone(),
                 Align::Center,
                 true,
             );
             self.hits.push(Hot {
-                rect: rect.inflate(self.dp(3.0)),
+                rect: RectF::new(x, y, cell_w, cell_h + depth).inflate(self.dp(2.0)),
                 hit: Hit::Click(Action::Preset(i)),
             });
         }
-        self.y = top + pad + rows as f32 * (cell_h + gap) - gap + pad;
+        self.y = top + pad + rows as f32 * (cell_h + depth + gap) - gap + pad;
         self.card_end(start, top);
     }
 
@@ -1129,8 +1231,9 @@ impl<'a> B<'a> {
     fn profile_rows(&mut self) {
         let (start, top) = self.card_begin();
         let pad = self.dp(12.0);
-        let gap = self.dp(10.0);
-        let row_h = self.dp(46.0);
+        let gap = self.dp(8.0);
+        let depth = self.dp(4.0);
+        let row_h = self.dp(52.0);
         let pill_h = self.dp(34.0);
         let pill_pad = self.dp(13.0);
         let size = self.dp(14.0);
@@ -1165,25 +1268,27 @@ impl<'a> B<'a> {
             } else {
                 self.text_at(left, base, size, self.pal.label_text(), lbl, Align::Left, false);
             }
-            let py = y + (row_h - pill_h) / 2.0;
+            let py = y + (row_h - pill_h - depth) / 2.0;
             let base_y = py + pill_h / 2.0 + osize * 0.35;
             let save_rect = RectF::new(save_x, py, sw, pill_h);
             let load_rect = RectF::new(load_x, py, lw, pill_h);
             let rad = pill_h / 2.0;
-            self.ws.push(W::Rect {
+            self.ws.push(W::Btn3d {
                 rect: save_rect,
-                fill: Some(self.pal.accent),
-                border: None,
-                radii: [rad, rad, rad, rad],
+                radius: rad,
+                face: self.accent_face(),
+                edge: self.accent_edge(),
+                depth,
             });
             self.text_at(save_x + sw / 2.0, base_y, osize, self.pal.on_accent(), save_lbl.clone(), Align::Center, true);
-            self.ws.push(W::Rect {
+            self.ws.push(W::Btn3d {
                 rect: load_rect,
-                fill: Some(blend(self.pal.panel, 0xFFFFFFFF, 0.05)),
-                border: Some((self.pal.accent, self.dp(1.5))),
-                radii: [rad, rad, rad, rad],
+                radius: rad,
+                face: self.neutral_face(),
+                edge: self.neutral_edge(),
+                depth,
             });
-            self.text_at(load_x + lw / 2.0, base_y, osize, self.pal.accent_bright(), load_lbl.clone(), Align::Center, true);
+            self.text_at(load_x + lw / 2.0, base_y, osize, self.pal.label_text(), load_lbl.clone(), Align::Center, true);
             self.hits.push(Hot {
                 rect: RectF::new(save_x, y, sw, row_h),
                 hit: Hit::Click(Action::SaveProfile(i)),
@@ -1203,38 +1308,43 @@ impl<'a> B<'a> {
         let pad = self.dp(12.0);
         let gap = self.dp(8.0);
         let cols = 3usize;
-        let cell_w = (self.cw - 2.0 * pad - gap * (cols as f32 - 1.0)) / cols as f32;
-        let cell_h = self.dp(40.0);
+                let cell_w = (self.cw - 2.0 * pad - gap * (cols as f32 - 1.0)) / cols as f32;
+        let cell_h = self.dp(42.0);
+        let depth = self.dp(3.0);
+        let face_h = cell_h - depth;
         let rows = (i18n::LANG_COUNT + cols - 1) / cols;
         let size = self.dp(13.5);
-        let rad = cell_h / 2.0;
+        let rad = face_h / 2.0;
+
         let cur = self.cfg.lang();
         for i in 0..i18n::LANG_COUNT {
             let row = i / cols;
             let col = if self.rtl { cols - 1 - (i % cols) } else { i % cols };
             let x = self.x + pad + col as f32 * (cell_w + gap);
             let y = top + pad + row as f32 * (cell_h + gap);
-            let rect = RectF::new(x, y, cell_w, cell_h);
+            let rect = RectF::new(x, y, cell_w, face_h);
             let on = i == cur;
             if on {
-                self.ws.push(W::Rect {
+                self.ws.push(W::Btn3d {
                     rect,
-                    fill: Some(self.pal.accent),
-                    border: None,
-                    radii: [rad, rad, rad, rad],
+                    radius: rad,
+                    face: self.accent_face(),
+                    edge: self.accent_edge(),
+                    depth,
                 });
             } else {
-                self.ws.push(W::Rect {
+                self.ws.push(W::Btn3d {
                     rect,
-                    fill: Some(blend(self.pal.panel, 0xFFFFFFFF, 0.06)),
-                    border: Some((self.pal.hairline(), self.dp(1.5))),
-                    radii: [rad, rad, rad, rad],
+                    radius: rad,
+                    face: self.neutral_face(),
+                    edge: self.neutral_edge(),
+                    depth,
                 });
             }
             let color = if on { self.pal.on_accent() } else { self.pal.label_text() };
             self.text_at(
                 x + cell_w / 2.0,
-                y + cell_h / 2.0 + size * 0.35,
+                y + face_h / 2.0 + size * 0.35,
                 size,
                 color,
                 i18n::LANG_NAMES[i].to_string(),
@@ -1242,7 +1352,7 @@ impl<'a> B<'a> {
                 on,
             );
             self.hits.push(Hot {
-                rect: rect.inflate(self.dp(3.0)),
+                rect: RectF::new(x, y, cell_w, cell_h).inflate(self.dp(2.0)),
                 hit: Hit::Click(Action::Language(i)),
             });
         }
@@ -1252,14 +1362,16 @@ impl<'a> B<'a> {
 
     fn action_button(&mut self, label: &str, action: Action, primary: bool) {
         let h = self.dp(50.0);
+        let depth = self.dp(5.0);
         let rect = RectF::new(self.x, self.y + self.dp(2.0), self.cw, h);
         let rad = h / 2.0;
         if primary {
-            self.ws.push(W::Rect {
+            self.ws.push(W::Btn3d {
                 rect,
-                fill: Some(self.pal.accent),
-                border: None,
-                radii: [rad, rad, rad, rad],
+                radius: rad,
+                face: self.accent_face(),
+                edge: self.accent_edge(),
+                depth,
             });
             self.text_at(
                 rect.x + rect.w / 2.0,
@@ -1271,24 +1383,28 @@ impl<'a> B<'a> {
                 true,
             );
         } else {
-            self.ws.push(W::Rect {
+            self.ws.push(W::Btn3d {
                 rect,
-                fill: Some(self.pal.surface()),
-                border: Some((self.pal.accent, self.dp(1.6))),
-                radii: [rad, rad, rad, rad],
+                radius: rad,
+                face: self.neutral_face(),
+                edge: self.neutral_edge(),
+                depth,
             });
             self.text_at(
                 rect.x + rect.w / 2.0,
                 rect.y + h / 2.0 + self.dp(14.5) * 0.35,
                 self.dp(14.5),
-                self.pal.accent_bright(),
+                self.pal.label_text(),
                 label.to_string(),
                 Align::Center,
                 true,
             );
         }
-        self.hits.push(Hot { rect: rect.inflate(self.dp(4.0)), hit: Hit::Click(action) });
-        self.y += h + self.dp(12.0);
+        self.hits.push(Hot {
+            rect: RectF::new(rect.x, rect.y, rect.w, h + depth).inflate(self.dp(2.0)),
+            hit: Hit::Click(action),
+        });
+        self.y += h + depth + self.dp(14.0);
     }
 }
 
@@ -1343,31 +1459,39 @@ fn fill_rect_widget(ws: &mut Vec<W>, rect: RectF, radius: f32, color: u32) {
 // ---- menu and settings content ---------------------------------------------
 
 fn build_menu(b: &mut B) {
-    // Header: title and a round close button.
-    let header_h = b.dp(44.0);
+    // Header: title and a round 3D close button.
+    let header_h = b.dp(46.0);
     let top = b.y;
-    let title_size = b.dp(22.0);
-    let close_d = b.dp(38.0);
-    let close_cx = if b.rtl {
-        b.x + close_d / 2.0
-    } else {
-        b.x + b.cw - close_d / 2.0
-    };
+    let title_size = b.dp(23.0);
+    let close_d = b.dp(42.0);
+    let close_depth = b.dp(3.0);
+    let close_cx = if b.rtl { b.x + close_d / 2.0 } else { b.x + b.cw - close_d / 2.0 };
     let close_cy = top + header_h / 2.0;
     if b.rtl {
         b.text_at(b.x + b.cw, close_cy + title_size * 0.35, title_size, b.pal.text, b.t("MENU", "القائمة"), Align::Right, true);
     } else {
         b.text_at(b.x, close_cy + title_size * 0.35, title_size, b.pal.text, b.t("MENU", "القائمة"), Align::Left, true);
     }
-    fill_circle_widget(&mut b.ws, close_cx, close_cy, close_d / 2.0, b.pal.surface(), Some((b.pal.hairline(), 1.5)));
-    let xr = close_d * 0.20;
-    b.ws.push(W::Line { x1: close_cx - xr, y1: close_cy - xr, x2: close_cx + xr, y2: close_cy + xr, color: b.pal.text, width: b.dp(2.0) });
-    b.ws.push(W::Line { x1: close_cx - xr, y1: close_cy + xr, x2: close_cx + xr, y2: close_cy - xr, color: b.pal.text, width: b.dp(2.0) });
+    let close_rect = RectF::new(close_cx - close_d / 2.0, close_cy - close_d / 2.0, close_d, close_d);
+    b.ws.push(W::Btn3d {
+        rect: close_rect,
+        radius: close_d / 2.0,
+        face: b.neutral_face(),
+        edge: b.neutral_edge(),
+        depth: close_depth,
+    });
+    b.ws.push(W::XIcon {
+        cx: close_cx,
+        cy: close_cy,
+        size: close_d * 0.34,
+        color: b.pal.label_text(),
+        width: b.dp(2.4),
+    });
     b.hits.push(Hot {
-        rect: RectF::new(close_cx - close_d / 2.0 - b.dp(4.0), close_cy - close_d / 2.0 - b.dp(4.0), close_d + b.dp(8.0), close_d + b.dp(8.0)),
+        rect: RectF::new(close_rect.x, close_rect.y, close_d, close_d + close_depth).inflate(b.dp(3.0)),
         hit: Hit::Click(Action::CloseMenu),
     });
-    b.y += header_h + b.dp(8.0);
+    b.y += header_h + b.dp(12.0);
 
     // Status card.
     let (start, card_top) = b.card_begin();
@@ -1389,12 +1513,12 @@ fn build_menu(b: &mut B) {
     };
     if b.rtl {
         b.ws.push(W::Circle { cx: right - dot_r, cy: row1_cy, r: dot_r, fill: Some(dot_color), border: None });
-        b.text_at(right - dot_r * 2.0 - b.dp(8.0), row1_cy + status_size * 0.35, status_size, b.pal.accent_bright(), status_text, Align::Right, true);
+        b.text_at(right - dot_r * 2.0 - b.dp(8.0), row1_cy + status_size * 0.35, status_size, b.pal.label_text(), status_text, Align::Right, true);
     } else {
         b.ws.push(W::Circle { cx: left + dot_r, cy: row1_cy, r: dot_r, fill: Some(dot_color), border: None });
-        b.text_at(left + dot_r * 2.0 + b.dp(8.0), row1_cy + status_size * 0.35, status_size, b.pal.accent_bright(), status_text, Align::Left, true);
+        b.text_at(left + dot_r * 2.0 + b.dp(8.0), row1_cy + status_size * 0.35, status_size, b.pal.label_text(), status_text, Align::Left, true);
     }
-    let info_size = b.dp(11.5);
+    let info_size = b.dp(12.0);
     let quiet = b.pal.quiet_text();
     let line1 = if b.conn_state == 4 {
         b.t("Bluetooth HID link is active", "اتصال البلوتوث نشط")
@@ -1405,13 +1529,12 @@ fn build_menu(b: &mut B) {
     } else {
         b.t("Connection is automatic after pairing", "الاتصال تلقائي بعد الاقتران")
     };
-    let line2 = if b.conn_state == 4 && !b.host.is_empty() {
-        format!("PC: {}", b.host)
-    } else {
-        b.t("Rust build - pad design matches Java v8.1", "نسخة رست - تصميم الأزرار مطابق للنسخة الأصلية")
-    };
-    let mut ly = row1_cy + b.dp(20.0) + info_size;
-    for line in [line1, line2] {
+    let mut lines = vec![line1];
+    if b.conn_state == 4 && !b.host.is_empty() {
+        lines.push(format!("PC: {}", b.host));
+    }
+    let mut ly = row1_cy + b.dp(24.0) + info_size;
+    for line in lines {
         if b.rtl {
             b.text_at(right, ly, info_size, quiet, line, Align::Right, false);
         } else {
@@ -1423,10 +1546,9 @@ fn build_menu(b: &mut B) {
     b.card_end(start, card_top);
     b.y += b.dp(14.0);
 
-    // Primary action.
+    // Primary actions.
     b.action_button(&b.t("SETTINGS", "الإعدادات"), Action::OpenSettings(1), true);
     b.action_button(&b.t("PAIR A PC", "اقترن بجهاز كمبيوتر"), Action::Pairing, false);
-    b.y += b.dp(4.0);
 
     // Pad section.
     b.section(&b.t("Pad", "اليد"));
@@ -1435,8 +1557,6 @@ fn build_menu(b: &mut B) {
     b.nav_row(&b.t("Theme", "السمة"), &theme_val, Action::OpenSettings(1), true, true);
     let style_val = b.button_style_name(b.cfg.button_style);
     b.nav_row(&b.t("Button style", "شكل الأزرار"), &style_val, Action::OpenSettings(1), false, true);
-    let sticky_val = b.t("3D buttons (experimental)", "الأزرار المجسمة (تجريبي)");
-    b.toggle_row(&sticky_val, b.cfg.buttons3d, Action::ToggleButtons3d, false);
     let stick_val = b.t("Stick mode", "نمط العصا");
     let mode_val = if b.cfg.floating_stick { b.t("Mobile", "متحرك") } else { b.t("Fixed", "ثابت") };
     b.nav_row(&stick_val, &mode_val, Action::OpenSettings(2), false, true);
@@ -1445,15 +1565,13 @@ fn build_menu(b: &mut B) {
     // App section.
     b.section(&b.t("App", "التطبيق"));
     let (start, card_top) = b.card_begin();
-    let all_val = b.t("All settings", "كل الإعدادات");
-    b.nav_row(&b.t("Settings", "الإعدادات"), &all_val, Action::OpenSettings(1), true, true);
     let lang_val = i18n::LANG_NAMES[b.cfg.lang()].to_string();
-    b.nav_row(&b.t("Language", "اللغة"), &lang_val, Action::OpenSettings(3), false, true);
+    b.nav_row(&b.t("Language", "اللغة"), &lang_val, Action::OpenSettings(3), true, true);
     b.card_end(start, card_top);
 
     b.y += b.dp(14.0);
     let foot_size = b.dp(11.0);
-    let foot = "Controlatron Rust 9.0  •  pad v8.1".to_string();
+    let foot = "Controlatron 9.2-Rust".to_string();
     b.text_at(
         b.x + b.cw / 2.0,
         b.y + foot_size,
@@ -1472,11 +1590,7 @@ fn build_settings(b: &mut B, tab: usize) {
             // Pad tab: game presets and sizes.
             b.section(&b.t("Game presets", "إعدادات اللعب الجاهزة"));
             b.preset_grid();
-            b.y += b.dp(10.0);
-            b.hint(&b.t(
-                "Presets change stick feel, deadzone, response curve, swaps and report rate. Theme, language and sizes stay the same.",
-                "الإعدادات الجاهزة تغيّر إحساس العصا والمنطقة الميتة ومنحنى الاستجابة والتبديل ومعدل الإرسال. السمة واللغة والأحجام تبقى كما هي.",
-            ));
+            b.y += b.dp(6.0);
             b.section(&b.t("Size", "الحجم"));
             let (start, top) = b.card_begin();
             b.slider_row(&b.t("Pad scale", "حجم اللوحة"), SliderField::UiScale, "%", true);
@@ -1484,14 +1598,9 @@ fn build_settings(b: &mut B, tab: usize) {
             b.slider_row(&b.t("Button size", "حجم الأزرار"), SliderField::ButtonPct, "%", false);
             b.slider_row(&b.t("Menu button size", "حجم زر القائمة"), SliderField::MenuScale, "%", false);
             b.card_end(start, top);
-            b.y += b.dp(10.0);
-            b.hint(&b.t(
-                "Pad scale changes the whole deck. The other sliders resize one part each.",
-                "حجم اللوحة يغيّر اللوحة كلها. بقية المؤشرات تغيّر كل جزء على حدة.",
-            ));
         }
         1 => {
-            // Look tab: theme, stick style, button style, 3D, accent.
+            // Look tab: 5 themes, stick style and button style.
             b.section(&b.t("Theme", "السمة"));
             b.theme_rows();
             b.y += b.dp(6.0);
@@ -1518,24 +1627,18 @@ fn build_settings(b: &mut B, tab: usize) {
                 (b.button_style_name(2), Action::ButtonStyle(2), bs == 2),
             ];
             b.choice_row(&face_lbl, face_options, false);
-            let d3 = b.t("3D buttons (experimental)", "الأزرار المجسمة (تجريبي)");
-            b.toggle_row(&d3, b.cfg.buttons3d, Action::ToggleButtons3d, false);
+            let exp_lbl = b.t("3D buttons (experimental)", "أزرار ثلاثية الأبعاد (تجريبي)");
+            b.toggle_row(&exp_lbl, b.cfg.buttons3d, Action::ToggleButtons3d, false);
             b.card_end(start, top);
-            b.y += b.dp(6.0);
-            b.section(&b.t("Accent colour", "لون التمييز"));
-            b.swatches();
-            b.y += b.dp(6.0);
-            let (start, top) = b.card_begin();
-            b.slider_row(&b.t("Custom colour", "لون مخصص"), SliderField::Hue, "°", true);
-            b.card_end(start, top);
-            b.y += b.dp(10.0);
-            b.hint(&b.t(
-                "Accent colour changes buttons, sliders and highlights. The theme gradient stays the same.",
-                "لون التمييز يغيّر الأزرار والمؤشرات والإبرازات. تدرّج السمة يبقى كما هو.",
-            ));
+            if b.cfg.buttons3d {
+                b.hint(&b.t(
+                    "Experimental - not finished yet. The 3D look is a preview; some shapes are still simple.",
+                    "تجريبي - غير مكتمل بعد. المظهر ثلاثي الأبعاد معاينة؛ بعض الأشكال ما زالت بسيطة.",
+                ));
+            }
         }
         2 => {
-            // Feel tab: stick behaviour.
+            // Feel tab: stick, haptics, buttons and performance.
             b.section(&b.t("Stick", "العصا"));
             let (start, top) = b.card_begin();
             let floating = b.cfg.floating_stick;
@@ -1552,23 +1655,39 @@ fn build_settings(b: &mut B, tab: usize) {
             );
             b.slider_row(&b.t("Stick travel", "مدى العصا"), SliderField::StickRange, "%", false);
             b.slider_row(&b.t("Knob travel", "حركة المقبض"), SliderField::StickFreePct, "%", false);
+            b.slider_row(&b.t("Deadzone", "المنطقة الميتة"), SliderField::Deadzone, "%", false);
             let invx = b.t("Invert X", "اعكس المحور الأفقي");
             b.toggle_row(&invx, b.cfg.invert_x, Action::ToggleInvertX, false);
             let invy = b.t("Invert Y", "اعكس المحور العمودي");
             b.toggle_row(&invy, b.cfg.invert_y, Action::ToggleInvertY, false);
+            b.card_end(start, top);
+            b.y += b.dp(4.0);
+
+            b.section(&b.t("Haptics", "الاهتزاز"));
+            let (start, top) = b.card_begin();
             let hap = b.t("Touch haptics", "اهتزاز اللمس");
-            b.toggle_row(&hap, b.cfg.haptics, Action::ToggleHaptics, false);
+            b.toggle_row(&hap, b.cfg.haptics, Action::ToggleHaptics, true);
             b.slider_row(&b.t("Haptic strength", "قوة الاهتزاز"), SliderField::HapticStrength, "%", false);
             b.slider_row(&b.t("Haptic length", "مدة الاهتزاز"), SliderField::HapticMs, " ms", false);
+            b.card_end(start, top);
+            b.y += b.dp(6.0);
+            b.action_button(&b.t("Test vibration", "اختبار الاهتزاز"), Action::TestHaptic, false);
+
+            b.section(&b.t("Buttons", "الأزرار"));
+            let (start, top) = b.card_begin();
             let sf = b.t("Swap A/B and X/Y", "بدّل A/B و X/Y");
-            b.toggle_row(&sf, b.cfg.swap_face, Action::ToggleSwapFace, false);
+            b.toggle_row(&sf, b.cfg.swap_face, Action::ToggleSwapFace, true);
             let ss = b.t("Swap left and right sticks", "بدّل العصا اليسرى واليمنى");
             b.toggle_row(&ss, b.cfg.swap_sticks, Action::ToggleSwapSticks, false);
             let st = b.t("Swap L/R and ZL/ZR", "بدّل L/R و ZL/ZR");
             b.toggle_row(&st, b.cfg.swap_triggers, Action::ToggleSwapTriggers, false);
             let ml = b.t("Menu button on the left", "زر القائمة على اليسار");
             b.toggle_row(&ml, b.cfg.menu_left, Action::ToggleMenuLeft, false);
-            b.slider_row(&b.t("Deadzone", "المنطقة الميتة"), SliderField::Deadzone, "%", false);
+            b.card_end(start, top);
+            b.y += b.dp(4.0);
+
+            b.section(&b.t("Performance", "الأداء"));
+            let (start, top) = b.card_begin();
             let curve_lbl = b.t("Response curve", "منحنى الاستجابة");
             let curve_names: Vec<String> = vec![
                 b.t("Linear", "خطي"),
@@ -1582,7 +1701,7 @@ fn build_settings(b: &mut B, tab: usize) {
                 .enumerate()
                 .map(|(i, n)| (n, Action::Curve(i), i == cur_curve))
                 .collect();
-            b.choice_row(&curve_lbl, curve_opts, false);
+            b.choice_row(&curve_lbl, curve_opts, true);
             let rate_lbl = b.t("Report rate", "معدل الإرسال");
             let cur_rate = b.cfg.report_rate.clamp(0, 2) as usize;
             let rates: Vec<(String, Action, bool)> = [
@@ -1595,16 +1714,9 @@ fn build_settings(b: &mut B, tab: usize) {
             .collect();
             b.choice_row(&rate_lbl, rates, false);
             b.card_end(start, top);
-            b.y += b.dp(6.0);
-            b.action_button(&b.t("Test vibration", "اختبار الاهتزاز"), Action::TestHaptic, false);
-            b.y += b.dp(2.0);
-            b.hint(&b.t(
-                "Mobile puts the base under your thumb. Fixed keeps the ring in place, like a real stick.",
-                "«متحرك» يضع القاعدة تحت إبهامك. «ثابت» يبقي الحلقة في مكانها مثل عصا حقيقية.",
-            ));
         }
         _ => {
-            // System tab: language, update, startup, profiles, stats, about.
+            // System tab: language, update, startup, profiles, about, reset.
             b.section(&b.t("Language", "اللغة"));
             b.language_grid();
 
@@ -1705,61 +1817,26 @@ fn build_settings(b: &mut B, tab: usize) {
             let ks = b.t("Keep screen on", "إبقاء الشاشة مضاءة");
             b.toggle_row(&ks, b.cfg.keep_screen_on, Action::ToggleKeepScreenOn, false);
             b.card_end(start, top);
-            b.y += b.dp(8.0);
+            b.y += b.dp(6.0);
             b.action_button(&b.t("Show tutorial again", "إظهار الشرح مرة أخرى"), Action::ShowTutorial, false);
 
             b.section(&b.t("Profiles", "الملفات الشخصية"));
             b.profile_rows();
-            b.y += b.dp(8.0);
-            b.hint(&b.t(
-                "Stores theme, look, feel and sizes in a slot. Load brings them back.",
-                "يحفظ السمة والمظهر والإحساس والأحجام في خانة. التحميل يعيدها.",
-            ));
-
-            b.section(&b.t("Statistics", "الإحصائيات"));
-            let (start, top) = b.card_begin();
-            let sent_lbl = b.t("Reports sent", "التقارير المرسلة");
-            let sent_val = format!("{}", b.conn_sent.max(0));
-            b.nav_row(&sent_lbl, &sent_val, Action::SetTab(3), true, false);
-            let fail_lbl = b.t("Send failures", "فشل الإرسال");
-            let fail_val = format!("{}", b.conn_failed.max(0));
-            b.nav_row(&fail_lbl, &fail_val, Action::SetTab(3), false, false);
-            let state_lbl = b.t("Link", "الرابط");
-            let state_val = match b.conn_state {
-                4 => b.t("Connected", "متصل"),
-                3 => b.t("Ready", "جاهز"),
-                5 => b.t("Reconnecting", "إعادة المحاولة"),
-                6 => b.t("Bluetooth off", "البلوتوث مغلق"),
-                7 => b.t("Permission needed", "إذن مطلوب"),
-                _ => b.t("Starting", "قيد التشغيل"),
-            };
-            b.nav_row(&state_lbl, &state_val, Action::SetTab(3), false, false);
-            let reset_lbl = b.t("Reset counters", "تصفير العدادات");
-            b.nav_row(&reset_lbl, "", Action::ResetStats, false, false);
-            b.card_end(start, top);
 
             b.section(&b.t("About", "حول التطبيق"));
             let (start, top) = b.card_begin();
             let app_lbl = b.t("App", "التطبيق");
-            b.nav_row(&app_lbl, "Controlatron", Action::SetTab(3), true, false);
+            b.info_row(&app_lbl, "Controlatron", true);
             let dev_lbl = b.t("Developer", "المطوّر");
-            b.nav_row(&dev_lbl, "Mouhamed Dhia Chemkhi", Action::SetTab(3), false, false);
+            b.info_row(&dev_lbl, "MDC", false);
             let pub_lbl = b.t("Publisher", "الناشر");
-            b.nav_row(&pub_lbl, "Xoventic", Action::SetTab(3), false, false);
+            b.info_row(&pub_lbl, "Xoventic", false);
             let ver = b.t("Version", "الإصدار");
-            b.nav_row(&ver, "9.1-Rust", Action::SetTab(3), false, false);
-            let core = b.t("Engine", "المحرك");
-            b.nav_row(&core, "tiny-skia + rustybuzz", Action::SetTab(3), false, false);
-            let design = b.t("Pad design", "تصميم الأزرار");
-            b.nav_row(&design, "Java v8.1", Action::SetTab(3), false, false);
+            b.info_row(&ver, "9.2-Rust", false);
             b.card_end(start, top);
 
             b.section(&b.t("Reset", "إعادة الضبط"));
             b.action_button(&b.t("Reset all settings", "إعادة ضبط كل الإعدادات"), Action::ResetAll, false);
-            b.hint(&b.t(
-                "Restores the default theme, accent, button style and sizes.",
-                "يعيد السمة ولون التمييز وشكل الأزرار والأحجام إلى الوضع الافتراضي.",
-            ));
         }
     }
 }
@@ -2331,7 +2408,6 @@ impl Ui {
         let rect = RectF::new(bx, by, bw, bh);
         let rad = bh / 2.0;
         fill_round(frame, rect, [rad; 4], with_a(blend(pal.panel, pal.accent, 0.22)));
-        stroke_round(frame, rect, [rad; 4], with_a(pal.accent), 1.2 * dp);
         text.draw(
             frame,
             &msg,
@@ -2381,13 +2457,13 @@ impl Ui {
         let lines = wrap_text(text, body, body_size, rtl, zh, max_text_w);
         let body_h = if lines.is_empty() { body_size } else { lines.len() as f32 * line_h - 5.0 * dp };
         let dots_h = 7.0 * dp;
-        let button_h = 46.0 * dp;
+        let btn_depth = 4.0 * dp;
+        let button_h = 50.0 * dp;
         let card_h = pad_top + count_size + 6.0 * dp + title_size + 10.0 * dp + body_h
             + 16.0 * dp + dots_h + 16.0 * dp + button_h + pad_bottom;
         let card_x = (w - card_w) / 2.0;
         let card_y = (h - card_h) / 2.0;
         let rad = 26.0 * dp;
-        let card_rect = RectF::new(card_x, card_y, card_w, card_h);
         if let Some(path) = round_rect_path(card_x, card_y, card_w, card_h, [rad; 4]) {
             let mut cp = Paint::default();
             cp.anti_alias = true;
@@ -2405,7 +2481,6 @@ impl Ui {
             }
             frame.fill_path(&path, &cp, tiny_skia::FillRule::Winding, Transform::identity(), None);
         }
-        stroke_round(frame, card_rect, [rad; 4], blend(pal.accent, 0xFFFFFFFF, 0.18), 1.2 * dp);
 
         let anchor_x = if rtl { card_x + card_w - pad_x } else { card_x + pad_x };
         let align = if rtl { Align::Right } else { Align::Left };
@@ -2445,11 +2520,28 @@ impl Ui {
         } else {
             (content_left, content_left + skip_w + gap)
         };
-        let skip_rect = RectF::new(skip_x, y, skip_w, button_h);
-        let next_rect = RectF::new(next_x, y, next_w, button_h);
+        let skip_rect = RectF::new(skip_x, y, skip_w, button_h - btn_depth);
+        let next_rect = RectF::new(next_x, y, next_w, button_h - btn_depth);
         let br = 14.0 * dp;
+        let skip_edge = if pal.light_panel() {
+            blend(pal.panel, 0xFF000000, 0.22)
+        } else {
+            blend(pal.panel, 0xFF000000, 0.42)
+        };
+        let next_edge = blend(pal.accent, 0xFF000000, 0.38);
+        fill_round(
+            frame,
+            RectF::new(skip_rect.x, skip_rect.y + btn_depth, skip_w, skip_rect.h),
+            [br; 4],
+            skip_edge,
+        );
         fill_round(frame, skip_rect, [br; 4], pal.surface());
-        stroke_round(frame, skip_rect, [br; 4], pal.accent, 1.6 * dp);
+        fill_round(
+            frame,
+            RectF::new(next_rect.x, next_rect.y + btn_depth, next_w, next_rect.h),
+            [br; 4],
+            next_edge,
+        );
         fill_round(frame, next_rect, [br; 4], pal.accent);
         let skip_lbl = i18n::tutorial_skip(lang);
         let next_lbl = i18n::tutorial_next(lang, step == 3);
@@ -2461,7 +2553,7 @@ impl Ui {
             skip_size,
             pal.accent_bright(),
             skip_rect.x + skip_rect.w / 2.0,
-            skip_rect.y + button_h / 2.0 + skip_size * 0.35,
+            skip_rect.y + skip_rect.h / 2.0 + skip_size * 0.35,
             Align::Center,
             rtl,
             true,
@@ -2472,7 +2564,7 @@ impl Ui {
             next_size,
             pal.on_accent(),
             next_rect.x + next_rect.w / 2.0,
-            next_rect.y + button_h / 2.0 + next_size * 0.35,
+            next_rect.y + next_rect.h / 2.0 + next_size * 0.35,
             Align::Center,
             rtl,
             true,
@@ -2544,7 +2636,6 @@ impl Ui {
             }
             frame.fill_path(&path, &p, tiny_skia::FillRule::Winding, Transform::identity(), None);
         }
-        stroke_round(frame, rect, radii, blend(pal.accent, 0xFFFFFFFF, 0.14), 1.5);
 
         let pad = 16.0 * dp;
         let area_x = dx + pad;
@@ -2813,13 +2904,6 @@ fn build_settings_cache(
             base.fill_rect(r, &p, Transform::identity(), None);
         }
     }
-    stroke_round(
-        &mut base,
-        RectF::new(0.75, 0.75, w - 1.5, h - 1.5),
-        [0.0; 4],
-        blend(pal.accent, 0xFFFFFFFF, 0.08),
-        1.5,
-    );
 
     let col_w = w.min(620.0 * dp);
     let col_x = (w - col_w) / 2.0;
@@ -2847,28 +2931,52 @@ fn build_settings_cache(
 
     // Back pill.
     let pill_h = 38.0 * dp;
+    let pill_depth = 3.0 * dp;
+    let pill_face_h = pill_h - pill_depth;
     let back_txt = i18n::tr(lang, "Back", "رجوع");
     let back_size = 13.5 * dp;
-    let back_w = b.measure(back_txt, back_size, false) + 34.0 * dp;
+    let back_arrow = 12.0 * dp;
+    let back_tw = b.measure(back_txt, back_size, false);
+    let back_w = back_tw + back_arrow + 34.0 * dp;
     let pill_x = if rtl { pad_x + cw - back_w } else { pad_x };
     let pill_y = b.y;
-    let pill = RectF::new(pill_x, pill_y, back_w, pill_h);
-    b.ws.push(W::Rect {
+    let pill = RectF::new(pill_x, pill_y, back_w, pill_face_h);
+    b.ws.push(W::Btn3d {
         rect: pill,
-        fill: Some(blend(pal.panel, 0xFFFFFFFF, 0.05)),
-        border: Some((pal.hairline(), 1.5)),
-        radii: [pill_h / 2.0; 4],
+        radius: pill_face_h / 2.0,
+        face: b.neutral_face(),
+        edge: b.neutral_edge(),
+        depth: pill_depth,
+    });
+    let group_w = back_arrow + back_tw;
+    let group_x = pill_x + (back_w - group_w) / 2.0;
+    let pill_cy = pill_y + pill_face_h / 2.0;
+    let (chev_cx, text_x, align) = if rtl {
+        (group_x + back_tw + back_arrow / 2.0, group_x, Align::Left)
+    } else {
+        (group_x + back_arrow / 2.0, group_x + back_arrow, Align::Left)
+    };
+    b.ws.push(W::Chevron {
+        cx: chev_cx,
+        cy: pill_cy,
+        size: 8.0 * dp,
+        color: pal.label_text(),
+        width: 2.0 * dp,
+        dir: if rtl { 1 } else { -1 },
     });
     b.text_at(
-        pill_x + back_w / 2.0,
-        pill_y + pill_h / 2.0 + back_size * 0.35,
+        text_x,
+        pill_cy + back_size * 0.35,
         back_size,
         pal.label_text(),
         back_txt.to_string(),
-        Align::Center,
+        align,
         false,
     );
-    b.hits.push(Hot { rect: pillow_hit(pill, dp), hit: Hit::Click(Action::GoMenu) });
+    b.hits.push(Hot {
+        rect: pillow_hit(RectF::new(pill_x, pill_y, back_w, pill_h), dp),
+        hit: Hit::Click(Action::GoMenu),
+    });
 
     // Title.
     let title_size = 26.0 * dp;
@@ -2890,8 +2998,7 @@ fn build_settings_cache(
         let pieces = [
             "Controlatron".to_string(),
             " / السمة".to_string(),
-            format!(" {theme_name} / "),
-            "v8.1".to_string(),
+            format!(" {theme_name}"),
         ];
         let mut x = pad_x + cw;
         for piece in pieces {
@@ -2900,7 +3007,7 @@ fn build_settings_cache(
             x -= pw;
         }
     } else {
-        let sub = format!("Controlatron  /  {theme_name}  /  v8.1");
+        let sub = format!("Controlatron  /  {theme_name}");
         b.text_at(pad_x, sub_base, sub_size, sub_col, sub, Align::Left, false);
     }
 
@@ -2911,7 +3018,7 @@ fn build_settings_cache(
     b.ws.push(W::Rect {
         rect: tabs,
         fill: Some(blend(pal.panel, 0xFFFFFFFF, 0.06)),
-        border: Some((pal.hairline(), 1.5)),
+        border: None,
         radii: [tabs_h / 2.0; 4],
     });
     let tab_labels = [
@@ -2922,23 +3029,38 @@ fn build_settings_cache(
     ];
     let slot_w = cw / 4.0;
     let tab_size = 13.5 * dp;
+    let tab_depth = 2.5 * dp;
+    let tab_inset = 3.0 * dp;
+    let tab_face_h = tabs_h - 2.0 * tab_inset - tab_depth;
     for i in 0..4usize {
         let slot = if rtl { 3 - i } else { i };
         let sx = pad_x + slot as f32 * slot_w;
         let slot_rect = RectF::new(sx, tabs_y, slot_w, tabs_h);
         let on = tab == i;
+        let face = RectF::new(
+            sx + tab_inset,
+            tabs_y + tab_inset,
+            slot_w - 2.0 * tab_inset,
+            tab_face_h,
+        );
         if on {
-            b.ws.push(W::Rect {
-                rect: slot_rect.inflate(-3.0 * dp),
-                fill: Some(pal.accent),
-                border: None,
-                radii: [(tabs_h / 2.0 - 3.0 * dp); 4],
+            b.ws.push(W::Btn3d {
+                rect: face,
+                radius: tab_face_h / 2.0,
+                face: b.accent_face(),
+                edge: b.accent_edge(),
+                depth: tab_depth,
             });
         }
         let color = if on { pal.on_accent() } else { pal.label_text() };
+        let base_y = if on {
+            tabs_y + tab_inset + tab_face_h / 2.0 + tab_size * 0.35
+        } else {
+            tabs_y + tabs_h / 2.0 + tab_size * 0.35
+        };
         b.text_at(
             sx + slot_w / 2.0,
-            tabs_y + tabs_h / 2.0 + tab_size * 0.35,
+            base_y,
             tab_size,
             color,
             tab_labels[i].to_string(),
@@ -3017,12 +3139,12 @@ pub fn apply_action(action: &Action, cfg: &mut Config, ui: &mut Ui) -> Applied {
             cfg.theme = (*i).min(THEME_BG.len() - 1);
             changed = true;
         }
-        Action::Accent(c) => {
-            cfg.accent_color = *c;
-            changed = true;
-        }
         Action::ButtonStyle(i) => {
             cfg.button_style = (*i).min(2);
+            changed = true;
+        }
+        Action::ToggleButtons3d => {
+            cfg.buttons3d = !cfg.buttons3d;
             changed = true;
         }
         Action::StickStyle(v) => {
@@ -3053,10 +3175,6 @@ pub fn apply_action(action: &Action, cfg: &mut Config, ui: &mut Ui) -> Applied {
         }
         Action::TestHaptic => {
             test_haptic = true;
-        }
-        Action::ToggleButtons3d => {
-            cfg.buttons3d = !cfg.buttons3d;
-            changed = true;
         }
         Action::ToggleFloating => {
             cfg.floating_stick = !cfg.floating_stick;

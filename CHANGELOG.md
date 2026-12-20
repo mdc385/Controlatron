@@ -3,6 +3,29 @@
 All notable releases of Controlatron. Download the APKs from
 [GitHub Releases](../../releases).
 
+## v9.2-rust - 2026-12-20
+
+UI and readability release.
+
+### Added
+- 3D raised pad button option in Settings -> Look, marked experimental.
+- New built-in icon set for settings rows and back/close buttons.
+
+### Changed
+- Themes reduced to 5: Midnight, Ocean, Sakura, Forest, Daylight. Accent
+  colour picker and custom hue removed.
+- UI buttons now use a 3D pressed-lip style; pad buttons stay flat unless the
+  experimental 3D option is on.
+- Settings simplified to Pad, Look, Feel and System. Empty and fake rows
+  removed, every control works.
+- Fonts: bundled Roboto for Latin UI text, improved Arabic/Chinese coverage.
+- Version is now 9.2-Rust (versionCode 8).
+
+### Fixed
+- Side menu now closes with the X button, outside tap and Back.
+- No ghost text or leftover pixels after the splash screen, menu or settings
+  close.
+
 ## v9.1-rust - 2026-12-20
 
 In-app updates from GitHub Releases.

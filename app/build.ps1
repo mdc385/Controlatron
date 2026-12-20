@@ -27,7 +27,7 @@ $BUILD = Join-Path $HERE 'build'
 $RELEASE = Join-Path $ROOT 'release'
 $RES = Join-Path $ROOT 'res'
 $KEYSTORE = Join-Path $ROOT 'switchpad.keystore'
-$VERSION = '9.1'
+$VERSION = '9.2'
 
 function Fail($msg) { Write-Host "FAILED: $msg"; exit 1 }
 function Check([string]$what) {

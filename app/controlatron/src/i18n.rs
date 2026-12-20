@@ -176,6 +176,16 @@ fn other(lang: usize, en: &str) -> Option<&'static str> {
             "BİLGİSAYAR EŞLEŞTİR",
         ],
         "Pad" => ["Mando", "Manette", "Gamepad", "Controle", "Геймпад", "Kol"],
+        "Haptics" => ["Vibración", "Vibration", "Vibration", "Vibração", "Вибрация", "Titreşim"],
+        "Buttons" => ["Botones", "Boutons", "Tasten", "Botões", "Кнопки", "Düğmeler"],
+        "Performance" => [
+            "Rendimiento",
+            "Réactivité",
+            "Leistung",
+            "Desempenho",
+            "Отклик",
+            "Performans",
+        ],
         "Look" => ["Aspecto", "Apparence", "Aussehen", "Aparência", "Вид", "Görünüm"],
         "Feel" => ["Tacto", "Sensation", "Gefühl", "Toque", "Ощущения", "His"],
         "System" => ["Sistema", "Système", "System", "Sistema", "Система", "Sistem"],
@@ -196,6 +206,14 @@ fn other(lang: usize, en: &str) -> Option<&'static str> {
             "Botões 3D (experimental)",
             "Объёмные кнопки (эксперимент)",
             "3D düğmeler (deneysel)",
+        ],
+        "Experimental - not finished yet. The 3D look is a preview; some shapes are still simple." => [
+            "Experimental: aún no está terminado. El aspecto 3D es una vista previa; algunas formas siguen siendo simples.",
+            "Expérimental : pas encore terminé. Le rendu 3D est un aperçu ; certaines formes restent simples.",
+            "Experimentell – noch nicht fertig. Die 3D-Optik ist eine Vorschau; einige Formen sind noch einfach.",
+            "Experimental — ainda não terminado. O visual 3D é uma prévia; algumas formas ainda são simples.",
+            "Экспериментально — ещё не готово. Объёмный вид — предварительный; некоторые формы пока простые.",
+            "Deneysel — henüz tamamlanmadı. 3D görünüm bir önizlemedir; bazı şekiller hâlâ basittir.",
         ],
         "Stick mode" => ["Modo del stick", "Mode du stick", "Stick-Modus", "Modo do analógico", "Режим стика", "Çubuk modu"],
         "Mobile" => ["Móvil", "Mobile", "Mobil", "Móvel", "Подвижный", "Hareketli"],
@@ -629,6 +647,9 @@ pub fn zh_text(en: &str) -> Option<&'static str> {
         "SETTINGS" => "设置",
         "PAIR A PC" => "配对电脑",
         "Pad" => "手柄",
+        "Haptics" => "振动",
+        "Buttons" => "按键",
+        "Performance" => "性能",
         "Look" => "外观",
         "Feel" => "手感",
         "System" => "系统",
@@ -636,6 +657,7 @@ pub fn zh_text(en: &str) -> Option<&'static str> {
         "Theme" => "主题",
         "Button style" => "按键样式",
         "3D buttons (experimental)" => "3D 按键（实验性）",
+        "Experimental - not finished yet. The 3D look is a preview; some shapes are still simple." => "实验性功能，尚未完成。3D 外观仅为预览，部分按键仍为简单形状。",
         "Stick mode" => "摇杆模式",
         "Mobile" => "移动",
         "Fixed" => "固定",
@@ -761,32 +783,14 @@ pub fn zh_text(en: &str) -> Option<&'static str> {
 
 // ---- themes and button styles -----------------------------------------------
 
-pub const THEME_NAMES_ES: [&str; 14] = [
-    "Medianoche", "Océano", "Sakura", "Bosque", "Luz de día", "Atardecer", "Mono", "Cyber", "Hielo", "Brasa",
-    "Real", "Menta", "Neón", "Nord",
-];
-pub const THEME_NAMES_FR: [&str; 14] = [
-    "Minuit", "Océan", "Sakura", "Forêt", "Clair", "Coucher", "Mono", "Cyber", "Glace", "Braise", "Royal",
-    "Menthe", "Néon", "Nord",
-];
-pub const THEME_NAMES_DE: [&str; 14] = [
-    "Mitternacht", "Ozean", "Sakura", "Wald", "Tageslicht", "Sonnenuntergang", "Mono", "Cyber", "Eis", "Glut",
-    "Königlich", "Minze", "Neon", "Nord",
-];
-pub const THEME_NAMES_PT: [&str; 14] = [
-    "Meia-noite", "Oceano", "Sakura", "Floresta", "Luz do dia", "Pôr do sol", "Mono", "Cyber", "Gelo", "Brasa",
-    "Real", "Menta", "Neon", "Nord",
-];
-pub const THEME_NAMES_RU: [&str; 14] = [
-    "Полночь", "Океан", "Сакура", "Лес", "Дневной", "Закат", "Моно", "Кибер", "Лёд", "Угли",
-    "Королевский", "Мята", "Неон", "Норд",
-];
-pub const THEME_NAMES_TR: [&str; 14] = [
-    "Gece yarısı", "Okyanus", "Sakura", "Orman", "Gündüz", "Gün batımı", "Mono", "Cyber", "Buz", "Kor",
-    "Kraliyet", "Nane", "Neon", "Nord",
-];
+pub const THEME_NAMES_ES: [&str; 5] = ["Medianoche", "Océano", "Sakura", "Bosque", "Luz de día"];
+pub const THEME_NAMES_FR: [&str; 5] = ["Minuit", "Océan", "Sakura", "Forêt", "Clair"];
+pub const THEME_NAMES_DE: [&str; 5] = ["Mitternacht", "Ozean", "Sakura", "Wald", "Tageslicht"];
+pub const THEME_NAMES_PT: [&str; 5] = ["Meia-noite", "Oceano", "Sakura", "Floresta", "Luz do dia"];
+pub const THEME_NAMES_RU: [&str; 5] = ["Полночь", "Океан", "Сакура", "Лес", "Дневной"];
+pub const THEME_NAMES_TR: [&str; 5] = ["Gece yarısı", "Okyanus", "Sakura", "Orman", "Gündüz"];
 
-pub fn theme_names(lang: usize) -> &'static [&'static str; 14] {
+pub fn theme_names(lang: usize) -> &'static [&'static str; 5] {
     match lang {
         0 => &crate::config::THEME_NAMES_AR,
         2 => &crate::config::THEME_NAMES_ZH,
@@ -819,7 +823,7 @@ pub fn tutorial_pages(lang: usize) -> [(&'static str, &'static str); 4] {
             ("الاقتران", "المس «اربط حاسوباً»، ثم أضف اليد في بلوتوث ويندوز أو أندرويد أو لينكس."),
             (
                 "اجعله لك",
-                "14 سمة متدرجة، 8 إعدادات لعب جاهزة، 3 ملفات محفوظة، 9 لغات، وتحكم كامل في الحجم والإحساس.",
+                "5 سمات، 8 إعدادات لعب جاهزة، 3 ملفات محفوظة، 9 لغات، وتحكم كامل في الحجم والإحساس.",
             ),
         ],
         2 => [
@@ -828,7 +832,7 @@ pub fn tutorial_pages(lang: usize) -> [(&'static str, &'static str); 4] {
             ("配对", "点击“配对电脑”，然后在 Windows、Android 或 Linux 的蓝牙中添加手柄。"),
             (
                 "个性化",
-                "14 款渐变主题、8 种游戏预设、3 个已保存档案、9 种语言，以及完整的尺寸和手感控制。",
+                "5 款主题、8 种游戏预设、3 个已保存档案、9 种语言，以及完整的尺寸和手感控制。",
             ),
         ],
         3 => [
@@ -840,7 +844,7 @@ pub fn tutorial_pages(lang: usize) -> [(&'static str, &'static str); 4] {
             ),
             (
                 "Hazlo tuyo",
-                "14 temas degradados, 8 ajustes de juego, 3 perfiles guardados, 9 idiomas y control total del tamaño y del tacto.",
+                "5 temas, 8 ajustes de juego, 3 perfiles guardados, 9 idiomas y control total del tamaño y del tacto.",
             ),
         ],
         4 => [
@@ -852,7 +856,7 @@ pub fn tutorial_pages(lang: usize) -> [(&'static str, &'static str); 4] {
             ),
             (
                 "À votre goût",
-                "14 thèmes dégradés, 8 préréglages de jeu, 3 profils enregistrés, 9 langues et un contrôle total de la taille et de la sensation.",
+                "5 thèmes, 8 préréglages de jeu, 3 profils enregistrés, 9 langues et un contrôle total de la taille et de la sensation.",
             ),
         ],
         5 => [
@@ -864,7 +868,7 @@ pub fn tutorial_pages(lang: usize) -> [(&'static str, &'static str); 4] {
             ),
             (
                 "Mach es zu deinem",
-                "14 Verlaufsdesigns, 8 Spiel-Presets, 3 gespeicherte Profile, 9 Sprachen und volle Kontrolle über Größe und Gefühl.",
+                "5 Designs, 8 Spiel-Presets, 3 gespeicherte Profile, 9 Sprachen und volle Kontrolle über Größe und Gefühl.",
             ),
         ],
         6 => [
@@ -876,7 +880,7 @@ pub fn tutorial_pages(lang: usize) -> [(&'static str, &'static str); 4] {
             ),
             (
                 "Do seu jeito",
-                "14 temas em degradê, 8 predefinições de jogo, 3 perfis salvos, 9 idiomas e controle total do tamanho e do toque.",
+                "5 temas, 8 predefinições de jogo, 3 perfis salvos, 9 idiomas e controle total do tamanho e do toque.",
             ),
         ],
         7 => [
@@ -891,7 +895,7 @@ pub fn tutorial_pages(lang: usize) -> [(&'static str, &'static str); 4] {
             ),
             (
                 "Настройте под себя",
-                "14 тем с градиентом, 8 игровых профилей, 3 сохранённых профиля, 9 языков и полный контроль размера и ощущений.",
+                "5 тем, 8 игровых профилей, 3 сохранённых профиля, 9 языков и полный контроль размера и ощущений.",
             ),
         ],
         8 => [
@@ -903,7 +907,7 @@ pub fn tutorial_pages(lang: usize) -> [(&'static str, &'static str); 4] {
             ),
             (
                 "Kendine göre yap",
-                "14 geçişli tema, 8 oyun ön ayarı, 3 kayıtlı profil, 9 dil ve boyut ile his üzerinde tam kontrol.",
+                "5 tema, 8 oyun ön ayarı, 3 kayıtlı profil, 9 dil ve boyut ile his üzerinde tam kontrol.",
             ),
         ],
         _ => [
@@ -915,7 +919,7 @@ pub fn tutorial_pages(lang: usize) -> [(&'static str, &'static str); 4] {
             ),
             (
                 "Make it yours",
-                "14 gradient themes, 8 game presets, 3 saved profiles, 9 languages, and full control of size and feel.",
+                "5 themes, 8 game presets, 3 saved profiles, 9 languages, and full control of size and feel.",
             ),
         ],
     }
