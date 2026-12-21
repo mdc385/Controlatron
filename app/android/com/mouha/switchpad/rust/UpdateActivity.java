@@ -40,7 +40,7 @@ public class UpdateActivity extends Activity {
             } else {
                 String msg = in == null ? null
                         : in.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE);
-                UpdateBridge.onInstallFailed(msg == null ? ("status " + status) : msg);
+                UpdateBridge.onInstallFailed(msg == null ? ("status " + status) : msg, status);
             }
         } catch (Throwable t) {
             UpdateBridge.log("install activity failed: " + t);

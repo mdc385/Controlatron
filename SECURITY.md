@@ -32,6 +32,9 @@ This repository is public and contains no secrets:
 - Update downloads are verified by size and installed by Android's
   `PackageInstaller`. Android shows the install confirmation and checks the
   APK signature (it must match the installed Controlatron key).
+- If a release uses a new signing key, the app does not install it over the
+  old version. It saves the downloaded APK to the public Downloads folder
+  and offers to open Android's uninstall dialog for the old app.
 - Settings are stored only in the app's private data folder.
 
 ## App permissions
@@ -49,4 +52,8 @@ There are no other permissions.
 
 ## Supported versions
 
-Only the latest release (`v9.1-rust`) receives fixes.
+Only the latest release (`v9.3-rust`) receives fixes.
+
+Signing key: v9.3-rust and later use a new release key. v9.2-rust and older
+releases used the previous key and cannot be updated in place; remove the
+old app once and install the v9.3 APK.

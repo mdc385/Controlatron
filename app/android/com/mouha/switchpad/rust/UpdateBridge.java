@@ -3,14 +3,20 @@ package com.mouha.switchpad.rust;
 import android.app.Activity;
 import android.app.ActivityOptions;
 import android.app.PendingIntent;
+import android.content.ContentResolver;
+import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.PackageInfo;
 import android.content.pm.PackageInstaller;
+import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
+import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
+import android.provider.MediaStore;
 import android.provider.Settings;
 
 import org.json.JSONArray;
@@ -50,6 +56,7 @@ public final class UpdateBridge {
     public static final int ST_FAILED = 6;
     public static final int ST_NEED_PERMISSION = 7;
     public static final int ST_NEED_OVERLAY = 8;
+    public static final int ST_NEED_UNINSTALL = 9;
 
     static final String ACTION_INSTALL_RESULT =
             "com.mouha.switchpad.rust.INSTALL_RESULT";
@@ -97,6 +104,7 @@ public final class UpdateBridge {
         if (h == null) return;
         h.post(new Runnable() {
             @Override public void run() {
+                if (state == ST_NEED_UNINSTALL) return;
                 if (state == ST_NEED_PERMISSION) {
                     if (canInstall()) startDownload();
                     return;
@@ -117,6 +125,10 @@ public final class UpdateBridge {
         h.post(new Runnable() {
             @Override public void run() {
                 if (working && state == ST_DOWNLOADING) return;
+                if (state == ST_NEED_UNINSTALL) {
+                    uninstallOld();
+                    return;
+                }
                 if ((state == ST_AVAILABLE || state == ST_FAILED
                         || state == ST_NEED_PERMISSION || state == ST_NEED_OVERLAY)
                         && assetUrl.length() > 0) {
@@ -137,7 +149,8 @@ public final class UpdateBridge {
 
     private static void autoCheck() {
         if (working) return;
-        if (state == ST_DOWNLOADING || state == ST_INSTALLING || state == ST_AVAILABLE) return;
+        if (state == ST_DOWNLOADING || state == ST_INSTALLING || state == ST_AVAILABLE
+                || state == ST_NEED_UNINSTALL) return;
         startCheck();
     }
 
@@ -415,6 +428,13 @@ public final class UpdateBridge {
             long len = file.length();
             if (len <= 0 || (expected > 0 && len != expected)) return false;
             progress = 100;
+            if (!sameSignature(file)) {
+                /* The release key changed. Android cannot update over the old
+                   version, so keep the APK in Downloads and offer removal. */
+                log("new signing key in update; saving APK to Downloads");
+                prepareNewKeyInstall();
+                return true;
+            }
             state = ST_INSTALLING;
             log("downloaded " + len + " bytes, installing");
             boolean ok = installApk(file);
@@ -474,10 +494,108 @@ public final class UpdateBridge {
         }
     }
 
+    /** True when the downloaded APK is signed with the same key as this app. */
+    private static boolean sameSignature(File apk) {
+        try {
+            String mine = activity.getPackageName();
+            PackageManager pm = activity.getPackageManager();
+            PackageInfo a = pm.getPackageInfo(mine, PackageManager.GET_SIGNING_CERTIFICATES);
+            PackageInfo b = pm.getPackageArchiveInfo(apk.getAbsolutePath(),
+                    PackageManager.GET_SIGNING_CERTIFICATES);
+            if (b == null || a.signingInfo == null || b.signingInfo == null) return true;
+            android.content.pm.Signature[] x = a.signingInfo.getApkContentsSigners();
+            android.content.pm.Signature[] y = b.signingInfo.getApkContentsSigners();
+            if (x == null || y == null || x.length == 0 || y.length == 0) return true;
+            return x[0].equals(y[0]);
+        } catch (Throwable t) {
+            return true; /* let Android's installer decide */
+        }
+    }
+
+    /** Saves the downloaded APK to public Downloads, where it stays after
+        this app is removed, and switches to the remove-old-version state. */
+    private static void prepareNewKeyInstall() {
+        try {
+            if (activity == null) { state = ST_FAILED; return; }
+            File src = new File(activity.getCacheDir(), "controlatron-update.apk");
+            if (!src.exists() || src.length() <= 0) { state = ST_FAILED; return; }
+            String tag = version.length() > 0 ? version : "update";
+            String name = "Controlatron-Rust-" + tag.replaceAll("[^A-Za-z0-9._-]", "_") + ".apk";
+            ContentResolver cr = activity.getContentResolver();
+            /* Remove an older copy of the same file if one is there. */
+            try {
+                cr.delete(MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+                        MediaStore.Downloads.DISPLAY_NAME + "=?",
+                        new String[] { name });
+            } catch (Throwable ignored) { }
+            ContentValues v = new ContentValues();
+            v.put(MediaStore.Downloads.DISPLAY_NAME, name);
+            v.put(MediaStore.Downloads.MIME_TYPE, "application/vnd.android.package-archive");
+            v.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
+            v.put(MediaStore.Downloads.IS_PENDING, 1);
+            Uri uri = cr.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
+            if (uri == null) { state = ST_FAILED; return; }
+            InputStream in = new FileInputStream(src);
+            OutputStream out = cr.openOutputStream(uri);
+            if (out == null) {
+                try { in.close(); } catch (Throwable ignored) { }
+                state = ST_FAILED;
+                return;
+            }
+            try {
+                byte[] buf = new byte[16384];
+                int n;
+                while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+                out.flush();
+            } finally {
+                try { out.close(); } catch (Throwable ignored) { }
+                try { in.close(); } catch (Throwable ignored) { }
+            }
+            ContentValues done = new ContentValues();
+            done.put(MediaStore.Downloads.IS_PENDING, 0);
+            cr.update(uri, done, null, null);
+            log("saved " + name + " to Downloads");
+            state = ST_NEED_UNINSTALL;
+        } catch (Throwable t) {
+            log("prepareNewKeyInstall failed: " + t);
+            state = ST_FAILED;
+        }
+    }
+
+    /** Opens Android's uninstall dialog for this (old) app. After the user
+        confirms, the new APK is still in Downloads to install it. */
+    public static void uninstallOld() {
+        Handler h = handler;
+        if (h == null) return;
+        h.post(new Runnable() {
+            @Override public void run() {
+                if (activity == null) return;
+                Uri pkg = Uri.parse("package:" + activity.getPackageName());
+                try {
+                    Intent i = new Intent(Intent.ACTION_UNINSTALL_PACKAGE, pkg);
+                    i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    activity.startActivity(i);
+                } catch (Throwable t) {
+                    try {
+                        Intent i = new Intent(Intent.ACTION_DELETE, pkg);
+                        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                        activity.startActivity(i);
+                    } catch (Throwable ignored) { }
+                }
+            }
+        });
+    }
+
     /* ---- callbacks from UpdateActivity ------------------------------------ */
 
-    static void onInstallFailed(String message) {
-        log("install failed: " + message);
+    static void onInstallFailed(String message, int status) {
+        log("install failed: " + status + " " + message);
+        if (status == PackageInstaller.STATUS_FAILURE_CONFLICT
+                || (message != null && (message.contains("INSTALL_FAILED_UPDATE_INCOMPATIBLE")
+                        || message.contains("signatures do not match")))) {
+            prepareNewKeyInstall();
+            return;
+        }
         state = ST_FAILED;
     }
 

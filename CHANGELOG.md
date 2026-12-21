@@ -22,6 +22,12 @@ Button feel, tabs, rows and Bluetooth permission polish.
 - 3D pad buttons (Settings -> Look) look sharper: rounded-square D-pad
   keys, pill shoulders, smaller system keys, a light face rim and a soft
   shadow. The option is still marked experimental.
+- **New signing key.** v9.3 is signed with a new key. Users on v9.2 or
+  older must uninstall the old app once, then install the new APK.
+- Updater handles a signing key change: when the downloaded APK has a
+  different key, it is saved to Downloads and the app shows a **Tap to
+  remove old app** row that opens Android's uninstall dialog. Install the
+  saved APK from Downloads after the removal.
 - Version is now 9.3-Rust (versionCode 9).
 
 ## v9.2-rust - 2026-12-20

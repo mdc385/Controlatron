@@ -20,6 +20,7 @@ pub const ST_INSTALLING: i32 = 5;
 pub const ST_FAILED: i32 = 6;
 pub const ST_NEED_PERMISSION: i32 = 7;
 pub const ST_NEED_OVERLAY: i32 = 8;
+pub const ST_NEED_UNINSTALL: i32 = 9;
 
 fn cstr(s: &'static [u8]) -> *const c_char {
     s.as_ptr() as *const c_char

@@ -80,6 +80,7 @@ pub const UPD_INSTALLING: i32 = 5;
 pub const UPD_FAILED: i32 = 6;
 pub const UPD_NEED_PERMISSION: i32 = 7;
 pub const UPD_NEED_OVERLAY: i32 = 8;
+pub const UPD_NEED_UNINSTALL: i32 = 9;
 
 #[derive(Clone, PartialEq, Default)]
 pub struct UpdateInfo {
@@ -670,6 +671,11 @@ fn zh_text(en: &str) -> Option<&'static str> {
             "预设会改变摇杆手感、死区、响应曲线、交换设置和报告率。主题、语言和尺寸保持不变。"
         }
         "Update" => "更新",
+        "Update needs a fresh install" => "更新需要全新安装",
+        "Tap to remove old app" => "点按移除旧应用",
+        "The new update is saved in Downloads. Android cannot install it over the old version because the signing key changed. Tap the row, confirm removal, then open Downloads and install the new APK." => {
+            "新更新已保存到“下载”文件夹。由于签名密钥已更换，安卓无法在旧版本上直接安装。点按该行并确认移除，然后打开“下载”安装新的 APK。"
+        }
         "Check for updates" => "检查更新",
         "Up to date" => "已是最新",
         "Checking for updates" => "正在检查更新",
@@ -1897,6 +1903,11 @@ fn build_settings(b: &mut B, tab: usize) {
                     );
                     upd_val = b.t("Tap to open", "اضغط للفتح");
                 }
+                UPD_NEED_UNINSTALL => {
+                    upd_lbl = b.t("Update needs a fresh install", "التحديث يحتاج تثبيتًا جديدًا");
+                    upd_val = b.t("Tap to remove old app", "اضغط لإزالة التطبيق القديم");
+                    hint_on = true;
+                }
                 _ => {
                     upd_lbl = b.t("Checking for updates", "جارٍ التحقق من التحديثات");
                     upd_val = "…".to_string();
@@ -1908,7 +1919,12 @@ fn build_settings(b: &mut B, tab: usize) {
             b.nav_row(&upd_lbl, &upd_val, upd_act, true, chevron);
             b.card_end(start, top);
             if hint_on {
-                if b.upd.state == UPD_AVAILABLE {
+                if b.upd.state == UPD_NEED_UNINSTALL {
+                    b.hint(&b.t(
+                        "The new update is saved in Downloads. Android cannot install it over the old version because the signing key changed. Tap the row, confirm removal, then open Downloads and install the new APK.",
+                        "حُفظ التحديث الجديد في مجلد التنزيلات. لا يستطيع أندرويد تثبيته فوق النسخة القديمة لأن مفتاح التوقيع تغيّر. اضغط الصف، وأكّد الإزالة، ثم افتح التنزيلات وثبّت ملف APK الجديد.",
+                    ));
+                } else if b.upd.state == UPD_AVAILABLE {
                     b.hint(&b.t(
                         "The app downloads the APK that matches this build: universal, arm64 or armv7.",
                         "ينزّل التطبيق ملف APK المطابق لهذه النسخة: شامل أو arm64 أو armv7.",

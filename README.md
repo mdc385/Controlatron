@@ -133,6 +133,11 @@ console-style device that accepts Bluetooth HID controllers.
 4. Press **PAIR A PC**, then pair "Controlatron" from the PC's Bluetooth
    settings. It reconnects automatically next time.
 
+> **Coming from v9.2 or older:** v9.3 uses a new signing key. Remove the old
+> app once, then install the new APK. Later updates work normally; if the key
+> ever changes again, the updater saves the new APK to Downloads and offers
+> to remove the old version.
+
 ---
 
 ## 🧩 Features
@@ -182,6 +187,10 @@ console-style device that accepts Bluetooth HID controllers.
   **Display over other apps**. Android needs both: the first to start the
   install, the second to let Controlatron reopen itself after the update.
   The app does not draw anything over other apps.
+- If a release is signed with a new key, the update row changes to **Update
+  needs a fresh install**. The APK is saved to Downloads and tapping the row
+  opens Android's uninstall dialog for the old app; then install the APK
+  from Downloads.
 
 <div align="center">
 <img src="docs/images/screenshots/update.png" alt="Update row in Settings" width="640" />
