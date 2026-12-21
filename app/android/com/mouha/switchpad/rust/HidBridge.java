@@ -169,7 +169,7 @@ public final class HidBridge {
                         && state != STATE_NO_ADAPTER) {
                     state = STATE_REGISTERING;
                 }
-                handler.postDelayed(startRunnable, 450);
+                handler.postDelayed(startRunnable, 300);
             }
         };
         reconnectRunnable = new Runnable() {
@@ -470,7 +470,7 @@ public final class HidBridge {
         } catch (Throwable t) {
             initStarted = false;
             state = STATE_ERROR;
-            handler.postDelayed(reRegisterRunnable, 1500);
+            handler.postDelayed(reRegisterRunnable, 800);
         }
     }
 
@@ -595,14 +595,14 @@ public final class HidBridge {
             return;
         }
         h.removeCallbacks(reRegisterRunnable);
-        h.postDelayed(reRegisterRunnable, 1500);
+        h.postDelayed(reRegisterRunnable, 800);
     }
 
     private static void scheduleReconnect() {
         Handler h = handler;
         if (h == null || destroyed) return;
         h.removeCallbacks(reconnectRunnable);
-        h.postDelayed(reconnectRunnable, 900);
+        h.postDelayed(reconnectRunnable, 500);
     }
 
     private static void armConnectWatchdog() {
@@ -626,7 +626,7 @@ public final class HidBridge {
                 }
             }
         };
-        handler.postDelayed(connectWatchdog, 5000);
+        handler.postDelayed(connectWatchdog, 3500);
     }
 
     private static void reRegisterNow() {

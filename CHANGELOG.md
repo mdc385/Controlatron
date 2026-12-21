@@ -3,6 +3,27 @@
 All notable releases of Controlatron. Download the APKs from
 [GitHub Releases](../../releases).
 
+## v9.4-rust - 2026-12-21
+
+Bluetooth link and help update.
+
+### Added
+- Side menu button **PC has no Bluetooth?** opens a help card: use a USB
+  Bluetooth dongle (Windows has its driver built in), then pair Controlatron
+  from Windows Bluetooth settings. Text in all 9 languages, RTL-aware, closes
+  with GOT IT, outside tap or Back.
+
+### Changed
+- Faster Bluetooth reconnect: shorter delays after a failed register, a
+  dropped link and a wrong saved PC (reconnect 0.5 s, register retry 0.8 s,
+  connect check 3.5 s).
+- Version is now 9.4-Rust (versionCode 10).
+
+### Notes
+- Without root and without any program on the PC, Bluetooth HID is the only
+  transport Windows accepts natively. USB cable and Wi-Fi need root (USB HID
+  gadget) or a receiver program on the PC, so they are not included.
+
 ## v9.3-rust - 2026-12-21
 
 Button feel, tabs, rows and Bluetooth permission polish.

@@ -56,6 +56,8 @@ pub enum Action {
     ResetAll,
     Pairing,
     GrantPermission,
+    OpenHelp,
+    CloseHelp,
     UpdateNow,
     Curve(usize),
     ReportRate(usize),
@@ -573,6 +575,11 @@ fn zh_text(en: &str) -> Option<&'static str> {
         "Bluetooth is off" => "蓝牙已关闭",
         "Allow Nearby devices permission" => "请允许“附近设备”权限",
         "Allow Bluetooth permission" => "允许蓝牙权限",
+        "PC has no Bluetooth?" => "电脑没有蓝牙？",
+        "GOT IT" => "知道了",
+        "Use a USB Bluetooth dongle. Windows has its driver built in, so the PC needs no software or app. Plug the dongle in, tap PAIR A PC, then on Windows open Settings > Bluetooth & devices > Add device and pick Controlatron." => {
+            "请使用 USB 蓝牙适配器。Windows 自带它的驱动，所以电脑不需要安装任何软件或应用。插上适配器，点按“与电脑配对”，然后在 Windows 打开“设置 > 蓝牙和设备 > 添加设备”，选择 Controlatron。"
+        }
         "No Bluetooth on this phone" => "此手机没有蓝牙",
         "Bluetooth error - retrying" => "蓝牙错误 - 正在重试",
         "Bluetooth HID link is active" => "蓝牙 HID 连接已激活",
@@ -1676,6 +1683,7 @@ fn build_menu(b: &mut B) {
     // Primary actions.
     b.action_button(&b.t("SETTINGS", "الإعدادات"), Action::OpenSettings(1), true);
     b.action_button(&b.t("PAIR A PC", "اقترن بجهاز كمبيوتر"), Action::Pairing, false);
+    b.action_button(&b.t("PC has no Bluetooth?", "الكمبيوتر لا يوجد به بلوتوث؟"), Action::OpenHelp, false);
 
     // Pad section.
     b.section(&b.t("Pad", "اليد"));
@@ -1698,7 +1706,7 @@ fn build_menu(b: &mut B) {
 
     b.y += b.dp(14.0);
     let foot_size = b.dp(11.0);
-    let foot = "Controlatron 9.3-Rust".to_string();
+    let foot = "Controlatron 9.4-Rust".to_string();
     b.text_at(
         b.x + b.cw / 2.0,
         b.y + foot_size,
@@ -1969,7 +1977,7 @@ fn build_settings(b: &mut B, tab: usize) {
             let pub_lbl = b.t("Publisher", "الناشر");
             b.info_row(&pub_lbl, "Xoventic", false);
             let ver = b.t("Version", "الإصدار");
-            b.info_row(&ver, "9.3-Rust", false);
+            b.info_row(&ver, "9.4-Rust", false);
             b.card_end(start, top);
 
             b.section(&b.t("Reset", "إعادة الضبط"));
@@ -2062,6 +2070,7 @@ pub struct Ui {
     conn_failed: i32,
     upd: UpdateInfo,
     tutorial: Option<usize>,
+    help: bool,
     cache: Option<ContentCache>,
     fling: f32,
     fling_last: Instant,
@@ -2100,6 +2109,7 @@ impl Ui {
             conn_failed: 0,
             upd: UpdateInfo::default(),
             tutorial: None,
+            help: false,
             cache: None,
             fling: 0.0,
             fling_last: Instant::now(),
@@ -2146,17 +2156,24 @@ impl Ui {
     }
 
     pub fn is_open(&self) -> bool {
-        self.screen.is_some() || self.tutorial.is_some()
+        self.screen.is_some() || self.tutorial.is_some() || self.help
     }
 
     /// The settings page covers the whole screen, so the pad below it can be
     /// skipped while it is open.
     pub fn full_cover(&self) -> bool {
-        self.tutorial.is_none() && matches!(self.screen, Some(Screen::Settings))
+        self.tutorial.is_none() && !self.help && matches!(self.screen, Some(Screen::Settings))
     }
 
     pub fn open_tutorial(&mut self) {
         self.tutorial = Some(0);
+        self.help = false;
+        self.reset_drag();
+        self.hits.clear();
+    }
+
+    pub fn open_help(&mut self) {
+        self.help = true;
         self.reset_drag();
         self.hits.clear();
     }
@@ -2187,6 +2204,7 @@ impl Ui {
 
     pub fn open_menu(&mut self) {
         self.screen = Some(Screen::Menu);
+        self.help = false;
         self.start_anim(90);
         self.reset_drag();
         self.hits.clear();
@@ -2194,6 +2212,7 @@ impl Ui {
 
     pub fn close(&mut self) {
         self.screen = None;
+        self.help = false;
         self.anim = 0.0;
         self.anim_dur = Duration::ZERO;
         self.reset_drag();
@@ -2204,6 +2223,7 @@ impl Ui {
 
     pub fn go_menu(&mut self) {
         self.screen = Some(Screen::Menu);
+        self.help = false;
         self.anim = 1.0;
         self.anim_dur = Duration::ZERO;
         self.reset_drag();
@@ -2212,6 +2232,7 @@ impl Ui {
 
     pub fn open_settings(&mut self, tab: usize) {
         self.tab = tab.min(3);
+        self.help = false;
         self.screen = Some(Screen::Settings);
         self.start_anim(90);
         self.reset_drag();
@@ -2236,6 +2257,12 @@ impl Ui {
     /// Android Back key: close the tutorial, go back from settings to the
     /// menu, or close the menu. Returns true when the key was used.
     pub fn handle_back(&mut self, cfg: &mut Config) -> bool {
+        if self.help {
+            self.help = false;
+            self.reset_drag();
+            self.hits.clear();
+            return true;
+        }
         if self.tutorial.is_some() {
             self.close_tutorial();
             cfg.seen_intro = true;
@@ -2267,7 +2294,7 @@ impl Ui {
             return out;
         }
         out.redraw = true;
-        if self.tutorial.is_some() {
+        if self.tutorial.is_some() || self.help {
             match action {
                 MotionAction::Down | MotionAction::PointerDown => {
                     if self.active_ptr.is_none() {
@@ -2618,6 +2645,14 @@ impl Ui {
         pal: &Palette,
         text: &TextEngine,
     ) {
+        if self.help {
+            self.hits.clear();
+            self.hit_btns.clear();
+            let w = frame.width() as f32;
+            let h = frame.height() as f32;
+            self.draw_help(frame, cfg, pal, text, w, h);
+            return;
+        }
         if self.tutorial.is_some() {
             self.hits.clear();
             self.hit_btns.clear();
@@ -2705,6 +2740,114 @@ impl Ui {
             rtl,
             true,
         );
+    }
+
+    /// Help card from the side menu: how to connect a PC that has no Bluetooth.
+    fn draw_help(
+        &mut self,
+        frame: &mut Pixmap,
+        cfg: &Config,
+        pal: &Palette,
+        text: &TextEngine,
+        w: f32,
+        h: f32,
+    ) {
+        let lang = cfg.lang();
+        let rtl = i18n::rtl(lang);
+        let zh = i18n::is_zh(lang);
+        let dp = w.min(h) / 411.43;
+        let mut p = Paint::default();
+        p.set_color(Color::from_rgba8(0, 0, 0, 0xE6));
+        if let Some(r) = Rect::from_xywh(0.0, 0.0, w, h) {
+            frame.fill_rect(r, &p, Transform::identity(), None);
+        }
+        let title = i18n::tr(lang, "PC has no Bluetooth?", "الكمبيوتر لا يوجد به بلوتوث؟");
+        let body = i18n::tr(
+            lang,
+            "Use a USB Bluetooth dongle. Windows has its driver built in, so the PC needs no software or app. Plug the dongle in, tap PAIR A PC, then on Windows open Settings > Bluetooth & devices > Add device and pick Controlatron.",
+            "استعمل دونغل بلوتوث USB. تعريفه موجود داخل ويندوز، فلا يحتاج الكمبيوتر أي برنامج أو تطبيق. أدخل الدونغل، واضغط اقترن بجهاز كمبيوتر، ثم في ويندوز افتح الإعدادات > Bluetooth والأجهزة > إضافة جهاز واختر Controlatron.",
+        );
+        let pad_x = 22.0 * dp;
+        let pad_top = 20.0 * dp;
+        let card_w = (380.0 * dp).min(w * 0.86);
+        let max_text_w = card_w - 2.0 * pad_x;
+        let title_size = 21.0 * dp;
+        let body_size = 14.0 * dp;
+        let line_h = body_size + 6.0 * dp;
+        let lines = wrap_text(text, body, body_size, rtl, zh, max_text_w);
+        let body_h = if lines.is_empty() {
+            body_size
+        } else {
+            lines.len() as f32 * line_h - 6.0 * dp
+        };
+        let gap = 14.0 * dp;
+        let button_h = 46.0 * dp;
+        let depth = 4.0 * dp;
+        let card_h = pad_top + title_size + gap + body_h + gap + button_h + pad_top;
+        let card_x = (w - card_w) / 2.0;
+        let card_y = (h - card_h) / 2.0;
+        let rad = 24.0 * dp;
+        if let Some(path) = round_rect_path(card_x, card_y, card_w, card_h, [rad; 4]) {
+            let mut cp = Paint::default();
+            cp.anti_alias = true;
+            if let Some(sh) = LinearGradient::new(
+                Point::from_xy(card_x, card_y),
+                Point::from_xy(card_x, card_y + card_h),
+                vec![
+                    GradientStop::new(0.0, argb(blend(pal.panel, 0xFFFFFFFF, 0.09))),
+                    GradientStop::new(1.0, argb(blend(pal.panel, 0xFF000000, 0.16))),
+                ],
+                SpreadMode::Pad,
+                Transform::identity(),
+            ) {
+                cp.shader = sh;
+            }
+            frame.fill_path(&path, &cp, tiny_skia::FillRule::Winding, Transform::identity(), None);
+        }
+        let anchor_x = if rtl { card_x + card_w - pad_x } else { card_x + pad_x };
+        let align = if rtl { Align::Right } else { Align::Left };
+        let mut y = card_y + pad_top;
+        text.draw(frame, title, title_size, pal.text, anchor_x, y + title_size * 0.9, align, rtl, true);
+        y += title_size + gap;
+        let body_col = pal.label_text();
+        for (i, line) in lines.iter().enumerate() {
+            text.draw(
+                frame,
+                line,
+                body_size,
+                body_col,
+                anchor_x,
+                y + body_size + i as f32 * line_h,
+                align,
+                rtl,
+                false,
+            );
+        }
+        y += body_h + gap;
+        let btn = RectF::new(card_x + pad_x, y, card_w - 2.0 * pad_x, button_h);
+        let br = 14.0 * dp;
+        let edge = if pal.light_panel() {
+            blend(pal.panel, 0xFF000000, 0.22)
+        } else {
+            blend(pal.panel, 0xFF000000, 0.42)
+        };
+        fill_round(frame, RectF::new(btn.x, btn.y + depth, btn.w, btn.h), [br; 4], edge);
+        draw_btn_face(frame, btn, [br; 4], pal.accent, None);
+        let lbl = i18n::tr(lang, "GOT IT", "فهمت");
+        let lsize = 15.0 * dp;
+        text.draw(
+            frame,
+            lbl,
+            lsize,
+            pal.on_accent(),
+            btn.x + btn.w / 2.0,
+            btn.y + btn.h / 2.0 + lsize * 0.35,
+            Align::Center,
+            rtl,
+            true,
+        );
+        self.hits.push(Hot { rect: RectF::new(0.0, 0.0, w, h), hit: Hit::Click(Action::CloseHelp) });
+        self.hits.push(Hot { rect: btn.inflate(4.0 * dp), hit: Hit::Click(Action::CloseHelp) });
     }
 
     /// First-run tutorial: dim scrim, centered card, 4 pages, SKIP / NEXT / START.
@@ -3593,6 +3736,13 @@ pub fn apply_action(action: &Action, cfg: &mut Config, ui: &mut Ui) -> Applied {
         }
         Action::GrantPermission => {
             permission = true;
+        }
+        Action::OpenHelp => {
+            ui.open_help();
+        }
+        Action::CloseHelp => {
+            ui.help = false;
+            ui.reset_drag();
         }
         Action::UpdateNow => {
             update = true;
