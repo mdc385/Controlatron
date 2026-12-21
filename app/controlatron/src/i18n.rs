@@ -110,6 +110,14 @@ fn other(lang: usize, en: &str) -> Option<&'static str> {
             "Разрешите доступ к «Устройствам рядом»",
             "Yakındaki cihazlar iznine izin verin",
         ],
+        "Allow Bluetooth permission" => [
+            "Permitir permiso de Bluetooth",
+            "Autoriser l’autorisation Bluetooth",
+            "Bluetooth-Berechtigung erlauben",
+            "Permitir permissão de Bluetooth",
+            "Разрешить доступ к Bluetooth",
+            "Bluetooth iznine izin verin",
+        ],
         "No Bluetooth on this phone" => [
             "Este teléfono no tiene Bluetooth",
             "Ce téléphone n’a pas de Bluetooth",

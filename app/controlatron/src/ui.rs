@@ -55,6 +55,7 @@ pub enum Action {
     ToggleInvertY,
     ResetAll,
     Pairing,
+    GrantPermission,
     UpdateNow,
     Curve(usize),
     ReportRate(usize),
@@ -139,6 +140,41 @@ enum W {
     Switch { x: f32, y: f32, w: f32, h: f32, on: bool, accent: u32, panel: u32, text: u32 },
     Slider { track: RectF, ratio: f32, accent: u32, panel: u32 },
     Check { cx: f32, cy: f32, size: f32, color: u32 },
+}
+
+/// A 3D button from the cached content: its face geometry plus the label or
+/// icon widgets drawn on top of it. Used to draw the pressed-down animation.
+#[derive(Clone)]
+struct BtnFace {
+    rect: RectF,
+    radius: f32,
+    face: u32,
+    edge: u32,
+    depth: f32,
+    parts: Vec<W>,
+}
+
+/// Slide-down / pop-up animation for the 3D button under the finger.
+/// `value` goes 0 (up) to 1 (fully pressed).
+#[derive(Clone, Copy)]
+struct PressAnim {
+    btn: usize,
+    rect: RectF,
+    start: Instant,
+    from: f32,
+    to: f32,
+    dur: Duration,
+}
+
+impl PressAnim {
+    fn value(&self) -> f32 {
+        let t = (self.start.elapsed().as_secs_f32() / self.dur.as_secs_f32().max(0.001)).clamp(0.0, 1.0);
+        let e = 1.0 - (1.0 - t) * (1.0 - t);
+        self.from + (self.to - self.from) * e
+    }
+    fn done(&self) -> bool {
+        self.start.elapsed() >= self.dur
+    }
 }
 
 // ---- path and paint helpers -------------------------------------------------
@@ -228,6 +264,90 @@ fn stroke_circle_color(pix: &mut Pixmap, cx: f32, cy: f32, r: f32, color: u32, w
     stroke_circle(pix, cx, cy, r, &p, width);
 }
 
+/// Gradient face of a 3D button. `mask` limits the fill to the content area
+/// when the pressed animation is drawn on top of the cached buffer.
+fn draw_btn_face(
+    pix: &mut Pixmap,
+    rect: RectF,
+    radii: [f32; 4],
+    face: u32,
+    mask: Option<&tiny_skia::Mask>,
+) {
+    if let Some(path) = round_rect_path(rect.x, rect.y, rect.w, rect.h, radii) {
+        let mut p = Paint::default();
+        p.anti_alias = true;
+        if let Some(sh) = LinearGradient::new(
+            Point::from_xy(rect.x, rect.y),
+            Point::from_xy(rect.x, rect.y + rect.h),
+            vec![
+                GradientStop::new(0.0, argb(blend(face, 0xFFFFFFFF, 0.14))),
+                GradientStop::new(0.45, argb(face)),
+                GradientStop::new(1.0, argb(blend(face, 0xFF000000, 0.08))),
+            ],
+            SpreadMode::Pad,
+            Transform::identity(),
+        ) {
+            p.shader = sh;
+        }
+        pix.fill_path(&path, &p, tiny_skia::FillRule::Winding, Transform::identity(), mask);
+    }
+}
+
+fn clip_mask(pix: &Pixmap, clip: RectF) -> Option<tiny_skia::Mask> {
+    let mut m = tiny_skia::Mask::new(pix.width(), pix.height())?;
+    let r = Rect::from_xywh(clip.x, clip.y, clip.w, clip.h)?;
+    m.fill_path(&PathBuilder::from_rect(r), tiny_skia::FillRule::Winding, true, Transform::identity());
+    Some(m)
+}
+
+/// Moves a label or icon widget by (dx, dy) for the pressed button redraw.
+fn shift_part(w: &W, dx: f32, dy: f32) -> Option<W> {
+    Some(match w {
+        W::Text { x, y, size, color, s, align, bold } => W::Text {
+            x: x + dx,
+            y: y + dy,
+            size: *size,
+            color: *color,
+            s: s.clone(),
+            align: *align,
+            bold: *bold,
+        },
+        W::XIcon { cx, cy, size, color, width } => W::XIcon {
+            cx: cx + dx,
+            cy: cy + dy,
+            size: *size,
+            color: *color,
+            width: *width,
+        },
+        W::Chevron { cx, cy, size, color, width, dir } => W::Chevron {
+            cx: cx + dx,
+            cy: cy + dy,
+            size: *size,
+            color: *color,
+            width: *width,
+            dir: *dir,
+        },
+        W::Circle { cx, cy, r, fill, border } => W::Circle {
+            cx: cx + dx,
+            cy: cy + dy,
+            r: *r,
+            fill: *fill,
+            border: *border,
+        },
+        W::Switch { x, y, w, h, on, accent, panel, text } => W::Switch {
+            x: x + dx,
+            y: y + dy,
+            w: *w,
+            h: *h,
+            on: *on,
+            accent: *accent,
+            panel: *panel,
+            text: *text,
+        },
+        _ => return None,
+    })
+}
+
 fn draw_widget(pix: &mut Pixmap, w: &W, text: &TextEngine, rtl: bool) {
     match w {
         W::Rect { rect, fill, border, radii } => {
@@ -253,24 +373,7 @@ fn draw_widget(pix: &mut Pixmap, w: &W, text: &TextEngine, rtl: bool) {
             let r = (*radius).min(rect.w.min(rect.h) / 2.0);
             let lip = RectF::new(rect.x, rect.y + *depth, rect.w, rect.h);
             fill_round(pix, lip, [r, r, r, r], *edge);
-            if let Some(path) = round_rect_path(rect.x, rect.y, rect.w, rect.h, [r, r, r, r]) {
-                let mut p = Paint::default();
-                p.anti_alias = true;
-                if let Some(sh) = LinearGradient::new(
-                    Point::from_xy(rect.x, rect.y),
-                    Point::from_xy(rect.x, rect.y + rect.h),
-                    vec![
-                        GradientStop::new(0.0, argb(blend(*face, 0xFFFFFFFF, 0.14))),
-                        GradientStop::new(0.45, argb(*face)),
-                        GradientStop::new(1.0, argb(blend(*face, 0xFF000000, 0.08))),
-                    ],
-                    SpreadMode::Pad,
-                    Transform::identity(),
-                ) {
-                    p.shader = sh;
-                }
-                pix.fill_path(&path, &p, tiny_skia::FillRule::Winding, Transform::identity(), None);
-            }
+            draw_btn_face(pix, *rect, [r, r, r, r], *face, None);
         }
         W::Chevron { cx, cy, size, color, width, dir } => {
             let s = *size / 2.0;
@@ -468,6 +571,7 @@ fn zh_text(en: &str) -> Option<&'static str> {
         "Disconnected - reconnecting" => "已断开 - 正在重连",
         "Bluetooth is off" => "蓝牙已关闭",
         "Allow Nearby devices permission" => "请允许“附近设备”权限",
+        "Allow Bluetooth permission" => "允许蓝牙权限",
         "No Bluetooth on this phone" => "此手机没有蓝牙",
         "Bluetooth error - retrying" => "蓝牙错误 - 正在重试",
         "Bluetooth HID link is active" => "蓝牙 HID 连接已激活",
@@ -793,23 +897,29 @@ impl<'a> B<'a> {
         self.y += self.dp(8.0);
     }
 
-    fn nav_row(&mut self, label: &str, value: &str, action: Action, first: bool, chevron: bool) {
+    /// Raised 3D tile for a clickable settings row; tiles replace dividers.
+    fn nav_row(&mut self, label: &str, value: &str, action: Action, _first: bool, chevron: bool) {
         let h = self.dp(54.0);
+        let depth = self.dp(2.5);
         let top = self.y;
-        let left = self.x + self.dp(16.0);
-        let right = self.x + self.cw - self.dp(16.0);
-        if !first {
-            self.ws.push(W::Line {
-                x1: left,
-                y1: top,
-                x2: right,
-                y2: top,
-                color: self.divider_color(),
-                width: 1.5,
-            });
-        }
+        let face = RectF::new(
+            self.x + self.dp(6.0),
+            top + self.dp(4.0),
+            self.cw - self.dp(12.0),
+            h - self.dp(8.0) - depth,
+        );
+        self.ws.push(W::Btn3d {
+            rect: face,
+            radius: self.dp(13.0),
+            face: self.neutral_face(),
+            edge: self.neutral_edge(),
+            depth,
+        });
+        let left = face.x + self.dp(14.0);
+        let right = face.x + face.w - self.dp(14.0);
+        let cy = face.y + face.h / 2.0;
         let size = self.dp(15.0);
-        let base = top + h / 2.0 + size * 0.35;
+        let base = cy + size * 0.35;
         let label_color = self.pal.label_text();
         let value_color = self.pal.accent;
         let chev_w = if chevron { self.dp(16.0) } else { 0.0 };
@@ -821,7 +931,7 @@ impl<'a> B<'a> {
             if chevron {
                 self.ws.push(W::Chevron {
                     cx: left + chev_half,
-                    cy: top + h / 2.0,
+                    cy,
                     size: self.dp(7.5),
                     color: chev_col,
                     width: chev_width,
@@ -842,7 +952,7 @@ impl<'a> B<'a> {
             if chevron {
                 self.ws.push(W::Chevron {
                     cx: right - chev_half,
-                    cy: top + h / 2.0,
+                    cy,
                     size: self.dp(7.5),
                     color: chev_col,
                     width: chev_width,
@@ -893,26 +1003,31 @@ impl<'a> B<'a> {
         self.y += h;
     }
 
-    fn toggle_row(&mut self, label: &str, on: bool, action: Action, first: bool) {
+    fn toggle_row(&mut self, label: &str, on: bool, action: Action, _first: bool) {
         let h = self.dp(54.0);
+        let depth = self.dp(2.5);
         let top = self.y;
-        let left = self.x + self.dp(16.0);
-        let right = self.x + self.cw - self.dp(16.0);
-        if !first {
-            self.ws.push(W::Line {
-                x1: left,
-                y1: top,
-                x2: right,
-                y2: top,
-                color: self.divider_color(),
-                width: 1.5,
-            });
-        }
+        let face = RectF::new(
+            self.x + self.dp(6.0),
+            top + self.dp(4.0),
+            self.cw - self.dp(12.0),
+            h - self.dp(8.0) - depth,
+        );
+        self.ws.push(W::Btn3d {
+            rect: face,
+            radius: self.dp(13.0),
+            face: self.neutral_face(),
+            edge: self.neutral_edge(),
+            depth,
+        });
+        let left = face.x + self.dp(14.0);
+        let right = face.x + face.w - self.dp(14.0);
+        let cy = face.y + face.h / 2.0;
         let size = self.dp(15.0);
-        let base = top + h / 2.0 + size * 0.35;
+        let base = cy + size * 0.35;
         let sw = self.dp(50.0);
         let sh = self.dp(29.0);
-        let sy = top + (h - sh) / 2.0;
+        let sy = cy - sh / 2.0;
         let sx = if self.rtl { left } else { right - sw };
         let label_color = self.pal.label_text();
         if self.rtl {
@@ -1546,6 +1661,12 @@ fn build_menu(b: &mut B) {
     b.card_end(start, card_top);
     b.y += b.dp(14.0);
 
+    // Permission prompt: shown when Android blocks the Nearby devices dialog.
+    if b.conn_state == 7 {
+        let grant = b.t("Allow Bluetooth permission", "اسمح بإذن البلوتوث");
+        b.action_button(&grant, Action::GrantPermission, true);
+    }
+
     // Primary actions.
     b.action_button(&b.t("SETTINGS", "الإعدادات"), Action::OpenSettings(1), true);
     b.action_button(&b.t("PAIR A PC", "اقترن بجهاز كمبيوتر"), Action::Pairing, false);
@@ -1571,7 +1692,7 @@ fn build_menu(b: &mut B) {
 
     b.y += b.dp(14.0);
     let foot_size = b.dp(11.0);
-    let foot = "Controlatron 9.2-Rust".to_string();
+    let foot = "Controlatron 9.3-Rust".to_string();
     b.text_at(
         b.x + b.cw / 2.0,
         b.y + foot_size,
@@ -1832,7 +1953,7 @@ fn build_settings(b: &mut B, tab: usize) {
             let pub_lbl = b.t("Publisher", "الناشر");
             b.info_row(&pub_lbl, "Xoventic", false);
             let ver = b.t("Version", "الإصدار");
-            b.info_row(&ver, "9.2-Rust", false);
+            b.info_row(&ver, "9.3-Rust", false);
             b.card_end(start, top);
 
             b.section(&b.t("Reset", "إعادة الضبط"));
@@ -1882,6 +2003,8 @@ struct ContentCache {
     buf: Pixmap,
     base: Option<Pixmap>,
     hits: Vec<Hot>,
+    hit_btns: Vec<Option<usize>>,
+    btns: Vec<BtnFace>,
     scroll_max: f32,
     content_h: f32,
     origin_x: f32,
@@ -1893,6 +2016,8 @@ struct Built {
     buf: Pixmap,
     base: Option<Pixmap>,
     hits: Vec<Hot>,
+    hit_btns: Vec<Option<usize>>,
+    btns: Vec<BtnFace>,
     scroll_max: f32,
     content_h: f32,
     area: RectF,
@@ -1907,8 +2032,10 @@ pub struct Ui {
     menu_scroll: f32,
     scroll: [f32; 4],
     hits: Vec<Hot>,
+    hit_btns: Vec<Option<usize>>,
     active_ptr: Option<i32>,
-    down_hit: Option<(RectF, Action, i32)>,
+    down_hit: Option<(RectF, Action, i32, Option<usize>)>,
+    press: Option<PressAnim>,
     slider_drag: Option<(i32, SliderField, RectF)>,
     scroll_drag: Option<DragState>,
     content_area: Option<RectF>,
@@ -1943,8 +2070,10 @@ impl Ui {
             menu_scroll: 0.0,
             scroll: [0.0; 4],
             hits: Vec::new(),
+            hit_btns: Vec::new(),
             active_ptr: None,
             down_hit: None,
+            press: None,
             slider_drag: None,
             scroll_drag: None,
             content_area: None,
@@ -2027,6 +2156,7 @@ impl Ui {
             && self.anim_dur > Duration::ZERO
             && self.anim_start.elapsed() < self.anim_dur)
             || (self.fling != 0.0 && self.screen.is_some() && self.scroll_drag.is_none())
+            || self.press.as_ref().map_or(false, |p| !p.done())
             || self
                 .toast
                 .as_ref()
@@ -2078,6 +2208,7 @@ impl Ui {
         self.slider_drag = None;
         self.scroll_drag = None;
         self.fling = 0.0;
+        self.press = None;
     }
 
     fn apply_tab(&mut self, tab: usize) {
@@ -2125,13 +2256,13 @@ impl Ui {
                 MotionAction::Down | MotionAction::PointerDown => {
                     if self.active_ptr.is_none() {
                         self.active_ptr = Some(pid);
-                        if let Some(Hot { rect, hit: Hit::Click(a), .. }) = self.hit_at(x, y) {
-                            self.down_hit = Some((rect, a, pid));
+                        if let Some((_, Hot { rect, hit: Hit::Click(a), .. })) = self.hit_at(x, y) {
+                            self.down_hit = Some((rect, a, pid, None));
                         }
                     }
                 }
                 MotionAction::Up | MotionAction::PointerUp | MotionAction::Cancel => {
-                    if let Some((rect, a, dpid)) = self.down_hit.take() {
+                    if let Some((rect, a, dpid, _)) = self.down_hit.take() {
                         self.active_ptr = None;
                         if dpid == pid
                             && matches!(action, MotionAction::Up | MotionAction::PointerUp)
@@ -2155,15 +2286,19 @@ impl Ui {
                 }
                 self.active_ptr = Some(pid);
                 match self.hit_at(x, y) {
-                    Some(Hot { hit: Hit::Slider(field, track), .. }) => {
+                    Some((_, Hot { hit: Hit::Slider(field, track), .. })) => {
                         self.slider_drag = Some((pid, field, track));
                         if let Some(v) = self.slider_value_at(field, track, x, cfg) {
                             slider_apply(cfg, field, v);
                             out.changed = true;
                         }
                     }
-                    Some(Hot { rect, hit: Hit::Click(a), .. }) => {
-                        self.down_hit = Some((rect, a, pid));
+                    Some((hidx, Hot { rect, hit: Hit::Click(a), .. })) => {
+                        let btn = self.hit_btns.get(hidx).copied().flatten();
+                        if let Some(bi) = btn {
+                            self.begin_press(bi);
+                        }
+                        self.down_hit = Some((rect, a, pid, btn));
                         if let Some(area) = self.content_area {
                             if area.contains(x, y) {
                                 self.scroll_drag = Some(DragState {
@@ -2196,6 +2331,7 @@ impl Ui {
                 }
             }
             MotionAction::Move => {
+                let mut cancel_press = false;
                 if let Some((dpid, field, track)) = self.slider_drag {
                     if dpid == pid {
                         if let Some(v) = self.slider_value_at(field, track, x, cfg) {
@@ -2221,11 +2357,15 @@ impl Ui {
                         let slop = 8.0 * self.dp.max(1.0);
                         if dy.abs() > slop {
                             drag.moved = true;
-                            self.down_hit = None;
+                            cancel_press = true;
                         }
                         let ns = (drag.start_scroll + dy).clamp(0.0, self.scroll_max);
                         self.set_current_scroll(ns);
                     }
+                }
+                if cancel_press {
+                    self.down_hit = None;
+                    self.end_press();
                 }
             }
             MotionAction::Up | MotionAction::PointerUp | MotionAction::Cancel => {
@@ -2249,13 +2389,19 @@ impl Ui {
                         return out;
                     }
                 }
-                if let Some((rect, a, dpid)) = self.down_hit.take() {
+                if let Some((rect, a, dpid, btn)) = self.down_hit.take() {
                     self.active_ptr = None;
                     if dpid == pid && matches!(action, MotionAction::Up | MotionAction::PointerUp) && rect.contains(x, y) {
+                        if btn.is_some() {
+                            self.end_press();
+                        }
                         out.action = Some(a);
+                    } else {
+                        self.end_press();
                     }
                 } else {
                     self.active_ptr = None;
+                    self.end_press();
                 }
             }
             _ => {}
@@ -2263,13 +2409,134 @@ impl Ui {
         out
     }
 
-    fn hit_at(&self, x: f32, y: f32) -> Option<Hot> {
-        for hot in self.hits.iter().rev() {
+    fn hit_at(&self, x: f32, y: f32) -> Option<(usize, Hot)> {
+        for (i, hot) in self.hits.iter().enumerate().rev() {
             if hot.rect.contains(x, y) {
-                return Some(hot.clone());
+                return Some((i, hot.clone()));
             }
         }
         None
+    }
+
+    /// Starts the slide-down animation of the 3D button under the finger.
+    fn begin_press(&mut self, btn: usize) {
+        let rect = self.btn_rect(btn);
+        self.press = Some(PressAnim {
+            btn,
+            rect,
+            start: Instant::now(),
+            from: 0.0,
+            to: 1.0,
+            dur: Duration::from_millis(70),
+        });
+    }
+
+    /// Lets the pressed button pop back up.
+    fn end_press(&mut self) {
+        if let Some(p) = self.press {
+            if p.to > 0.0 {
+                self.press = Some(PressAnim {
+                    btn: p.btn,
+                    rect: p.rect,
+                    start: Instant::now(),
+                    from: p.value(),
+                    to: 0.0,
+                    dur: Duration::from_millis(90),
+                });
+            }
+        }
+    }
+
+    fn btn_rect(&self, idx: usize) -> RectF {
+        self.cache
+            .as_ref()
+            .and_then(|c| c.btns.get(idx))
+            .map_or(RectF::new(0.0, 0.0, 0.0, 0.0), |b| b.rect)
+    }
+
+    /// Draws the 3D button that is pressed or popping back, on top of the
+    /// cached content. The face slides down over its lip; the label and icon
+    /// move with it. `clip` keeps the overlay inside the content area.
+    fn draw_press(
+        &mut self,
+        frame: &mut Pixmap,
+        text: &TextEngine,
+        rtl: bool,
+        ox: f32,
+        oy: f32,
+        clip: RectF,
+    ) {
+        let Some(p) = self.press else { return };
+        let done = p.done();
+        let v = p.value();
+        if done && p.to <= 0.0 {
+            self.press = None;
+            return;
+        }
+        if v <= 0.002 {
+            return;
+        }
+        let btn = {
+            let Some(c) = self.cache.as_ref() else { return };
+            match c.btns.get(p.btn) {
+                Some(b)
+                    if (b.rect.x - p.rect.x).abs() < 1.0
+                        && (b.rect.y - p.rect.y).abs() < 1.0
+                        && (b.rect.w - p.rect.w).abs() < 1.0
+                        && (b.rect.h - p.rect.h).abs() < 1.0 =>
+                {
+                    b.clone()
+                }
+                _ => {
+                    self.press = None;
+                    return;
+                }
+            }
+        };
+        let r = RectF::new(btn.rect.x + ox, btn.rect.y + oy, btn.rect.w, btn.rect.h);
+        let rad = btn.radius.min(r.w.min(r.h) / 2.0);
+        let off = btn.depth * v;
+
+        // Erase the strip the face leaves behind: copy the background row
+        // just above the button down over it.
+        let fw = frame.width() as i32;
+        let fh = frame.height() as i32;
+        let x0 = (r.x.round() as i32).max(0);
+        let x1 = ((r.x + r.w).round() as i32).min(fw);
+        let y_src = r.y.floor() as i32 - 1;
+        let clip_top = clip.y.ceil() as i32;
+        let clip_bot = ((clip.y + clip.h).floor() as i32).min(fh);
+        if y_src >= clip_top && y_src >= 0 && y_src < fh && x1 > x0 {
+            let y0 = (r.y.floor() as i32).max(clip_top).max(0);
+            let y1 = ((r.y + off).ceil() as i32).min(clip_bot);
+            if y1 > y0 {
+                let row_len = (x1 - x0) as usize * 4;
+                let src_start = (y_src as usize * fw as usize + x0 as usize) * 4;
+                let row: Vec<u8> = frame.data()[src_start..src_start + row_len].to_vec();
+                let data = frame.data_mut();
+                for y in y0..y1 {
+                    let start = (y as usize * fw as usize + x0 as usize) * 4;
+                    data[start..start + row_len].copy_from_slice(&row);
+                }
+            }
+        }
+
+        let Some(mask) = clip_mask(frame, clip) else { return };
+        let lip = RectF::new(r.x, r.y + btn.depth, r.w, r.h);
+        if let Some(path) = round_rect_path(lip.x, lip.y, lip.w, lip.h, [rad; 4]) {
+            let mut lp = Paint::default();
+            lp.anti_alias = true;
+            lp.set_color(argb(btn.edge));
+            frame.fill_path(&path, &lp, tiny_skia::FillRule::Winding, Transform::identity(), Some(&mask));
+        }
+        let face = blend(btn.face, 0xFF000000, 0.05 * v);
+        let face_rect = RectF::new(r.x, r.y + off, r.w, r.h);
+        draw_btn_face(frame, face_rect, [rad; 4], face, Some(&mask));
+        for part in &btn.parts {
+            if let Some(moved) = shift_part(part, ox, oy + off) {
+                draw_widget(frame, &moved, text, rtl);
+            }
+        }
     }
 
     fn slider_value_at(&self, field: SliderField, track: RectF, x: f32, cfg: &Config) -> Option<i32> {
@@ -2337,6 +2604,7 @@ impl Ui {
     ) {
         if self.tutorial.is_some() {
             self.hits.clear();
+            self.hit_btns.clear();
             let w = frame.width() as f32;
             let h = frame.height() as f32;
             self.draw_tutorial(frame, cfg, pal, text, w, h);
@@ -2344,6 +2612,7 @@ impl Ui {
         }
         let Some(screen) = self.screen else {
             self.hits.clear();
+            self.hit_btns.clear();
             return;
         };
         self.step_fling();
@@ -2357,6 +2626,7 @@ impl Ui {
         }
         let ease = 1.0 - (1.0 - self.anim).powi(3);
         self.hits.clear();
+        self.hit_btns.clear();
         let w = frame.width() as f32;
         let h = frame.height() as f32;
         self.dp = w.min(h) / 411.43;
@@ -2665,6 +2935,8 @@ impl Ui {
                         buf: b.buf,
                         base: b.base,
                         hits: b.hits,
+                        hit_btns: b.hit_btns,
+                        btns: b.btns,
                         scroll_max: b.scroll_max,
                         content_h: b.content_h,
                         origin_x: 0.0,
@@ -2702,7 +2974,8 @@ impl Ui {
         );
         // Hit areas: scrim first, then drawer content.
         self.hits.push(Hot { rect: RectF::new(0.0, 0.0, w, h), hit: Hit::Click(Action::CloseMenu) });
-        for hot in &c.hits {
+        self.hit_btns.push(None);
+        for (i, hot) in c.hits.iter().enumerate() {
             let shifted = RectF::new(
                 hot.rect.x + area_x,
                 hot.rect.y + area_y - scroll,
@@ -2717,7 +2990,9 @@ impl Ui {
                 ),
             };
             self.hits.push(Hot { rect: shifted, hit });
+            self.hit_btns.push(c.hit_btns.get(i).copied().flatten());
         }
+        self.draw_press(frame, text, rtl, area_x, area_y - scroll, area);
     }
 
     fn draw_settings(
@@ -2766,6 +3041,8 @@ impl Ui {
                         buf: b.buf,
                         base: b.base,
                         hits: b.hits,
+                        hit_btns: b.hit_btns,
+                        btns: b.btns,
                         scroll_max: b.scroll_max,
                         content_h: b.content_h,
                         origin_x: 0.0,
@@ -2795,7 +3072,7 @@ impl Ui {
         }
         let dy = (slide - scroll).round() as i32;
         blit(frame, &c.buf, 0, dy, (0, 0, fw, fh));
-        for hot in &c.hits {
+        for (i, hot) in c.hits.iter().enumerate() {
             let shifted = RectF::new(
                 hot.rect.x,
                 hot.rect.y - scroll + slide,
@@ -2810,7 +3087,9 @@ impl Ui {
                 ),
             };
             self.hits.push(Hot { rect: shifted, hit });
+            self.hit_btns.push(c.hit_btns.get(i).copied().flatten());
         }
+        self.draw_press(frame, text, cfg.rtl(), 0.0, slide - scroll, RectF::new(0.0, 0.0, w, h));
     }
 }
 
@@ -2853,6 +3132,8 @@ fn build_menu_cache(
     build_menu(&mut b);
     let content_h = b.y.ceil().max(1.0);
     let max_scroll = (content_h - area_h).max(0.0);
+    let btns = collect_btns(&b.ws);
+    let hit_btns = collect_hit_btns(&btns, &b.hits);
     let mut buf = Pixmap::new(area_w.ceil().max(1.0) as u32, content_h as u32)?;
     for wi in &b.ws {
         draw_widget(&mut buf, wi, text, rtl);
@@ -2861,6 +3142,8 @@ fn build_menu_cache(
         buf,
         base: None,
         hits: b.hits,
+        hit_btns,
+        btns,
         scroll_max: max_scroll,
         content_h,
         area: RectF::new(0.0, 0.0, area_w, area_h),
@@ -3051,13 +3334,28 @@ fn build_settings_cache(
                 edge: b.accent_edge(),
                 depth: tab_depth,
             });
+        } else {
+            // Inactive tab: lighter, lower 3D face so every tab looks pressable.
+            let idle_face = if pal.light_panel() {
+                blend(pal.panel, 0xFF000000, 0.03)
+            } else {
+                blend(pal.panel, 0xFFFFFFFF, 0.10)
+            };
+            let idle_edge = if pal.light_panel() {
+                blend(pal.panel, 0xFF000000, 0.20)
+            } else {
+                blend(pal.panel, 0xFF000000, 0.40)
+            };
+            b.ws.push(W::Btn3d {
+                rect: face,
+                radius: tab_face_h / 2.0,
+                face: idle_face,
+                edge: idle_edge,
+                depth: tab_depth * 0.6,
+            });
         }
         let color = if on { pal.on_accent() } else { pal.label_text() };
-        let base_y = if on {
-            tabs_y + tab_inset + tab_face_h / 2.0 + tab_size * 0.35
-        } else {
-            tabs_y + tabs_h / 2.0 + tab_size * 0.35
-        };
+        let base_y = tabs_y + tab_inset + tab_face_h / 2.0 + tab_size * 0.35;
         b.text_at(
             sx + slot_w / 2.0,
             base_y,
@@ -3075,6 +3373,8 @@ fn build_settings_cache(
     build_settings(&mut b, tab);
     let content_h = (b.y + 18.0 * dp).ceil().max(1.0);
     let max_scroll = (content_h - h).max(0.0);
+    let btns = collect_btns(&b.ws);
+    let hit_btns = collect_hit_btns(&btns, &b.hits);
     let hpx = content_h as u32;
     let mut buf = Pixmap::new(wpx, hpx)?;
     for wi in &b.ws {
@@ -3084,10 +3384,84 @@ fn build_settings_cache(
         buf,
         base: Some(base),
         hits: b.hits,
+        hit_btns,
+        btns,
         scroll_max: max_scroll,
         content_h,
         area: RectF::new(0.0, 0.0, w, h),
     })
+}
+
+/// Finds every 3D button in the built widget list and the label or icon
+/// widgets that sit on its face.
+fn collect_btns(ws: &[W]) -> Vec<BtnFace> {
+    let mut out = Vec::new();
+    for (i, w) in ws.iter().enumerate() {
+        let W::Btn3d { rect, radius, face, edge, depth } = w else { continue };
+        let mut parts = Vec::new();
+        for w2 in &ws[i + 1..] {
+            match w2 {
+                W::Btn3d { .. } | W::Rect { .. } | W::Line { .. } | W::Slider { .. } => {
+                    break
+                }
+                W::Switch { x, y, w, h, .. } => {
+                    let cx = x + w / 2.0;
+                    let cy = y + h / 2.0;
+                    if cx >= rect.x
+                        && cx <= rect.x + rect.w
+                        && cy >= rect.y
+                        && cy <= rect.y + rect.h + depth
+                    {
+                        parts.push(w2.clone());
+                    }
+                }
+                W::Text { x, y, size, .. } => {
+                    if *x >= rect.x
+                        && *x <= rect.x + rect.w
+                        && *y >= rect.y
+                        && *y <= rect.y + rect.h + depth + *size * 0.6
+                    {
+                        parts.push(w2.clone());
+                    }
+                }
+                W::XIcon { cx, cy, .. } | W::Chevron { cx, cy, .. } | W::Circle { cx, cy, .. } => {
+                    if *cx >= rect.x
+                        && *cx <= rect.x + rect.w
+                        && *cy >= rect.y
+                        && *cy <= rect.y + rect.h + depth
+                    {
+                        parts.push(w2.clone());
+                    }
+                }
+                _ => {}
+            }
+        }
+        out.push(BtnFace {
+            rect: *rect,
+            radius: *radius,
+            face: *face,
+            edge: *edge,
+            depth: *depth,
+            parts,
+        });
+    }
+    out
+}
+
+/// Links each hit area to the 3D button it sits on, so a touch on a button
+/// can play the pressed animation.
+fn collect_hit_btns(btns: &[BtnFace], hits: &[Hot]) -> Vec<Option<usize>> {
+    hits.iter()
+        .map(|h| {
+            let cx = h.rect.x + h.rect.w / 2.0;
+            let cy = h.rect.y + h.rect.h / 2.0;
+            btns.iter().position(|b| {
+                RectF::new(b.rect.x, b.rect.y, b.rect.w, b.rect.h + b.depth)
+                    .inflate(2.0)
+                    .contains(cx, cy)
+            })
+        })
+        .collect()
 }
 fn fill_circle_widget(ws: &mut Vec<W>, cx: f32, cy: f32, r: f32, fill: u32, border: Option<(u32, f32)>) {
     ws.push(W::Circle { cx, cy, r, fill: Some(fill), border });
@@ -3103,6 +3477,7 @@ pub struct Applied {
     pub changed: bool,
     pub close: bool,
     pub pair: bool,
+    pub permission: bool,
     pub update: bool,
     pub reset_stats: bool,
     pub test_haptic: bool,
@@ -3114,6 +3489,7 @@ pub fn apply_action(action: &Action, cfg: &mut Config, ui: &mut Ui) -> Applied {
     let mut changed = false;
     let mut close = false;
     let mut pair = false;
+    let mut permission = false;
     let mut update = false;
     let mut reset_stats = false;
     let mut test_haptic = false;
@@ -3199,6 +3575,9 @@ pub fn apply_action(action: &Action, cfg: &mut Config, ui: &mut Ui) -> Applied {
         Action::Pairing => {
             pair = true;
         }
+        Action::GrantPermission => {
+            permission = true;
+        }
         Action::UpdateNow => {
             update = true;
         }
@@ -3255,5 +3634,5 @@ pub fn apply_action(action: &Action, cfg: &mut Config, ui: &mut Ui) -> Applied {
             changed = true;
         }
     }
-    Applied { changed, close, pair, update, reset_stats, test_haptic, save_profile, load_profile }
+    Applied { changed, close, pair, permission, update, reset_stats, test_haptic, save_profile, load_profile }
 }

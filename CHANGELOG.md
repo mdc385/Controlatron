@@ -3,6 +3,27 @@
 All notable releases of Controlatron. Download the APKs from
 [GitHub Releases](../../releases).
 
+## v9.3-rust - 2026-12-21
+
+Button feel, tabs, rows and Bluetooth permission polish.
+
+### Added
+- Pressed animation for every 3D button in the menu and settings: the face
+  sinks into its lip while your finger is on it and pops back on release.
+- Inactive settings tabs now have a lighter 3D face, so all four tabs look
+  pressable.
+- Menu and settings rows (theme, style, language, switches) are raised 3D
+  tiles with the same pressed animation.
+- **Allow Bluetooth permission** button in the side menu when Android
+  blocks the Nearby devices permission. After two denials it opens the app
+  settings page so the permission can be turned on.
+
+### Changed
+- 3D pad buttons (Settings -> Look) look sharper: rounded-square D-pad
+  keys, pill shoulders, smaller system keys, a light face rim and a soft
+  shadow. The option is still marked experimental.
+- Version is now 9.3-Rust (versionCode 9).
+
 ## v9.2-rust - 2026-12-20
 
 UI and readability release.

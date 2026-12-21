@@ -212,6 +212,54 @@ public final class HidBridge {
         });
     }
 
+    /** Called from the menu button: ask for Nearby devices again, or open
+        the app settings page when Android blocked the dialog. */
+    public static void requestPermission() {
+        Handler h = handler;
+        if (h == null) return;
+        h.post(new Runnable() {
+            @Override public void run() {
+                if (activity == null || destroyed) return;
+                if (hasPermissions()) {
+                    permissionRequestInFlight = false;
+                    permissionAttempts = 0;
+                    initStarted = false;
+                    startOnMain();
+                    return;
+                }
+                boolean deniedBefore = false;
+                try { deniedBefore = prefs != null && prefs.getBoolean("perm_denied", false); }
+                catch (Throwable ignored) { }
+                boolean canAsk = true;
+                try {
+                    canAsk = activity.shouldShowRequestPermissionRationale(
+                            Manifest.permission.BLUETOOTH_CONNECT)
+                            || activity.shouldShowRequestPermissionRationale(
+                            Manifest.permission.BLUETOOTH_ADVERTISE);
+                } catch (Throwable ignored) { }
+                if (deniedBefore && !canAsk) {
+                    openAppSettings();
+                    return;
+                }
+                permissionAttempts = 0;
+                permissionRequestInFlight = false;
+                handler.removeCallbacks(permissionRetryRunnable);
+                ensurePermissions();
+                try { if (prefs != null) prefs.edit().putBoolean("perm_denied", true).apply(); }
+                catch (Throwable ignored) { }
+            }
+        });
+    }
+
+    private static void openAppSettings() {
+        try {
+            Intent i = new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    android.net.Uri.parse("package:" + activity.getPackageName()));
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            activity.startActivity(i);
+        } catch (Throwable ignored) { }
+    }
+
     /** Pairing mode: become discoverable and try known hosts again. */
     public static void pairing() {
         Handler h = handler;
@@ -324,7 +372,12 @@ public final class HidBridge {
 
     private static boolean ensurePermissions() {
         if (Build.VERSION.SDK_INT < 31) return true;
-        if (hasPermissions()) return true;
+        if (hasPermissions()) {
+            try {
+                if (prefs != null) prefs.edit().putBoolean("perm_denied", false).apply();
+            } catch (Throwable ignored) { }
+            return true;
+        }
         state = STATE_PERMISSION;
         if (activity == null) return false;
         boolean askedNow = false;

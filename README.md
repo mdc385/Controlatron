@@ -6,7 +6,7 @@
 
 **Your Android phone becomes a low-latency Bluetooth HID gamepad — drawn in Rust, owned by you.**
 
-[![Latest release](https://img.shields.io/badge/release-v9.2--rust-6C5CE7?style=for-the-badge&logo=github)](https://github.com/mdc385/Controlatron/releases/tag/v9.2-rust)
+[![Latest release](https://img.shields.io/badge/release-v9.3--rust-6C5CE7?style=for-the-badge&logo=github)](https://github.com/mdc385/Controlatron/releases/tag/v9.3-rust)
 [![Platform](https://img.shields.io/badge/Android-10%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white)](#-download)
 [![Engine](https://img.shields.io/badge/engine-Rust%20%C2%B7%20tiny--skia%20%C2%B7%20rustybuzz-FF7043?style=for-the-badge&logo=rust&logoColor=white)](docs/ARCHITECTURE.md)
 [![Languages](https://img.shields.io/badge/languages-9-00B894?style=for-the-badge&logo=googletranslate&logoColor=white)](#-languages)
@@ -110,14 +110,14 @@ armv7), opens the Android installer and reopens the app after the update.
 
 ## 📥 Download
 
-Get the latest APKs from the [**v9.2-rust release**](https://github.com/mdc385/Controlatron/releases/tag/v9.2-rust).
+Get the latest APKs from the [**v9.3-rust release**](https://github.com/mdc385/Controlatron/releases/tag/v9.3-rust).
 Every release ships **three APKs**:
 
 | APK | Native libraries | Use it on |
 | --- | --- | --- |
-| [**Controlatron-Rust-v9.2.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.2-rust/Controlatron-Rust-v9.2.apk) | `arm64-v8a` + `armeabi-v7a` + `x86_64` | Any phone or emulator — **recommended** |
-| [**Controlatron-Rust-v9.2-arm64.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.2-rust/Controlatron-Rust-v9.2-arm64.apk) | `arm64-v8a` | Modern 64-bit phones (smaller download) |
-| [**Controlatron-Rust-v9.2-armv7.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.2-rust/Controlatron-Rust-v9.2-armv7.apk) | `armeabi-v7a` | Older 32-bit phones |
+| [**Controlatron-Rust-v9.3.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.3-rust/Controlatron-Rust-v9.3.apk) | `arm64-v8a` + `armeabi-v7a` + `x86_64` | Any phone or emulator — **recommended** |
+| [**Controlatron-Rust-v9.3-arm64.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.3-rust/Controlatron-Rust-v9.3-arm64.apk) | `arm64-v8a` | Modern 64-bit phones (smaller download) |
+| [**Controlatron-Rust-v9.3-armv7.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.3-rust/Controlatron-Rust-v9.3-armv7.apk) | `armeabi-v7a` | Older 32-bit phones |
 
 Each APK is signed (v1 + v2 + v3) with the Controlatron release key and
 aligned with `zipalign -P 16`.
@@ -152,7 +152,8 @@ console-style device that accepts Bluetooth HID controllers.
 - 5 gradient themes.
 - Nintendo, Xbox and PlayStation button faces and labels, with automatic or
   overridden stick style.
-- Optional 3D button caps with a pressed look.
+- 3D buttons with a pressed-down animation in the menu and settings;
+  optional 3D pad buttons (experimental).
 - Adjustable button size, pad scale and UI scale.
 
 ### 🎛️ Feel
@@ -202,6 +203,9 @@ console-style device that accepts Bluetooth HID controllers.
 - PC rumble output report drives the phone vibration motor.
 - Clear link states in the menu: starting, ready, connected, disconnected,
   Bluetooth off, permission needed, retrying.
+- **Allow Bluetooth permission** button in the side menu when Android
+  blocks the Nearby devices prompt; after two denials it opens the app
+  settings page.
 
 ### 🌍 Languages
 | | | | |
@@ -294,9 +298,9 @@ The script compiles the Rust crate for three ABIs, compiles
 packs, aligns (`zipalign -P 16`), signs and verifies three APKs in
 `release/`:
 
-- `Controlatron-Rust-v9.2.apk` (universal)
-- `Controlatron-Rust-v9.2-arm64.apk`
-- `Controlatron-Rust-v9.2-armv7.apk`
+- `Controlatron-Rust-v9.3.apk` (universal)
+- `Controlatron-Rust-v9.3-arm64.apk`
+- `Controlatron-Rust-v9.3-armv7.apk`
 
 No Gradle is used.
 
@@ -355,5 +359,5 @@ this project belong to Mouhamed Dhia Chemkhi (Xoventic).
 ---
 
 <div align="center">
-<sub>Controlatron v9.2-rust · Made with Rust · <a href="README.ar.md">اقرأ بالعربية</a></sub>
+<sub>Controlatron v9.3-rust · Made with Rust · <a href="README.ar.md">اقرأ بالعربية</a></sub>
 </div>

@@ -6,7 +6,7 @@
 
 **حوّل هاتف أندرويد إلى يد تحكم ألعاب Bluetooth HID سريعة الاستجابة — مكتوبة بلغة Rust ومملوكة لك.**
 
-[![آخر إصدار](https://img.shields.io/badge/release-v9.2--rust-6C5CE7?style=for-the-badge&logo=github)](https://github.com/mdc385/Controlatron/releases/tag/v9.2-rust)
+[![آخر إصدار](https://img.shields.io/badge/release-v9.3--rust-6C5CE7?style=for-the-badge&logo=github)](https://github.com/mdc385/Controlatron/releases/tag/v9.3-rust)
 [![المنصة](https://img.shields.io/badge/Android-10%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white)](#-التحميل)
 [![المحرك](https://img.shields.io/badge/engine-Rust%20%C2%B7%20tiny--skia%20%C2%B7%20rustybuzz-FF7043?style=for-the-badge&logo=rust&logoColor=white)](docs/ARCHITECTURE.md)
 [![اللغات](https://img.shields.io/badge/languages-9-00B894?style=for-the-badge&logo=googletranslate&logoColor=white)](#-اللغات)
@@ -110,14 +110,14 @@
 
 ## 📥 التحميل
 
-احصل على أحدث ملفات APK من [**إصدار v9.2-rust**](https://github.com/mdc385/Controlatron/releases/tag/v9.2-rust).
+احصل على أحدث ملفات APK من [**إصدار v9.3-rust**](https://github.com/mdc385/Controlatron/releases/tag/v9.3-rust).
 كل إصدار يتضمّن **ثلاثة ملفات APK**:
 
 | الملف | المكتبات الأصلية | يُستخدم على |
 | --- | --- | --- |
-| [**Controlatron-Rust-v9.2.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.2-rust/Controlatron-Rust-v9.2.apk) | `arm64-v8a` + `armeabi-v7a` + `x86_64` | كل الهواتف والمحاكيات — **موصى به** |
-| [**Controlatron-Rust-v9.2-arm64.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.2-rust/Controlatron-Rust-v9.2-arm64.apk) | `arm64-v8a` | الهواتف الحديثة 64-بت (حجم أصغر) |
-| [**Controlatron-Rust-v9.2-armv7.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.2-rust/Controlatron-Rust-v9.2-armv7.apk) | `armeabi-v7a` | الهواتف القديمة 32-بت |
+| [**Controlatron-Rust-v9.3.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.3-rust/Controlatron-Rust-v9.3.apk) | `arm64-v8a` + `armeabi-v7a` + `x86_64` | كل الهواتف والمحاكيات — **موصى به** |
+| [**Controlatron-Rust-v9.3-arm64.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.3-rust/Controlatron-Rust-v9.3-arm64.apk) | `arm64-v8a` | الهواتف الحديثة 64-بت (حجم أصغر) |
+| [**Controlatron-Rust-v9.3-armv7.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.3-rust/Controlatron-Rust-v9.3-armv7.apk) | `armeabi-v7a` | الهواتف القديمة 32-بت |
 
 كل ملف موقّع (v1 + v2 + v3) بمفتاح إصدار Controlatron ومُحاذى بـ
 `zipalign -P 16`.
@@ -152,7 +152,8 @@
 - 5 سمات متدرجة.
 - أشكال Nintendo وXbox وPlayStation للأزرار والتسميات، مع شكل عصا تلقائي
   أو مخصص.
-- أزرار مجسّمة اختيارية بمظهر مضغوط.
+- أزرار مجسّمة مع حركة ضغط في القائمة والإعدادات؛ وأزرار لوحة مجسّمة
+  اختيارية (تجريبي).
 - ضبط حجم الأزرار وحجم اللوحة وحجم الواجهة.
 
 ### 🎛️ الإحساس
@@ -201,6 +202,8 @@
 - تقرير الاهتزاز من الكمبيوتر يشغّل محرك الاهتزاز في الهاتف.
 - حالات واضحة في القائمة: قيد التشغيل، جاهز، متصل، منقطع، البلوتوث مغلق،
   إذن مطلوب، إعادة المحاولة.
+- زر **اسمح بإذن البلوتوث** في القائمة الجانبية عندما يمنع أندرويد نافذة
+  الأجهزة القريبة؛ وبعد رفضين يفتح صفحة إعدادات التطبيق.
 
 ### 🌍 اللغات
 | | | | |
@@ -275,9 +278,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File app\build.ps1
 `javac` + `d8`، ويربط الموارد عبر `aapt2`، ثم يحزم ويحاذي (`zipalign -P 16`)
 ويوقّع ويتحقق من ثلاثة ملفات APK في مجلد `release/`:
 
-- `Controlatron-Rust-v9.2.apk` (شامل)
-- `Controlatron-Rust-v9.2-arm64.apk`
-- `Controlatron-Rust-v9.2-armv7.apk`
+- `Controlatron-Rust-v9.3.apk` (شامل)
+- `Controlatron-Rust-v9.3-arm64.apk`
+- `Controlatron-Rust-v9.3-armv7.apk`
 
 بدون Gradle.
 
@@ -335,7 +338,7 @@ Chemkhi (Xoventic). جميع الحقوق محفوظة.
 ---
 
 <div align="center">
-<sub>Controlatron v9.2-rust · صُنع بلغة Rust · <a href="README.md">Read in English</a></sub>
+<sub>Controlatron v9.3-rust · صُنع بلغة Rust · <a href="README.md">Read in English</a></sub>
 </div>
 
 </div>

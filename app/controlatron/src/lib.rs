@@ -190,6 +190,11 @@ pub extern "C" fn android_main(app: AndroidApp) {
                                                 h.pairing();
                                             }
                                         }
+                                        if applied.permission {
+                                            if let Some(h) = hid.as_ref() {
+                                                h.request_perm();
+                                            }
+                                        }
                                         if applied.update {
                                             if let Some(u) = upd.as_ref() {
                                                 u.install();
