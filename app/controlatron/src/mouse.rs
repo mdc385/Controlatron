@@ -71,6 +71,7 @@ fn stroke_round(pix: &mut Pixmap, x: f32, y: f32, w: f32, h: f32, r: f32, color:
 /// Bottom click buttons, touchpad area and top menu button for a screen.
 pub struct Layout {
     pub left: [f32; 4],
+    pub middle: [f32; 4],
     pub right: [f32; 4],
     pub pad: [f32; 4],
     pub menu_x: f32,
@@ -80,17 +81,18 @@ pub struct Layout {
 
 fn layout(w: f32, h: f32, cfg: &Config) -> Layout {
     let mm = w.min(h);
-    let margin = mm * 0.05;
-    let gap = mm * 0.04;
-    let bh = mm * 0.16;
-    let by = h - bh - mm * 0.06;
-    let bw = (w - 2.0 * margin - gap) / 2.0;
+    let margin = mm * 0.04;
+    let gap = mm * 0.025;
+    let bh = mm * 0.15;
+    let by = h - bh - mm * 0.055;
+    let bw = (w - 2.0 * margin - 2.0 * gap) / 3.0;
     let menu_x = if cfg.rtl() ^ cfg.menu_left { w - mm * 0.09 } else { mm * 0.09 };
     let menu_y = mm * 0.115;
     let menu_r = mm * 0.05;
     Layout {
         left: [margin, by, bw, bh],
-        right: [margin + bw + gap, by, bw, bh],
+        middle: [margin + bw + gap, by, bw, bh],
+        right: [margin + 2.0 * (bw + gap), by, bw, bh],
         pad: [margin, mm * 0.22, w - 2.0 * margin, by - mm * 0.22 - mm * 0.03],
         menu_x,
         menu_y,
@@ -105,8 +107,10 @@ fn inside(r: [f32; 4], x: f32, y: f32) -> bool {
 pub struct Mouse {
     left_down: bool,
     right_down: bool,
+    mid_down: bool,
     left_ptr: i32,
     right_ptr: i32,
+    mid_ptr: i32,
     /// Held on-screen button bits: 1 = left, 2 = right.
     btn_state: u8,
     sent_buttons: u8,
@@ -133,8 +137,10 @@ impl Mouse {
         Self {
             left_down: false,
             right_down: false,
+            mid_down: false,
             left_ptr: -1,
             right_ptr: -1,
+            mid_ptr: -1,
             btn_state: 0,
             sent_buttons: 0,
             ax: 0.0,
@@ -158,8 +164,10 @@ impl Mouse {
     pub fn reset(&mut self) {
         self.left_down = false;
         self.right_down = false;
+        self.mid_down = false;
         self.left_ptr = -1;
         self.right_ptr = -1;
+        self.mid_ptr = -1;
         self.btn_state = 0;
         self.ax = 0.0;
         self.ay = 0.0;
@@ -239,9 +247,10 @@ impl Mouse {
             ty += line_h;
         }
 
-        // Bottom left / right click buttons.
+        // Bottom left / middle / right click buttons.
         for (rect, down, bit, en, ar) in [
             (lay.left, self.left_down || (self.btn_state & 1) != 0, 1u8, "LEFT CLICK", "نقر يسار"),
+            (lay.middle, self.mid_down || (self.btn_state & 4) != 0, 4u8, "MIDDLE CLICK", "نقر أوسط"),
             (lay.right, self.right_down || (self.btn_state & 2) != 0, 2u8, "RIGHT CLICK", "نقر يمين"),
         ] {
             let _ = bit;
@@ -258,7 +267,7 @@ impl Mouse {
                 frame.fill_path(&path, &fp, FillRule::Winding, Transform::identity(), None);
             }
             let lbl = i18n::tr(lang, en, ar);
-            let lsize = mm * 0.026;
+            let lsize = mm * 0.022;
             let col = if down { pal.on_accent() } else { pal.text };
             let cy = face[1] + face[3] / 2.0 + if down { depth * 0.5 } else { 0.0 };
             text.draw(frame, lbl, lsize, col, rect[0] + rect[2] / 2.0, cy + lsize * 0.35, Align::Center, rtl, true);
@@ -343,6 +352,12 @@ impl Mouse {
                     self.btn_state |= 1;
                     return (true, false);
                 }
+                if inside(lay.middle, x, y) {
+                    self.mid_down = true;
+                    self.mid_ptr = pid;
+                    self.btn_state |= 4;
+                    return (true, false);
+                }
                 if inside(lay.right, x, y) {
                     self.right_down = true;
                     self.right_ptr = pid;
@@ -376,7 +391,9 @@ impl Mouse {
                     let dy = avg - self.two_last_y;
                     self.two_last_y = avg;
                     self.two_moved += dy.abs();
-                    self.wheel_acc += dy * 0.06;
+                    let sp = 0.06 * cfg.mouse_scroll_pct as f32 / 100.0;
+                    let sp = if cfg.mouse_invert_scroll { -sp } else { sp };
+                    self.wheel_acc += dy * sp;
                     while self.wheel_acc >= 1.0 {
                         self.wheel_acc -= 1.0;
                         self.wheel_q.push(1);
@@ -405,6 +422,12 @@ impl Mouse {
                     self.left_down = false;
                     self.left_ptr = -1;
                     self.btn_state &= !1;
+                    return (true, false);
+                }
+                if self.mid_down && pid == self.mid_ptr {
+                    self.mid_down = false;
+                    self.mid_ptr = -1;
+                    self.btn_state &= !4;
                     return (true, false);
                 }
                 if self.right_down && pid == self.right_ptr {
@@ -462,6 +485,6 @@ impl Mouse {
     }
 
     pub fn is_down(&self) -> bool {
-        self.left_down || self.right_down || self.touch_ptr >= 0 || self.two
+        self.left_down || self.right_down || self.mid_down || self.touch_ptr >= 0 || self.two
     }
 }

@@ -33,6 +33,8 @@ enum SliderField {
     HapticStrength,
     HapticMs,
     MouseSpeed,
+    MouseScroll,
+    TurboHz,
 }
 
 #[derive(Clone, PartialEq, Debug)]
@@ -49,6 +51,13 @@ pub enum Action {
     Preset(usize),
     SaveProfile(usize),
     LoadProfile(usize),
+    RenameProfile(usize),
+    DeleteProfile(usize),
+    ConnectBt(String),
+    ShareCrash,
+    ToggleTurbo(usize),
+    ToggleMouseInvertScroll,
+    ToggleAutoUpdate,
     ShowTutorial,
     ResetStats,
     TestHaptic,
@@ -97,6 +106,7 @@ pub struct UpdateInfo {
     pub version: String,
     pub progress: i32,
     pub asset: String,
+    pub notes: String,
 }
 
 #[derive(Clone, Copy)]
@@ -591,7 +601,9 @@ struct B<'a> {
     pal: Palette,
     text: &'a TextEngine,
     cfg: &'a Config,
-    devices: &'a [String; 3],
+    devices: &'a [String; 5],
+    names: &'a [String; 5],
+    bt_devices: &'a [(String, String)],
     conn_state: i32,
     host: &'a str,
     conn_sent: i32,
@@ -614,6 +626,8 @@ fn slider_spec(field: SliderField) -> (i32, i32, i32) {
         SliderField::HapticStrength => (20, 100, 10),
         SliderField::HapticMs => (5, 60, 5),
         SliderField::MouseSpeed => (40, 200, 10),
+        SliderField::MouseScroll => (20, 300, 10),
+        SliderField::TurboHz => (2, 20, 1),
     }
 }
 
@@ -629,6 +643,8 @@ fn slider_value(cfg: &Config, field: SliderField) -> i32 {
         SliderField::HapticStrength => cfg.haptic_pct,
         SliderField::HapticMs => cfg.haptic_ms,
         SliderField::MouseSpeed => cfg.mouse_sens_pct,
+        SliderField::MouseScroll => cfg.mouse_scroll_pct,
+        SliderField::TurboHz => cfg.turbo_hz,
     }
 }
 
@@ -647,6 +663,8 @@ fn slider_apply(cfg: &mut Config, field: SliderField, v: i32) {
         SliderField::HapticStrength => cfg.haptic_pct = v,
         SliderField::HapticMs => cfg.haptic_ms = v,
         SliderField::MouseSpeed => cfg.mouse_sens_pct = v,
+        SliderField::MouseScroll => cfg.mouse_scroll_pct = v,
+        SliderField::TurboHz => cfg.turbo_hz = v,
     }
 }
 
@@ -1244,11 +1262,13 @@ impl<'a> B<'a> {
         let osize = self.dp(12.5);
         let save_lbl = self.t("Save", "حفظ");
         let load_lbl = self.t("Load", "تحميل");
+        let del_lbl = self.t("Del", "حذف");
         let sw = self.measure(&save_lbl, osize, true) + pill_pad * 2.0;
         let lw = self.measure(&load_lbl, osize, true) + pill_pad * 2.0;
+        let dw = self.measure(&del_lbl, osize, true) + pill_pad * 2.0;
         let left = self.x + pad;
         let right = self.x + self.cw - pad;
-        for i in 0..3usize {
+        for i in 0..5usize {
             let y = top + pad + i as f32 * (row_h + gap);
             if i > 0 {
                 self.ws.push(W::Line {
@@ -1261,18 +1281,25 @@ impl<'a> B<'a> {
                 });
             }
             let base = y + row_h / 2.0 + size * 0.35;
+            let custom = self.names[i].trim();
             let dev = self.devices[i].trim();
-            let lbl = if dev.is_empty() {
+            let lbl = if !custom.is_empty() {
+                custom.to_string()
+            } else if dev.is_empty() {
                 format!("{} {}", self.t("Slot", "خانة"), i + 1)
             } else {
                 format!("{} {}", i + 1, dev)
             };
-            let max_lbl_w = (right - left) - sw - lw - gap * 2.0 - self.dp(10.0);
+            let max_lbl_w = (right - left) - sw - lw - dw - gap * 3.0 - self.dp(10.0);
             let lbl = fit_label(self, lbl, size, max_lbl_w);
-            let (save_x, load_x) = if self.rtl {
-                (left, left + sw + gap)
+            let (save_x, load_x, del_x) = if self.rtl {
+                (left, left + sw + gap, left + sw + gap + lw + gap)
             } else {
-                (right - sw, right - sw - gap - lw)
+                (
+                    right - sw,
+                    right - sw - gap - lw,
+                    right - sw - gap - lw - gap - dw,
+                )
             };
             if self.rtl {
                 self.text_at(right, base, size, self.pal.label_text(), lbl, Align::Right, false);
@@ -1283,6 +1310,7 @@ impl<'a> B<'a> {
             let base_y = py + pill_h / 2.0 + osize * 0.35;
             let save_rect = RectF::new(save_x, py, sw, pill_h);
             let load_rect = RectF::new(load_x, py, lw, pill_h);
+            let del_rect = RectF::new(del_x, py, dw, pill_h);
             let rad = pill_h / 2.0;
             self.ws.push(W::Btn3d {
                 rect: save_rect,
@@ -1300,6 +1328,14 @@ impl<'a> B<'a> {
                 depth,
             });
             self.text_at(load_x + lw / 2.0, base_y, osize, self.pal.label_text(), load_lbl.clone(), Align::Center, true);
+            self.ws.push(W::Btn3d {
+                rect: del_rect,
+                radius: rad,
+                face: self.neutral_face(),
+                edge: self.neutral_edge(),
+                depth,
+            });
+            self.text_at(del_x + dw / 2.0, base_y, osize, self.pal.label_text(), del_lbl.clone(), Align::Center, true);
             self.hits.push(Hot {
                 rect: RectF::new(save_x, y, sw, row_h),
                 hit: Hit::Click(Action::SaveProfile(i)),
@@ -1308,8 +1344,17 @@ impl<'a> B<'a> {
                 rect: RectF::new(load_x, y, lw, row_h),
                 hit: Hit::Click(Action::LoadProfile(i)),
             });
+            self.hits.push(Hot {
+                rect: RectF::new(del_x, y, dw, row_h),
+                hit: Hit::Click(Action::DeleteProfile(i)),
+            });
+            let lbl_x = if self.rtl { right - sw - lw - dw - gap * 3.0 - self.dp(10.0) } else { left };
+            self.hits.push(Hot {
+                rect: RectF::new(lbl_x, y, max_lbl_w.max(self.dp(20.0)), row_h),
+                hit: Hit::Click(Action::RenameProfile(i)),
+            });
         }
-        self.y = top + pad + 3.0 * row_h + 2.0 * gap + pad;
+        self.y = top + pad + 5.0 * row_h + 4.0 * gap + pad;
         self.card_end(start, top);
     }
 
@@ -1584,6 +1629,25 @@ fn build_menu(b: &mut B) {
     b.action_button(&b.t("PAIR A PC", "اقترن بجهاز كمبيوتر"), Action::Pairing, false);
     b.action_button(&b.t("PC has no Bluetooth?", "الكمبيوتر لا يوجد به بلوتوث؟"), Action::OpenHelp, false);
 
+    // Paired PCs chosen directly from the app.
+    if !b.bt_devices.is_empty() {
+        b.section(&b.t("Paired PCs", "الأجهزة المقترنة"));
+        let (start, card_top) = b.card_begin();
+        for (i, (addr, name)) in b.bt_devices.iter().enumerate() {
+            let shown = if name.trim().is_empty() { addr.clone() } else { name.clone() };
+            let maxw = b.cw - b.dp(130.0);
+            let lbl = fit_label(b, shown, b.dp(14.0), maxw.max(b.dp(60.0)));
+            let val = if b.conn_state == 4 && b.host == name.as_str() {
+                b.t("Connected", "متصل")
+            } else {
+                b.t("Connect", "اتصال")
+            };
+            b.nav_row(&lbl, &val, Action::ConnectBt(addr.clone()), i == 0, false);
+        }
+        b.card_end(start, card_top);
+        b.y += b.dp(10.0);
+    }
+
     // Pad section.
     b.section(&b.t("Pad", "اليد"));
     let (start, card_top) = b.card_begin();
@@ -1612,7 +1676,7 @@ fn build_menu(b: &mut B) {
 
     b.y += b.dp(14.0);
     let foot_size = b.dp(11.0);
-    let foot = "Controlatron 9.6-Rust".to_string();
+    let foot = "Controlatron 9.7-Rust".to_string();
     b.text_at(
         b.x + b.cw / 2.0,
         b.y + foot_size,
@@ -1725,6 +1789,9 @@ fn build_settings(b: &mut B, tab: usize) {
             let mm = b.t("Mouse mode", "وضع الماوس");
             b.toggle_row(&mm, b.cfg.mouse_mode, Action::ToggleMouse, true);
             b.slider_row(&b.t("Mouse speed", "سرعة الماوس"), SliderField::MouseSpeed, "%", false);
+            b.slider_row(&b.t("Scroll speed", "سرعة التمرير"), SliderField::MouseScroll, "%", false);
+            let isc = b.t("Invert scroll", "اعكس اتجاه التمرير");
+            b.toggle_row(&isc, b.cfg.mouse_invert_scroll, Action::ToggleMouseInvertScroll, false);
             b.card_end(start, top);
             b.y += b.dp(4.0);
 
@@ -1738,6 +1805,17 @@ fn build_settings(b: &mut B, tab: usize) {
             b.toggle_row(&st, b.cfg.swap_triggers, Action::ToggleSwapTriggers, false);
             let ml = b.t("Menu button on the left", "زر القائمة على اليسار");
             b.toggle_row(&ml, b.cfg.menu_left, Action::ToggleMenuLeft, false);
+            for (bit, en, ar) in [
+                (0usize, "Turbo A", "توربو A"),
+                (1, "Turbo B", "توربو B"),
+                (2, "Turbo X", "توربو X"),
+                (3, "Turbo Y", "توربو Y"),
+            ] {
+                let tl = b.t(en, ar);
+                let on = (b.cfg.turbo_mask & (1 << bit)) != 0;
+                b.toggle_row(&tl, on, Action::ToggleTurbo(bit), false);
+            }
+            b.slider_row(&b.t("Turbo speed", "سرعة التوربو"), SliderField::TurboHz, " Hz", false);
             b.card_end(start, top);
             b.y += b.dp(4.0);
 
@@ -1845,6 +1923,8 @@ fn build_settings(b: &mut B, tab: usize) {
             }
             let upd_act = if clickable { Action::UpdateNow } else { Action::SetTab(3) };
             b.nav_row(&upd_lbl, &upd_val, upd_act, true, chevron);
+            let au = b.t("Auto update in background", "تحديث تلقائي في الخلفية");
+            b.toggle_row(&au, b.cfg.auto_update, Action::ToggleAutoUpdate, false);
             b.card_end(start, top);
             if hint_on {
                 if b.upd.state == UPD_NEED_UNINSTALL {
@@ -1853,6 +1933,20 @@ fn build_settings(b: &mut B, tab: usize) {
                         "حُفظ التحديث الجديد في مجلد التنزيلات. لا يستطيع أندرويد تثبيته فوق النسخة القديمة لأن مفتاح التوقيع تغيّر. اضغط الصف، وأكّد الإزالة، ثم افتح التنزيلات وثبّت ملف APK الجديد.",
                     ));
                 } else if b.upd.state == UPD_AVAILABLE {
+                    let notes = b.upd.notes.trim();
+                    if !notes.is_empty() {
+                        let mut n: String = notes.chars().take(700).collect();
+                        if notes.chars().count() > 700 {
+                            n.push('…');
+                        }
+                        let flat: String = n
+                            .lines()
+                            .map(|l| l.trim_start_matches('#').trim())
+                            .filter(|l| !l.is_empty())
+                            .collect::<Vec<_>>()
+                            .join(" ");
+                        b.hint(&flat);
+                    }
                     b.hint(&b.t(
                         "The app downloads the APK that matches this build: universal, arm64 or armv7.",
                         "ينزّل التطبيق ملف APK المطابق لهذه النسخة: شامل أو arm64 أو armv7.",
@@ -1888,8 +1982,8 @@ fn build_settings(b: &mut B, tab: usize) {
             b.section(&b.t("Profiles", "الملفات الشخصية"));
             b.profile_rows();
             b.hint(&b.t(
-                "A slot saved while a PC is connected remembers that PC and loads when it connects.",
-                "الخانة التي تحفظها أثناء اتصال كمبيوتر تتذكر ذلك الكمبيوتر وتُحمَّل عند اتصاله.",
+                "A slot saved while a PC is connected remembers that PC and loads when it connects. Tap a name to rename it, or Del to remove the slot.",
+                "الخانة التي تحفظها أثناء اتصال كمبيوتر تتذكر ذلك الكمبيوتر وتُحمَّل عند اتصاله. اضغط على الاسم لإعادة تسميته، أو حذف لإزالة الخانة.",
             ));
 
             b.section(&b.t("About", "حول التطبيق"));
@@ -1901,7 +1995,7 @@ fn build_settings(b: &mut B, tab: usize) {
             let pub_lbl = b.t("Publisher", "الناشر");
             b.info_row(&pub_lbl, "Xoventic", false);
             let ver = b.t("Version", "الإصدار");
-            b.info_row(&ver, "9.6-Rust", false);
+            b.info_row(&ver, "9.7-Rust", false);
             b.card_end(start, top);
 
             b.section(&b.t("Reset", "إعادة الضبط"));
@@ -1941,6 +2035,7 @@ struct ContentKey {
     upd_progress: i32,
     upd_version: String,
     upd_asset: String,
+    upd_notes: String,
     w: u32,
     h: u32,
 }
@@ -2002,7 +2097,9 @@ pub struct Ui {
     fling_last: Instant,
     dp: f32,
     toast: Option<(String, Instant)>,
-    devices: [String; 3],
+    devices: [String; 5],
+    names: [String; 5],
+    bt_devices: Vec<(String, String)>,
     dev_key: String,
     layout_sel: Option<i32>,
     layout_drag: Option<(i32, i32, f32, f32)>,
@@ -2049,7 +2146,13 @@ impl Ui {
             fling_last: Instant::now(),
             dp: 2.6,
             toast: None,
-            devices: [String::new(), String::new(), String::new()],
+            devices: [
+                String::new(), String::new(), String::new(), String::new(), String::new(),
+            ],
+            names: [
+                String::new(), String::new(), String::new(), String::new(), String::new(),
+            ],
+            bt_devices: Vec::new(),
             dev_key: String::new(),
             layout_sel: None,
             layout_drag: None,
@@ -2058,10 +2161,38 @@ impl Ui {
         }
     }
 
-    /// Device names remembered in the three saved slots (shown in Profiles).
-    pub fn set_devices(&mut self, d: &[String; 3]) {
+    /// Device names and custom names of the five saved slots.
+    pub fn set_devices(&mut self, d: &[String; 5], names: &[String; 5]) {
         self.devices = d.clone();
-        self.dev_key = format!("{}\n{}\n{}", d[0], d[1], d[2]);
+        self.names = names.clone();
+        self.rebuild_key();
+    }
+
+    /// Bonded Bluetooth devices shown in the drawer; true when the list changed.
+    pub fn set_bt_devices(&mut self, v: Vec<(String, String)>) -> bool {
+        if self.bt_devices == v {
+            return false;
+        }
+        self.bt_devices = v;
+        self.rebuild_key();
+        true
+    }
+
+    fn rebuild_key(&mut self) {
+        let mut k = String::new();
+        for i in 0..5 {
+            k.push_str(&self.devices[i]);
+            k.push('|');
+            k.push_str(&self.names[i]);
+            k.push('\n');
+        }
+        for (a, n) in &self.bt_devices {
+            k.push_str(a);
+            k.push('\t');
+            k.push_str(n);
+            k.push('\n');
+        }
+        self.dev_key = k;
     }
 
     /// Shows a short message pill near the bottom for 1.6 s.
@@ -2087,17 +2218,27 @@ impl Ui {
     }
 
     /// Update state from the Java bridge; returns true when the UI must redraw.
-    pub fn set_update(&mut self, state: i32, version: &str, progress: i32, asset: &str) -> bool {
+    pub fn set_update(
+        &mut self,
+        state: i32,
+        version: &str,
+        progress: i32,
+        asset: &str,
+        notes: &str,
+    ) -> bool {
         let changed = self.upd.state != state
             || self.upd.progress != progress
             || self.upd.version != version
-            || self.upd.asset != asset;
+            || self.upd.asset != asset
+            || self.upd.notes != notes;
         self.upd.state = state;
         self.upd.progress = progress;
         self.upd.version.clear();
         self.upd.version.push_str(version);
         self.upd.asset.clear();
         self.upd.asset.push_str(asset);
+        self.upd.notes.clear();
+        self.upd.notes.push_str(notes);
         changed
     }
 
@@ -2706,7 +2847,7 @@ impl Ui {
                 "The last run closed because of an error. A log file was saved in the app folder. If it happens again, send that log to the developer.",
                 "أُغلق التشغيل السابق بسبب خطأ. حُفظ ملف سجل في مجلد التطبيق. إن تكرر الأمر فأرسل ذلك السجل إلى المطوّر.",
             );
-            self.draw_card(frame, cfg, pal, text, w, h, title, body);
+            self.draw_card(frame, cfg, pal, text, w, h, title, body, true);
             return;
         }
         if self.help {
@@ -2821,6 +2962,7 @@ impl Ui {
         h: f32,
         title: &str,
         body: &str,
+        share: bool,
     ) {
         let lang = cfg.lang();
         let rtl = i18n::rtl(lang);
@@ -2888,30 +3030,62 @@ impl Ui {
             );
         }
         y += body_h + gap;
-        let btn = RectF::new(card_x + pad_x, y, card_w - 2.0 * pad_x, button_h);
+        let full_w = card_w - 2.0 * pad_x;
         let br = 14.0 * dp;
         let edge = if pal.light_panel() {
             blend(pal.panel, 0xFF000000, 0.22)
         } else {
             blend(pal.panel, 0xFF000000, 0.42)
         };
-        fill_round(frame, RectF::new(btn.x, btn.y + depth, btn.w, btn.h), [br; 4], edge);
-        draw_btn_face(frame, btn, [br; 4], pal.accent, None);
-        let lbl = i18n::tr(lang, "GOT IT", "فهمت");
         let lsize = 15.0 * dp;
-        text.draw(
-            frame,
-            lbl,
-            lsize,
-            pal.on_accent(),
-            btn.x + btn.w / 2.0,
-            btn.y + btn.h / 2.0 + lsize * 0.35,
-            Align::Center,
-            rtl,
-            true,
-        );
         self.hits.push(Hot { rect: RectF::new(0.0, 0.0, w, h), hit: Hit::Click(Action::CloseHelp) });
-        self.hits.push(Hot { rect: btn.inflate(4.0 * dp), hit: Hit::Click(Action::CloseHelp) });
+        if share {
+            let gap_b = 10.0 * dp;
+            let bw = (full_w - gap_b) / 2.0;
+            let ok_btn = RectF::new(card_x + pad_x, y, bw, button_h);
+            let send_btn = RectF::new(card_x + pad_x + bw + gap_b, y, bw, button_h);
+            for (r, primary, lbl_en, lbl_ar, act) in [
+                (ok_btn, false, "GOT IT", "فهمت", Action::CloseHelp),
+                (send_btn, true, "SEND LOG", "أرسل السجل", Action::ShareCrash),
+            ] {
+                fill_round(frame, RectF::new(r.x, r.y + depth, r.w, r.h), [br; 4], edge);
+                if primary {
+                    draw_btn_face(frame, r, [br; 4], pal.accent, None);
+                } else {
+                    draw_btn_face(frame, r, [br; 4], pal.panel, None);
+                }
+                let color = if primary { pal.on_accent() } else { pal.label_text() };
+                text.draw(
+                    frame,
+                    i18n::tr(lang, lbl_en, lbl_ar),
+                    lsize,
+                    color,
+                    r.x + r.w / 2.0,
+                    r.y + r.h / 2.0 + lsize * 0.35,
+                    Align::Center,
+                    rtl,
+                    true,
+                );
+                self.hits.push(Hot { rect: r.inflate(4.0 * dp), hit: Hit::Click(act) });
+            }
+        } else {
+            let btn = RectF::new(card_x + pad_x, y, full_w, button_h);
+            fill_round(frame, RectF::new(btn.x, btn.y + depth, btn.w, btn.h), [br; 4], edge);
+            draw_btn_face(frame, btn, [br; 4], pal.accent, None);
+            let lbl = i18n::tr(lang, "GOT IT", "فهمت");
+            text.draw(
+                frame,
+                lbl,
+                lsize,
+                pal.on_accent(),
+                btn.x + btn.w / 2.0,
+                btn.y + btn.h / 2.0 + lsize * 0.35,
+                Align::Center,
+                rtl,
+                true,
+            );
+            self.hits.push(Hot { rect: btn.inflate(4.0 * dp), hit: Hit::Click(Action::CloseHelp) });
+        }
     }
 
     /// Help card from the side menu: how to connect a PC that has no Bluetooth.
@@ -2931,7 +3105,7 @@ impl Ui {
             "Use a USB Bluetooth dongle. Windows has its driver built in, so the PC needs no software or app. Plug the dongle in, tap PAIR A PC, then on Windows open Settings > Bluetooth & devices > Add device and pick Controlatron.",
             "استعمل دونغل بلوتوث USB. تعريفه موجود داخل ويندوز، فلا يحتاج الكمبيوتر أي برنامج أو تطبيق. أدخل الدونغل، واضغط اقترن بجهاز كمبيوتر، ثم في ويندوز افتح الإعدادات > Bluetooth والأجهزة > إضافة جهاز واختر Controlatron.",
         );
-        self.draw_card(frame, cfg, pal, text, w, h, title, body);
+        self.draw_card(frame, cfg, pal, text, w, h, title, body, false);
     }
 
     /// First-run tutorial: dim scrim, centered card, 4 pages, SKIP / NEXT / START.
@@ -3313,11 +3487,23 @@ impl Ui {
             upd_progress: 0,
             upd_version: String::new(),
             upd_asset: String::new(),
+            upd_notes: String::new(),
             w: w as u32,
             h: h as u32,
         };
         if self.cache.as_ref().map_or(true, |c| c.key != key) {
-            match build_menu_cache(cfg, pal, text, self.conn_state, &self.conn_host, &self.devices, w, h) {
+            match build_menu_cache(
+                cfg,
+                pal,
+                text,
+                self.conn_state,
+                &self.conn_host,
+                &self.devices,
+                &self.names,
+                &self.bt_devices,
+                w,
+                h,
+            ) {
                 Some(b) => {
                     self.cache = Some(ContentCache {
                         key,
@@ -3409,6 +3595,7 @@ impl Ui {
             upd_progress: self.upd.progress,
             upd_version: self.upd.version.clone(),
             upd_asset: self.upd.asset.clone(),
+            upd_notes: self.upd.notes.clone(),
             w: w as u32,
             h: h as u32,
         };
@@ -3422,6 +3609,8 @@ impl Ui {
                 self.conn_failed,
                 &self.upd,
                 &self.devices,
+                &self.names,
+                &self.bt_devices,
                 tab,
                 w,
                 h,
@@ -3490,7 +3679,9 @@ fn build_menu_cache(
     text: &TextEngine,
     conn_state: i32,
     host: &str,
-    devices: &[String; 3],
+    devices: &[String; 5],
+    names: &[String; 5],
+    bt_devices: &[(String, String)],
     w: f32,
     h: f32,
 ) -> Option<Built> {
@@ -3513,6 +3704,8 @@ fn build_menu_cache(
         text,
         cfg,
         devices,
+        names,
+        bt_devices,
         conn_state,
         host,
         conn_sent: 0,
@@ -3551,7 +3744,9 @@ fn build_settings_cache(
     conn_sent: i32,
     conn_failed: i32,
     upd: &UpdateInfo,
-    devices: &[String; 3],
+    devices: &[String; 5],
+    names: &[String; 5],
+    bt_devices: &[(String, String)],
     tab: usize,
     w: f32,
     h: f32,
@@ -3597,6 +3792,8 @@ fn build_settings_cache(
         text,
         cfg,
         devices,
+        names,
+        bt_devices,
         conn_state,
         host: "",
         conn_sent,
@@ -3878,6 +4075,10 @@ pub struct Applied {
     pub test_haptic: bool,
     pub save_profile: Option<usize>,
     pub load_profile: Option<usize>,
+    pub rename_profile: Option<usize>,
+    pub delete_profile: Option<usize>,
+    pub connect_bt: Option<String>,
+    pub share_crash: bool,
 }
 
 pub fn apply_action(action: &Action, cfg: &mut Config, ui: &mut Ui) -> Applied {
@@ -3890,6 +4091,10 @@ pub fn apply_action(action: &Action, cfg: &mut Config, ui: &mut Ui) -> Applied {
     let mut test_haptic = false;
     let mut save_profile = None;
     let mut load_profile = None;
+    let mut rename_profile = None;
+    let mut delete_profile = None;
+    let mut connect_bt = None;
+    let mut share_crash = false;
     match action {
         Action::CloseMenu => {
             ui.close();
@@ -3931,10 +4136,37 @@ pub fn apply_action(action: &Action, cfg: &mut Config, ui: &mut Ui) -> Applied {
             changed = true;
         }
         Action::SaveProfile(i) => {
-            save_profile = Some((*i).min(2));
+            save_profile = Some((*i).min(4));
         }
         Action::LoadProfile(i) => {
-            load_profile = Some((*i).min(2));
+            load_profile = Some((*i).min(4));
+        }
+        Action::RenameProfile(i) => {
+            rename_profile = Some((*i).min(4));
+        }
+        Action::DeleteProfile(i) => {
+            delete_profile = Some((*i).min(4));
+        }
+        Action::ConnectBt(a) => {
+            connect_bt = Some(a.clone());
+            close = true;
+        }
+        Action::ShareCrash => {
+            share_crash = true;
+            ui.crash = false;
+            ui.reset_drag();
+        }
+        Action::ToggleTurbo(bit) => {
+            cfg.turbo_mask ^= 1 << (*bit).min(3);
+            changed = true;
+        }
+        Action::ToggleMouseInvertScroll => {
+            cfg.mouse_invert_scroll = !cfg.mouse_invert_scroll;
+            changed = true;
+        }
+        Action::ToggleAutoUpdate => {
+            cfg.auto_update = !cfg.auto_update;
+            changed = true;
         }
         Action::ShowTutorial => {
             cfg.seen_intro = false;
@@ -4061,5 +4293,19 @@ pub fn apply_action(action: &Action, cfg: &mut Config, ui: &mut Ui) -> Applied {
             changed = true;
         }
     }
-    Applied { changed, close, pair, permission, update, reset_stats, test_haptic, save_profile, load_profile }
+    Applied {
+        changed,
+        close,
+        pair,
+        permission,
+        update,
+        reset_stats,
+        test_haptic,
+        save_profile,
+        load_profile,
+        rename_profile,
+        delete_profile,
+        connect_bt,
+        share_crash,
+    }
 }

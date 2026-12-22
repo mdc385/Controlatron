@@ -3,6 +3,29 @@
 All notable releases of Controlatron. Download the APKs from
 [GitHub Releases](../../releases).
 
+## v9.7-rust - 2026-12-22
+
+Quick connect, crash log sharing, turbo buttons, mouse upgrades and profiles.
+
+### Added
+- Paired PCs list in the side menu: `HidBridge.bondedDevices()` lists bonded
+  devices and `HidBridge.connectAddress()` connects to the one you tap.
+- SEND LOG button on the crash card: `HidBridge.shareCrashLog()` opens Android's
+  share sheet with `last_crash.txt` and `crash_java.txt`.
+- Turbo (auto-fire) for A/B/X/Y with a speed slider (2-20 Hz).
+- Mouse: middle-click button, scroll speed slider (20-300 %) and invert scroll.
+- Five saved profile slots (was three). Tap a name to rename it with a small
+  Android dialog; Del deletes the slot files.
+- Update card shows the GitHub release notes and has an
+  "Auto update in background" switch (downloads and opens the installer when a
+  new version is found).
+- Changing the button style now re-registers the HID app, so the PC shows the
+  new product identity without restarting the app.
+
+### Changed
+- `minSdkVersion` stays 28 (Android 9).
+- Version 9.7-Rust, versionCode 13.
+
 ## v9.6-rust - 2026-12-22
 
 Stability, old phones, Bluetooth recovery and text fixes.

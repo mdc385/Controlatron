@@ -181,6 +181,12 @@ pub struct Config {
     pub menu_scale_pct: i32,
     pub mouse_mode: bool,
     pub mouse_sens_pct: i32,
+    pub mouse_scroll_pct: i32,
+    pub mouse_invert_scroll: bool,
+    /// Turbo (auto-fire) for face buttons: bit 0 A, bit 1 B, bit 2 X, bit 3 Y.
+    pub turbo_mask: i32,
+    pub turbo_hz: i32,
+    pub auto_update: bool,
     /// Per-button layout: control id 1..=20 -> [dx per mille of mm, dy per
     /// mille of mm, size %]. [0, 0, 100] is the default position and size.
     pub layout: [[i16; 3]; 20],
@@ -220,6 +226,11 @@ impl Default for Config {
             menu_scale_pct: 100,
             mouse_mode: false,
             mouse_sens_pct: 100,
+            mouse_scroll_pct: 100,
+            mouse_invert_scroll: false,
+            turbo_mask: 0,
+            turbo_hz: 8,
+            auto_update: false,
             layout: [[0, 0, 100]; 20],
         }
     }
@@ -280,6 +291,10 @@ impl Config {
         self.button_pct = other.button_pct;
         self.menu_scale_pct = other.menu_scale_pct;
         self.mouse_sens_pct = other.mouse_sens_pct;
+        self.mouse_scroll_pct = other.mouse_scroll_pct;
+        self.mouse_invert_scroll = other.mouse_invert_scroll;
+        self.turbo_mask = other.turbo_mask;
+        self.turbo_hz = other.turbo_hz;
         self.layout = other.layout;
     }
 
@@ -361,6 +376,11 @@ impl Config {
                 "menu_scale_pct" => cfg.menu_scale_pct = v.clamp(60, 160) as i32,
                 "mouse_mode" => cfg.mouse_mode = v != 0,
                 "mouse_sens_pct" => cfg.mouse_sens_pct = v.clamp(40, 200) as i32,
+                "mouse_scroll_pct" => cfg.mouse_scroll_pct = v.clamp(20, 300) as i32,
+                "mouse_invert_scroll" => cfg.mouse_invert_scroll = v != 0,
+                "turbo_mask" => cfg.turbo_mask = (v.clamp(0, 15)) as i32,
+                "turbo_hz" => cfg.turbo_hz = v.clamp(2, 20) as i32,
+                "auto_update" => cfg.auto_update = v != 0,
                 _ => {}
             }
         }
@@ -385,7 +405,7 @@ impl Config {
              stick_free_pct={}\nstick_range_pct={}\ninvert_x={}\ninvert_y={}\n\
              deadzone_pct={}\ncurve={}\nreport_rate={}\nhaptics={}\nhaptic_pct={}\nhaptic_ms={}\n\
              swap_face={}\nswap_sticks={}\nswap_triggers={}\nkeep_screen_on={}\nmenu_left={}\nshow_splash={}\nseen_intro={}\n\
-             ui_scale_pct={}\nstick_scale_pct={}\nbutton_pct={}\nmenu_scale_pct={}\nmouse_mode={}\nmouse_sens_pct={}\n",
+             ui_scale_pct={}\nstick_scale_pct={}\nbutton_pct={}\nmenu_scale_pct={}\nmouse_mode={}\nmouse_sens_pct={}\nmouse_scroll_pct={}\nmouse_invert_scroll={}\nturbo_mask={}\nturbo_hz={}\nauto_update={}\n",
             self.theme,
             self.button_style,
             b(self.buttons3d),
@@ -419,6 +439,11 @@ impl Config {
             self.menu_scale_pct,
             b(self.mouse_mode),
             self.mouse_sens_pct,
+            self.mouse_scroll_pct,
+            b(self.mouse_invert_scroll),
+            self.turbo_mask,
+            self.turbo_hz,
+            b(self.auto_update),
         );
         let mut body = body;
         for (i, l) in self.layout.iter().enumerate() {

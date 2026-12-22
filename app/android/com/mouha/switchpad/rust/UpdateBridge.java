@@ -75,6 +75,7 @@ public final class UpdateBridge {
     private static volatile String version = "";
     private static volatile String asset = "";
     private static volatile String assetUrl = "";
+    private static volatile String notes = "";
     private static volatile long assetSize = 0L;
 
     private UpdateBridge() { }
@@ -144,6 +145,7 @@ public final class UpdateBridge {
     public static int progress() { return progress; }
     public static String version() { return version; }
     public static String asset() { return asset; }
+    public static String notes() { return notes; }
 
     /* ---- check ------------------------------------------------------------ */
 
@@ -205,6 +207,7 @@ public final class UpdateBridge {
                 asset = "";
                 assetUrl = "";
                 assetSize = 0L;
+                notes = "";
                 state = ST_UP_TO_DATE;
                 return;
             }
@@ -250,6 +253,11 @@ public final class UpdateBridge {
             asset = variant;
             assetUrl = chosenUrl;
             assetSize = chosenSize;
+            String body = root.optString("body", "");
+            if (body == null) body = "";
+            body = body.replace("\r", "");
+            if (body.length() > 4000) body = body.substring(0, 4000);
+            notes = body;
             state = ST_AVAILABLE;
             log("available " + tag + " asset=" + chosenName + " size=" + chosenSize);
         } catch (Throwable t) {

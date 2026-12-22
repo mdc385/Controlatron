@@ -56,10 +56,12 @@ pub struct Update {
     m_progress: jni_sys::jmethodID,
     m_version: jni_sys::jmethodID,
     m_asset: jni_sys::jmethodID,
+    m_notes: jni_sys::jmethodID,
     pub state: i32,
     pub progress: i32,
     pub version: String,
     pub asset: String,
+    pub notes: String,
 }
 
 impl Update {
@@ -127,6 +129,7 @@ impl Update {
             let m_progress = sm(b"progress\0", b"()I\0");
             let m_version = sm(b"version\0", b"()Ljava/lang/String;\0");
             let m_asset = sm(b"asset\0", b"()Ljava/lang/String;\0");
+            let m_notes = sm(b"notes\0", b"()Ljava/lang/String;\0");
             if m_init.is_null() || m_start.is_null() || m_state.is_null() || m_progress.is_null() {
                 log::warn!("update: method lookup failed");
                 return None;
@@ -145,10 +148,12 @@ impl Update {
                 m_progress,
                 m_version,
                 m_asset,
+                m_notes,
                 state: ST_IDLE,
                 progress: 0,
                 version: String::new(),
                 asset: String::new(),
+                notes: String::new(),
             })
         }
     }
@@ -208,6 +213,11 @@ impl Update {
                 let js = (t.CallStaticObjectMethod.unwrap())(env, self.class, self.m_asset);
                 clear_exc(t, env);
                 self.asset = jstr(env, t, js);
+            }
+            if !self.m_notes.is_null() {
+                let js = (t.CallStaticObjectMethod.unwrap())(env, self.class, self.m_notes);
+                clear_exc(t, env);
+                self.notes = jstr(env, t, js);
             }
         }
     }

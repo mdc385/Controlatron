@@ -97,7 +97,7 @@ pub extern "C" fn android_main(app: AndroidApp) {
     let mut input = Input::new();
     let mut mouse = Mouse::new();
     let mut ui = Ui::new();
-    ui.set_devices(&load_devices(&cfg_path));
+    ui.set_devices(&load_devices(&cfg_path), &load_names(&cfg_path));
     if let Some(note) = take_crash_note(&data_dir) {
         log::warn!("previous run crashed: {}", note.trim());
         ui.show_crash();
@@ -135,6 +135,12 @@ pub extern "C" fn android_main(app: AndroidApp) {
     let mut pad_block = false;
     let mut last_poll = Instant::now();
     let mut last_upd_poll = Instant::now();
+    let mut last_bt_list = Instant::now();
+    let mut last_prompt = Instant::now();
+    let mut rename_slot: Option<usize> = None;
+    let mut auto_dl_seen = String::new();
+    let mut turbo_on = false;
+    let mut turbo_t = Instant::now();
     let mut last_report = [0u8; 7];
     let mut have_report = false;
     let mut last_auto_host = String::new();
@@ -142,11 +148,17 @@ pub extern "C" fn android_main(app: AndroidApp) {
     let mut conn_snapshot = (ui_conn_state(&ui), String::new(), 0, 0);
 
     while running {
+        let turbo_any = cfg.turbo_mask != 0
+            && !cfg.mouse_mode
+            && hid.as_ref().map_or(false, |h| h.state == ST_CONNECTED)
+            && turbo_face_pressed(&input, &cfg);
         let timeout = if need_draw || ui.is_animating() || splash.active() {
             // About 60 frames per second while something moves. Input events
             // still wake the loop at once, so touch response is not capped.
             // Half the old rate: less CPU and battery on old phones.
             Duration::from_millis(16)
+        } else if turbo_any {
+            Duration::from_millis(10)
         } else if need_save {
             Duration::from_millis(80)
         } else {
@@ -266,7 +278,7 @@ pub extern "C" fn android_main(app: AndroidApp) {
                                             let host = hid.as_ref().map(|h| h.host.clone()).unwrap_or_default();
                                             let dp = cfg_path.with_file_name(format!("profile{}.dev", slot + 1));
                                             let _ = std::fs::write(&dp, host.trim());
-                                            ui.set_devices(&load_devices(&cfg_path));
+                                            ui.set_devices(&load_devices(&cfg_path), &load_names(&cfg_path));
                                             ui.show_toast(toast_saved(&cfg, slot + 1));
                                             log::info!("profile {} saved", slot + 1);
                                             need_draw = true;
@@ -281,6 +293,51 @@ pub extern "C" fn android_main(app: AndroidApp) {
                                                 log::info!("profile {} loaded", slot + 1);
                                             } else {
                                                 ui.show_toast(toast_empty(&cfg));
+                                            }
+                                            need_draw = true;
+                                        }
+                                        if applied.share_crash {
+                                            if let Some(h) = hid.as_ref() {
+                                                h.share_crash();
+                                            }
+                                            need_draw = true;
+                                        }
+                                        if let Some(slot) = applied.rename_profile {
+                                            let names = load_names(&cfg_path);
+                                            let devs = load_devices(&cfg_path);
+                                            let cur = if !names[slot].trim().is_empty() {
+                                                names[slot].clone()
+                                            } else {
+                                                devs[slot].clone()
+                                            };
+                                            rename_slot = Some(slot);
+                                            if let Some(h) = hid.as_ref() {
+                                                h.prompt_text(
+                                                    i18n::tr(cfg.lang(), "Rename profile", "إعادة تسمية الملف"),
+                                                    cur.trim(),
+                                                );
+                                            }
+                                        }
+                                        if let Some(slot) = applied.delete_profile {
+                                            for ext in ["cfg", "dev", "name"] {
+                                                let _ = std::fs::remove_file(
+                                                    cfg_path.with_file_name(format!(
+                                                        "profile{}.{}",
+                                                        slot + 1,
+                                                        ext
+                                                    )),
+                                                );
+                                            }
+                                            ui.set_devices(&load_devices(&cfg_path), &load_names(&cfg_path));
+                                            ui.show_toast(
+                                                i18n::tr(cfg.lang(), "Profile deleted", "تم حذف الملف")
+                                                    .to_string(),
+                                            );
+                                            need_draw = true;
+                                        }
+                                        if let Some(addr) = applied.connect_bt.as_ref() {
+                                            if let Some(h) = hid.as_ref() {
+                                                h.connect_addr(addr);
                                             }
                                             need_draw = true;
                                         }
@@ -462,7 +519,12 @@ pub extern "C" fn android_main(app: AndroidApp) {
             last_upd_poll = Instant::now();
             if let Some(u) = upd.as_mut() {
                 u.poll();
-                if ui.set_update(u.state, &u.version, u.progress, &u.asset) && ui.is_open() {
+                if cfg.auto_update && u.state == ui::UPD_AVAILABLE && !auto_dl_seen.eq(&u.version) {
+                    auto_dl_seen = u.version.clone();
+                    u.install();
+                    log::info!("auto update started: {}", u.version);
+                }
+                if ui.set_update(u.state, &u.version, u.progress, &u.asset, &u.notes) && ui.is_open() {
                     need_draw = true;
                 }
             }
@@ -484,7 +546,7 @@ pub extern "C" fn android_main(app: AndroidApp) {
                 // Device profiles: a connected PC with a saved slot loads it.
                 if h.state == ST_CONNECTED && !h.host.is_empty() && h.host != last_auto_host {
                     last_auto_host = h.host.clone();
-                    for slot in 0..3usize {
+                    for slot in 0..5usize {
                         let devp = cfg_path.with_file_name(format!("profile{}.dev", slot + 1));
                         let prof = cfg_path.with_file_name(format!("profile{}.cfg", slot + 1));
                         if let Ok(name) = std::fs::read_to_string(&devp) {
@@ -500,13 +562,51 @@ pub extern "C" fn android_main(app: AndroidApp) {
                     }
                 }
             }
+            if last_bt_list.elapsed() >= Duration::from_millis(1500) {
+                last_bt_list = Instant::now();
+                let list = parse_bonded(&h.bonded());
+                if ui.set_bt_devices(list) && ui.is_open() {
+                    need_draw = true;
+                }
+            }
+            if last_prompt.elapsed() >= Duration::from_millis(250) {
+                last_prompt = Instant::now();
+                if let Some(txt) = h.take_prompt() {
+                    if txt == "cancel" {
+                        rename_slot = None;
+                    } else if let Some(slot) = rename_slot.take() {
+                        let nm: String = txt.trim().chars().take(24).collect();
+                        let np = cfg_path.with_file_name(format!("profile{}.name", slot + 1));
+                        if nm.is_empty() {
+                            let _ = std::fs::remove_file(&np);
+                        } else {
+                            let _ = std::fs::write(&np, &nm);
+                        }
+                        ui.set_devices(&load_devices(&cfg_path), &load_names(&cfg_path));
+                        ui.show_toast(
+                            i18n::tr(cfg.lang(), "Name saved", "تم حفظ الاسم").to_string(),
+                        );
+                        need_draw = true;
+                    }
+                }
+            }
             if h.state == ST_CONNECTED && cfg.mouse_mode {
                 for (rep, urgent) in mouse.drain_reports() {
                     h.send_mouse(rep, urgent);
                 }
                 have_report = false;
             } else if h.state == ST_CONNECTED {
-                let report = pad_report(&input, &cfg);
+                if turbo_any {
+                    let half = (500 / cfg.turbo_hz.clamp(2, 20)) as u64;
+                    if turbo_t.elapsed() >= Duration::from_millis(half) {
+                        turbo_t = Instant::now();
+                        turbo_on = !turbo_on;
+                    }
+                } else {
+                    turbo_on = false;
+                    turbo_t = Instant::now();
+                }
+                let report = pad_report(&input, &cfg, turbo_on);
                 let changed = !have_report || report != last_report;
                 let urgent = changed && (!have_report || report[4..7] != last_report[4..7]);
                 if changed || last_send.elapsed() >= Duration::from_millis(1000) {
@@ -586,9 +686,11 @@ pub extern "C" fn android_main(app: AndroidApp) {
     log::info!("android_main exit");
 }
 
-/// Reads the device names remembered by the three profile slots.
-fn load_devices(cfg_path: &std::path::Path) -> [String; 3] {
-    let mut out: [String; 3] = [String::new(), String::new(), String::new()];
+/// Reads the device names remembered by the five profile slots.
+fn load_devices(cfg_path: &std::path::Path) -> [String; 5] {
+    let mut out: [String; 5] = [
+        String::new(), String::new(), String::new(), String::new(), String::new(),
+    ];
     for (slot, item) in out.iter_mut().enumerate() {
         let p = cfg_path.with_file_name(format!("profile{}.dev", slot + 1));
         if let Ok(s) = std::fs::read_to_string(&p) {
@@ -596,6 +698,45 @@ fn load_devices(cfg_path: &std::path::Path) -> [String; 3] {
         }
     }
     out
+}
+
+/// Reads the custom names of the five profile slots.
+fn load_names(cfg_path: &std::path::Path) -> [String; 5] {
+    let mut out: [String; 5] = [
+        String::new(), String::new(), String::new(), String::new(), String::new(),
+    ];
+    for (slot, item) in out.iter_mut().enumerate() {
+        let p = cfg_path.with_file_name(format!("profile{}.name", slot + 1));
+        if let Ok(s) = std::fs::read_to_string(&p) {
+            *item = s.trim().chars().take(24).collect();
+        }
+    }
+    out
+}
+
+/// Parses "address\tname" lines from HidBridge.bondedDevices().
+fn parse_bonded(raw: &str) -> Vec<(String, String)> {
+    let mut out = Vec::new();
+    for line in raw.lines() {
+        let mut it = line.splitn(2, '\t');
+        let addr = it.next().unwrap_or("").trim();
+        if addr.is_empty() {
+            continue;
+        }
+        let name = it.next().unwrap_or("").trim();
+        out.push((addr.to_string(), name.to_string()));
+    }
+    out
+}
+
+/// True when a face button with Turbo is held down.
+fn turbo_face_pressed(input: &Input, cfg: &Config) -> bool {
+    for (bit, ctl) in [(0i32, C_A), (1, C_B), (2, C_X), (3, C_Y)] {
+        if cfg.turbo_mask & (1 << bit) != 0 && input.pressed[ctl as usize] {
+            return true;
+        }
+    }
+    false
 }
 
 fn toast_saved(cfg: &Config, slot: usize) -> String {
@@ -610,8 +751,24 @@ fn toast_empty(cfg: &Config) -> String {
     i18n::toast_empty(cfg.lang()).to_string()
 }
 
-fn pad_report(input: &Input, cfg: &Config) -> [u8; 7] {
+fn pad_report(input: &Input, cfg: &Config, turbo_on: bool) -> [u8; 7] {
     let p = &input.pressed;
+    let active = |ctl: i32| -> bool {
+        if !p[ctl as usize] {
+            return false;
+        }
+        if turbo_on {
+            return true;
+        }
+        let bit = match ctl {
+            C_A => 1u8,
+            C_B => 2,
+            C_X => 4,
+            C_Y => 8,
+            _ => 0,
+        };
+        (cfg.turbo_mask as u8 & bit) == 0
+    };
     let mut buttons = 0u16;
     let (face_x, face_y, face_a, face_b) = if cfg.swap_face {
         (C_Y, C_X, C_B, C_A)
@@ -634,7 +791,7 @@ fn pad_report(input: &Input, cfg: &Config) -> [u8; 7] {
         (C_L3, 12),
         (C_R3, 13),
     ] {
-        if p[ctl as usize] {
+        if active(ctl) {
             buttons |= 1 << bit;
         }
     }

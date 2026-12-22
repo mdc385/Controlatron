@@ -125,6 +125,10 @@ public final class HidBridge {
     private static volatile long lastSendNs = 0;
     private static volatile long lastRumbleMs = 0;
     private static volatile boolean skipSavedHost = false;
+    /* Device the user tapped in the paired-PC list; used after registration. */
+    private static volatile String pendingAddr = "";
+    /* Result of the rename dialog: null = none, "cancel" = cancelled. */
+    private static volatile String promptResult = null;
     private static int connectFails = 0;
     private static boolean enableAsked = false;
     private static boolean permissionRequestInFlight = false;
@@ -390,7 +394,165 @@ public final class HidBridge {
     }
 
     public static void setStyle(int style) {
-        buttonStyle = style;
+        final int st = Math.max(0, Math.min(2, style));
+        if (st == buttonStyle) return;
+        buttonStyle = st;
+        Handler h = handler;
+        if (h == null) return;
+        h.post(new Runnable() {
+            @Override public void run() {
+                if (destroyed || hidMode != 0 || !registered) return;
+                BluetoothHidDevice hd = hid;
+                host = null;
+                hostName = "";
+                sendHid = null;
+                sendHost = null;
+                registered = false;
+                initStarted = false;
+                if (hd != null) {
+                    try { hd.unregisterApp(); } catch (Throwable ignored) { }
+                }
+                if (state != STATE_BT_OFF && state != STATE_PERMISSION
+                        && state != STATE_NO_ADAPTER) {
+                    state = STATE_REGISTERING;
+                }
+                scheduleReRegister();
+            }
+        });
+    }
+
+    /** Bonded Bluetooth devices as "address\tname" lines. */
+    public static String bondedDevices() {
+        try {
+            if (activity == null || !hasPermissions()) return "";
+            BluetoothAdapter a = BluetoothAdapter.getDefaultAdapter();
+            if (a == null) return "";
+            Set<BluetoothDevice> set = a.getBondedDevices();
+            if (set == null) return "";
+            StringBuilder sb = new StringBuilder();
+            for (BluetoothDevice d : set) {
+                String ad;
+                try { ad = d.getAddress(); } catch (Throwable t) { continue; }
+                if (ad == null || ad.length() == 0) continue;
+                sb.append(ad).append('\t').append(safeName(d)).append('\n');
+            }
+            return sb.toString();
+        } catch (Throwable t) {
+            return "";
+        }
+    }
+
+    /** Connects to one bonded device chosen in the in-app list. */
+    public static void connectAddress(final String addr) {
+        Handler h = handler;
+        if (h == null) return;
+        h.post(new Runnable() {
+            @Override public void run() {
+                if (destroyed || addr == null || addr.length() == 0) return;
+                if (!registered || hid == null) {
+                    pendingAddr = addr;
+                    initStarted = false;
+                    startOnMain();
+                    return;
+                }
+                try {
+                    BluetoothAdapter a = BluetoothAdapter.getDefaultAdapter();
+                    if (a == null) return;
+                    BluetoothDevice d = a.getRemoteDevice(addr);
+                    if (host != null && !host.equals(d)) {
+                        try { hid.disconnect(host); } catch (Throwable ignored) { }
+                    }
+                    connectFails = 0;
+                    skipSavedHost = false;
+                    pendingAddr = "";
+                    if (hid.connect(d)) armConnectWatchdog();
+                } catch (Throwable ignored) { }
+            }
+        });
+    }
+
+    /** Opens Android's share sheet with the saved crash logs. */
+    public static void shareCrashLog() {
+        Handler h = handler;
+        if (h == null) return;
+        h.post(new Runnable() {
+            @Override public void run() {
+                try {
+                    if (activity == null) return;
+                    StringBuilder sb = new StringBuilder();
+                    java.io.File dir = activity.getFilesDir();
+                    for (String n : new String[] { "last_crash.txt", "crash_java.txt" }) {
+                        java.io.File f = new java.io.File(dir, n);
+                        if (!f.exists()) continue;
+                        StringBuilder one = new StringBuilder();
+                        java.io.BufferedReader br = new java.io.BufferedReader(
+                                new java.io.InputStreamReader(new java.io.FileInputStream(f), "UTF-8"));
+                        try {
+                            String line;
+                            while ((line = br.readLine()) != null) one.append(line).append('\n');
+                        } finally { try { br.close(); } catch (Throwable ignored) { } }
+                        sb.append("== ").append(n).append(" ==\n").append(one).append('\n');
+                    }
+                    if (sb.length() == 0) sb.append("No crash log");
+                    Intent i = new Intent(Intent.ACTION_SEND);
+                    i.setType("text/plain");
+                    i.putExtra(Intent.EXTRA_SUBJECT, "Controlatron crash log");
+                    i.putExtra(Intent.EXTRA_TEXT, sb.toString());
+                    Intent c = Intent.createChooser(i, "Share log");
+                    c.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    activity.startActivity(c);
+                } catch (Throwable ignored) { }
+            }
+        });
+    }
+
+    /** Opens a small text dialog (used to rename a saved profile). */
+    public static void promptText(final String title, final String initial) {
+        Handler h = handler;
+        if (h == null) return;
+        h.post(new Runnable() {
+            @Override public void run() {
+                if (activity == null || destroyed) return;
+                try {
+                    final android.widget.EditText edit = new android.widget.EditText(activity);
+                    edit.setText(initial == null ? "" : initial);
+                    edit.setSelection(edit.getText().length());
+                    edit.setSingleLine(true);
+                    int pad = (int) (16 * activity.getResources().getDisplayMetrics().density);
+                    android.widget.FrameLayout box = new android.widget.FrameLayout(activity);
+                    box.setPadding(pad, pad / 2, pad, 0);
+                    box.addView(edit);
+                    new android.app.AlertDialog.Builder(activity)
+                        .setTitle(title)
+                        .setView(box)
+                        .setPositiveButton("OK", new android.content.DialogInterface.OnClickListener() {
+                            @Override public void onClick(android.content.DialogInterface d, int w) {
+                                promptResult = edit.getText().toString();
+                            }
+                        })
+                        .setNegativeButton("Cancel", new android.content.DialogInterface.OnClickListener() {
+                            @Override public void onClick(android.content.DialogInterface d, int w) {
+                                promptResult = "cancel";
+                            }
+                        })
+                        .setOnCancelListener(new android.content.DialogInterface.OnCancelListener() {
+                            @Override public void onCancel(android.content.DialogInterface d) {
+                                promptResult = "cancel";
+                            }
+                        })
+                        .show();
+                } catch (Throwable ignored) {
+                    promptResult = "cancel";
+                }
+            }
+        });
+    }
+
+    /** Result of the rename dialog since the last call, or null. */
+    public static String takePrompt() {
+        String r = promptResult;
+        promptResult = null;
+        return r;
     }
 
     /** Report interval in milliseconds: 8 = 125 Hz, 4 = 250 Hz, 2 = 500 Hz. */
@@ -596,7 +758,10 @@ public final class HidBridge {
                             BluetoothAdapter adapter = BluetoothAdapter.getDefaultAdapter();
                             if (adapter != null) adapter.setName(padName);
                         } catch (Throwable ignored) { }
-                        autoConnect();
+                        String pa = pendingAddr;
+                        pendingAddr = "";
+                        if (pa.length() > 0) connectAddress(pa);
+                        else autoConnect();
                     } else if (!destroyed) {
                         state = STATE_REGISTERING;
                         scheduleReRegister();
