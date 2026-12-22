@@ -147,7 +147,7 @@ for name, (rim, wt, wb, kt, kb, kr) in STYLES.items():
     print('stick', name)
 
 
-# The launcher icon is the supplied assets/app_icon.jpg; tools/make-icons.py
+# The launcher icon is the supplied assets/app_icon.png; tools/make-icons.py
 # builds the Android adaptive icon and the Windows .ico from it.
 
 

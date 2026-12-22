@@ -130,3 +130,17 @@ them here. They are recorded only in `git log` and `CHANGELOG.md`.
 | **Why** | Owner wants one place that records who changed the code and why, and wants commits under his name only. |
 | **Verification** | `git log --all --format='%B' \| grep -c Freebuff` returns 0 after cleanup; `gh api repos/mdc385/Controlatron/commits/HEAD --jq .author.login` shows `mdc385`. |
 | **Status** | `committed` (this entry's commit; see `git log -- WORKLOG.md`) |
+
+### E-006 — 2026-12-22 — Buffy (Freebuff/assistant)
+
+| Field | Value |
+|---|---|
+| **Edit** | E-006 |
+| **Date** | 2026-12-22 |
+| **Agent** | Buffy (Freebuff/assistant) |
+| **Type** | `app-code` |
+| **Files** | `Testaron/` (new tracked folder moved out of ignored `archive/windows/ControlaTest/`: `Cargo.toml` package `testaron`, bin `Testaron`; `Cargo.lock`; `build.ps1`; `src/main.rs`; `README.md`; `Testaron_icon.png`; `icon.ico`), deleted `archive/windows/ControlaTest/`, `tools/make-icons.py` (rewritten), `tools/make_ui_assets.py` (comment), `assets/app_icon.png` (new source), deleted `assets/app_icon.jpg`, `assets/app_icon_master.png`, `res/drawable-nodpi/app_icon.png`, `res/drawable-nodpi/ic_launcher_fg.png`, `res/drawable/ic_launcher_bg.xml`, `res/mipmap-*/ic_launcher.png`, `res/mipmap-*/ic_launcher_round.png` |
+| **What changed exactly** | Moved `ControlaTest` out of the private, git-ignored `archive/windows/` folder to the tracked root folder `Testaron/`, dropped the build output (`target/`, old `.exe`) and renamed all identifiers: package and binary `ControlaTest` -> `Testaron`, window class and title `wide("Testaron")`, log file `Testaron-log-<ms>.txt`, log line `Testaron 2.0 (Rust)`, settings folder `Testaron\settings.ini`, console resource names `Testaron.res.o` / `Testaron.rc`, output `Testaron.exe`. Old `icon.ico` removed; `tools/make-icons.py` now builds `Testaron/icon.ico` from `Testaron/Testaron_icon.png`. `tools/make-icons.py` now reads `assets/app_icon.png` instead of `assets/app_icon.jpg`, extracts the adaptive foreground by the blue channel (`min(r,g,b)` mask so the orange plate is not included), and regenerates `res/drawable-nodpi/app_icon.png` (512), `ic_launcher_fg.png` (432), `assets/app_icon_master.png` (512), legacy `ic_launcher.png` / `ic_launcher_round.png` for mdpi..xxxhdpi and the adaptive background `ic_launcher_bg.xml` is now solid `#FFD04503`. `assets/app_icon.jpg` removed. |
+| **Why** | Owner wants the Windows test bench outside the private archive under the name Testaron with its own new icon, and the Controlatron Android app to use the new icon from `assets/app_icon.png` instead of the old one. |
+| **Verification** | `python tools/make-icons.py` exit 0 (`source (1254, 1254)`, `ok 47430 ico bytes`, `icons ok`); `app/build.ps1` exit 0, 3 signed APKs built with the new icons; previewed adaptive foreground, round launcher and `Testaron/icon.ico` images. `Testaron/build.ps1` failed before compiling because no mingw-w64 `gcc.exe` is in PATH on this machine; Testaron.exe was not rebuilt. |
+| **Status** | `committed` (this entry's commit; see `git log -- WORKLOG.md`) |
