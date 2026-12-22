@@ -6,7 +6,7 @@
 
 **Your Android phone becomes a low-latency Bluetooth HID gamepad — drawn in Rust, owned by you.**
 
-[![Latest release](https://img.shields.io/badge/release-v9.5--rust-6C5CE7?style=for-the-badge&logo=github)](https://github.com/mdc385/Controlatron/releases/tag/v9.5-rust)
+[![Latest release](https://img.shields.io/badge/release-v9.6--rust-6C5CE7?style=for-the-badge&logo=github)](https://github.com/mdc385/Controlatron/releases/tag/v9.6-rust)
 [![Platform](https://img.shields.io/badge/Android-10%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white)](#-download)
 [![Engine](https://img.shields.io/badge/engine-Rust%20%C2%B7%20tiny--skia%20%C2%B7%20rustybuzz-FF7043?style=for-the-badge&logo=rust&logoColor=white)](docs/ARCHITECTURE.md)
 [![Languages](https://img.shields.io/badge/languages-9-00B894?style=for-the-badge&logo=googletranslate&logoColor=white)](#-languages)
@@ -110,19 +110,19 @@ armv7), opens the Android installer and reopens the app after the update.
 
 ## 📥 Download
 
-Get the latest APKs from the [**v9.5-rust release**](https://github.com/mdc385/Controlatron/releases/tag/v9.5-rust).
+Get the latest APKs from the [**v9.6-rust release**](https://github.com/mdc385/Controlatron/releases/tag/v9.6-rust).
 Every release ships **three APKs**:
 
 | APK | Native libraries | Use it on |
 | --- | --- | --- |
-| [**Controlatron-Rust-v9.5.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.5-rust/Controlatron-Rust-v9.5.apk) | `arm64-v8a` + `armeabi-v7a` + `x86_64` | Any phone or emulator — **recommended** |
-| [**Controlatron-Rust-v9.5-arm64.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.5-rust/Controlatron-Rust-v9.5-arm64.apk) | `arm64-v8a` | Modern 64-bit phones (smaller download) |
-| [**Controlatron-Rust-v9.5-armv7.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.5-rust/Controlatron-Rust-v9.5-armv7.apk) | `armeabi-v7a` | Older 32-bit phones |
+| [**Controlatron-Rust-v9.6.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.6-rust/Controlatron-Rust-v9.6.apk) | `arm64-v8a` + `armeabi-v7a` + `x86_64` | Any phone or emulator — **recommended** |
+| [**Controlatron-Rust-v9.6-arm64.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.6-rust/Controlatron-Rust-v9.6-arm64.apk) | `arm64-v8a` | Modern 64-bit phones (smaller download) |
+| [**Controlatron-Rust-v9.6-armv7.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.6-rust/Controlatron-Rust-v9.6-armv7.apk) | `armeabi-v7a` | Older 32-bit phones |
 
 Each APK is signed (v1 + v2 + v3) with the Controlatron release key and
 aligned with `zipalign -P 16`.
 
-**Requirements:** Android 10 (API 29) or newer, Bluetooth, and a PC or
+**Requirements:** Android 9 (API 28) or newer, Bluetooth, and a PC or
 console-style device that accepts Bluetooth HID controllers.
 
 ### Install
@@ -133,7 +133,7 @@ console-style device that accepts Bluetooth HID controllers.
 4. Press **PAIR A PC**, then pair "Controlatron" from the PC's Bluetooth
    settings. It reconnects automatically next time.
 
-> **Coming from v9.2 or older:** v9.5 uses a new signing key. Remove the old
+> **Coming from v9.2 or older:** v9.6 uses a new signing key. Remove the old
 > app once, then install the new APK. Later updates work normally; if the key
 > ever changes again, the updater saves the new APK to Downloads and offers
 > to remove the old version.
@@ -184,9 +184,22 @@ console-style device that accepts Bluetooth HID controllers.
 - 8 game presets: Default, FPS, Racing, Casual, Fighting, Retro, MOBA,
   Platformer.
 
+### 🩹 Stability
+- Crash handler: an error writes a log file, and the next start shows a
+  short card that says the app recovered and where the log is. Java errors
+  are logged the same way.
+- Bluetooth link keeps trying to reconnect after many failures (slow retry
+  every 5 s), and recovers by itself when Bluetooth is turned off and on.
+- Report sender reuses its buffers, so no memory is allocated per report.
+- Frame pacing is 60 fps for menus (was about 120 fps), so old phones run
+  cooler and the battery lasts longer.
+
 ### 🔄 Updates
 - Quiet check on each app start against the latest GitHub release; a
   failed check never interrupts.
+- Works on Android 9 (API 28): old phones get the universal or armv7 APK,
+  and a signing-key change saves the APK to Downloads with the legacy
+  storage path on Android 9.
 - Settings → System shows **Update available** with the new version and
   the APK type (`universal`, `arm64` or `armv7`).
 - The app detects which APK is installed now (universal, arm64-only or
@@ -327,9 +340,9 @@ The script compiles the Rust crate for three ABIs, compiles
 packs, aligns (`zipalign -P 16`), signs and verifies three APKs in
 `release/`:
 
-- `Controlatron-Rust-v9.5.apk` (universal)
-- `Controlatron-Rust-v9.5-arm64.apk`
-- `Controlatron-Rust-v9.5-armv7.apk`
+- `Controlatron-Rust-v9.6.apk` (universal)
+- `Controlatron-Rust-v9.6-arm64.apk`
+- `Controlatron-Rust-v9.6-armv7.apk`
 
 No Gradle is used.
 
@@ -388,5 +401,5 @@ this project belong to Mouhamed Dhia Chemkhi (Xoventic).
 ---
 
 <div align="center">
-<sub>Controlatron v9.5-rust · Made with Rust · <a href="README.ar.md">اقرأ بالعربية</a></sub>
+<sub>Controlatron v9.6-rust · Made with Rust · <a href="README.ar.md">اقرأ بالعربية</a></sub>
 </div>

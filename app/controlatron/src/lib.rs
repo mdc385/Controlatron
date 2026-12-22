@@ -30,6 +30,7 @@ mod update;
 use android_activity::input::{InputEvent, KeyAction, Keycode};
 use android_activity::{AndroidApp, InputStatus, MainEvent, PollEvent};
 use std::path::PathBuf;
+use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 
 use config::Config;
@@ -45,6 +46,24 @@ use update::Update;
 
 const TAG: &str = "ControlatronRust";
 
+/// Where the panic hook writes the crash note (set once at startup).
+static CRASH_PATH: OnceLock<PathBuf> = OnceLock::new();
+
+/// Reads and removes old crash notes from the previous run.
+fn take_crash_note(data_dir: &std::path::Path) -> Option<String> {
+    let mut found: Option<String> = None;
+    for name in ["last_crash.txt", "crash_java.txt"] {
+        let p = data_dir.join(name);
+        if let Ok(text) = std::fs::read_to_string(&p) {
+            if found.is_none() && !text.trim().is_empty() {
+                found = Some(text);
+            }
+            let _ = std::fs::remove_file(&p);
+        }
+    }
+    found
+}
+
 #[no_mangle]
 pub extern "C" fn android_main(app: AndroidApp) {
     android_logger::init_once(
@@ -52,15 +71,25 @@ pub extern "C" fn android_main(app: AndroidApp) {
             .with_tag(TAG)
             .with_max_level(log::LevelFilter::Info),
     );
-    // Keep panic text in logcat so a crash report says what failed.
+    let data_dir: PathBuf = app
+        .internal_data_path()
+        .unwrap_or_else(|| PathBuf::from("."));
+    let _ = CRASH_PATH.set(data_dir.join("last_crash.txt"));
+
+    // Keep panic text in logcat and in a file so the next start can tell
+    // the user that the app recovered and where the log is.
     std::panic::set_hook(Box::new(|info| {
         log::error!("panic: {info}");
+        let loc = info
+            .location()
+            .map(|l| format!("{}:{}:{}", l.file(), l.line(), l.column()))
+            .unwrap_or_else(|| "?".to_string());
+        if let Some(p) = CRASH_PATH.get() {
+            let _ = std::fs::write(p, format!("panic at {loc}\n{info}\n"));
+        }
     }));
 
-    let cfg_path: PathBuf = app
-        .internal_data_path()
-        .map(|p| p.join("controlatron-rust.cfg"))
-        .unwrap_or_else(|| PathBuf::from("controlatron-rust.cfg"));
+    let cfg_path: PathBuf = data_dir.join("controlatron-rust.cfg");
     let mut cfg = Config::load(&cfg_path);
     log::info!("Controlatron Rust starting (cfg {:?})", cfg_path);
 
@@ -69,6 +98,10 @@ pub extern "C" fn android_main(app: AndroidApp) {
     let mut mouse = Mouse::new();
     let mut ui = Ui::new();
     ui.set_devices(&load_devices(&cfg_path));
+    if let Some(note) = take_crash_note(&data_dir) {
+        log::warn!("previous run crashed: {}", note.trim());
+        ui.show_crash();
+    }
     let mut splash = Splash::new(cfg.show_splash);
     let mut geometry: Option<Geometry> = None;
     let mut running = true;
@@ -110,9 +143,10 @@ pub extern "C" fn android_main(app: AndroidApp) {
 
     while running {
         let timeout = if need_draw || ui.is_animating() || splash.active() {
-            // About 120 frames per second while something moves. Input events
+            // About 60 frames per second while something moves. Input events
             // still wake the loop at once, so touch response is not capped.
-            Duration::from_millis(8)
+            // Half the old rate: less CPU and battery on old phones.
+            Duration::from_millis(16)
         } else if need_save {
             Duration::from_millis(80)
         } else {
@@ -414,7 +448,6 @@ pub extern "C" fn android_main(app: AndroidApp) {
             }
             cfg_dirty_at = Instant::now();
             need_save = true;
-            log::info!("config changed");
         }
         // Write the config once the changes settle (a slider drag changes the
         // settings every frame; one atomic write is enough).

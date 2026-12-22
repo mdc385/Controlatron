@@ -133,6 +133,8 @@ public final class HidBridge {
     private static boolean receiverRegistered = false;
 
     /* Sender state. */
+    private static final byte[] out7 = new byte[7];
+    private static final byte[] out4 = new byte[4];
     private static final Object sendLock = new Object();
     private static final int MAX_REPORT = 8;
     private static final byte[] pending = new byte[MAX_REPORT];
@@ -195,8 +197,11 @@ public final class HidBridge {
         reconnectRunnable = new Runnable() {
             @Override public void run() {
                 if (destroyed || host != null) return;
-                if (registered) autoConnect();
-                else scheduleReRegister();
+                if (registered) {
+                    if (!autoConnect()) handler.postDelayed(this, 1500);
+                } else {
+                    scheduleReRegister();
+                }
             }
         };
         bondCheckRunnable = new Runnable() {
@@ -205,7 +210,31 @@ public final class HidBridge {
                 autoConnect();
             }
         };
+        installCrashLogger(a);
         log("init");
+    }
+
+    /** Writes an uncaught Java exception to files/crash_java.txt so the Rust
+        side can tell the user on the next start that the app recovered. */
+    private static void installCrashLogger(final Activity a) {
+        try {
+            final Thread.UncaughtExceptionHandler prev = Thread.getDefaultUncaughtExceptionHandler();
+            Thread.setDefaultUncaughtExceptionHandler(new Thread.UncaughtExceptionHandler() {
+                @Override public void uncaughtException(Thread th, Throwable ex) {
+                    try {
+                        java.io.File f = new java.io.File(a.getFilesDir(), "crash_java.txt");
+                        java.io.PrintWriter pw = new java.io.PrintWriter(f);
+                        try {
+                            pw.println("Thread: " + th.getName());
+                            ex.printStackTrace(pw);
+                        } finally {
+                            pw.close();
+                        }
+                    } catch (Throwable ignored) { }
+                    if (prev != null) prev.uncaughtException(th, ex);
+                }
+            });
+        } catch (Throwable ignored) { }
     }
 
     public static void start() {
@@ -222,11 +251,16 @@ public final class HidBridge {
         if (h == null || destroyed) return;
         h.post(new Runnable() {
             @Override public void run() {
-                if (destroyed || registered) return;
-                if (state == STATE_BT_OFF || state == STATE_PERMISSION
-                        || state == STATE_NO_ADAPTER || hid == null) {
-                    initStarted = false;
-                    startOnMain();
+                if (destroyed) return;
+                if (!registered) {
+                    if (state == STATE_BT_OFF || state == STATE_PERMISSION
+                            || state == STATE_NO_ADAPTER || hid == null) {
+                        initStarted = false;
+                        startOnMain();
+                    }
+                } else if (host == null) {
+                    connectFails = 0;
+                    autoConnect();
                 }
             }
         });
@@ -679,8 +713,10 @@ public final class HidBridge {
                     handler.postDelayed(this, 3000);
                 } else if (connectFails == 4) {
                     reRegisterNow();
-                } else if (connectFails > 8) {
-                    /* Stay ready; the user can use PAIR A PC. */
+                } else if (connectFails > 4) {
+                    /* Keep trying slowly; the user can still use PAIR A PC. */
+                    autoConnect();
+                    handler.postDelayed(this, 5000);
                 } else {
                     autoConnect();
                     handler.postDelayed(this, 3000);
@@ -702,11 +738,11 @@ public final class HidBridge {
         scheduleReRegister();
     }
 
-    private static void autoConnect() {
-        if (!autoConnectEnabled || hid == null || destroyed || host != null) return;
+    private static boolean autoConnect() {
+        if (!autoConnectEnabled || hid == null || destroyed || host != null) return false;
         BluetoothAdapter adapter = null;
         try { adapter = BluetoothAdapter.getDefaultAdapter(); } catch (Throwable ignored) { }
-        if (adapter == null) return;
+        if (adapter == null) return false;
         String last = "";
         try { last = prefs.getString("host", ""); } catch (Throwable ignored) { }
         if (!skipSavedHost && last.length() > 0) {
@@ -714,13 +750,13 @@ public final class HidBridge {
                 BluetoothDevice device = adapter.getRemoteDevice(last);
                 if (hid.connect(device)) {
                     armConnectWatchdog();
-                    return;
+                    return true;
                 }
             } catch (Throwable ignored) { }
         }
         try {
             Set<BluetoothDevice> bonded = adapter.getBondedDevices();
-            if (bonded == null) return;
+            if (bonded == null) return false;
             List<BluetoothDevice> order = new ArrayList<>();
             for (BluetoothDevice device : bonded) {
                 /* Only computers, phones and peripherals. Skip headsets. */
@@ -740,11 +776,12 @@ public final class HidBridge {
                 try {
                     if (hid.connect(device)) {
                         armConnectWatchdog();
-                        return;
+                        return true;
                     }
                 } catch (Throwable ignored) { }
             }
         } catch (Throwable ignored) { }
+        return false;
     }
 
     private static void makeDiscoverableSilently() {
@@ -776,6 +813,7 @@ public final class HidBridge {
         try {
             IntentFilter f = new IntentFilter();
             f.addAction(BluetoothDevice.ACTION_BOND_STATE_CHANGED);
+            f.addAction(BluetoothAdapter.ACTION_STATE_CHANGED);
             if (Build.VERSION.SDK_INT >= 33) {
                 activity.registerReceiver(bondReceiver, f, Context.RECEIVER_NOT_EXPORTED);
             } else {
@@ -797,6 +835,35 @@ public final class HidBridge {
                         handler.removeCallbacks(bondCheckRunnable);
                         handler.postDelayed(bondCheckRunnable, 700);
                     }
+                } else if (BluetoothAdapter.ACTION_STATE_CHANGED.equals(intent.getAction())) {
+                    final int st = intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, -1);
+                    if (handler == null || destroyed) return;
+                    handler.post(new Runnable() {
+                        @Override public void run() {
+                            if (destroyed) return;
+                            if (st == BluetoothAdapter.STATE_ON) {
+                                /* Bluetooth came back: register or reconnect now. */
+                                enableAsked = false;
+                                if (!registered) {
+                                    initStarted = false;
+                                    state = STATE_STARTING;
+                                    startOnMain();
+                                } else if (host == null) {
+                                    connectFails = 0;
+                                    autoConnect();
+                                }
+                            } else if (st == BluetoothAdapter.STATE_OFF
+                                    || st == BluetoothAdapter.STATE_TURNING_OFF) {
+                                host = null;
+                                hostName = "";
+                                sendHid = null;
+                                sendHost = null;
+                                state = STATE_BT_OFF;
+                                if (connectWatchdog != null) handler.removeCallbacks(connectWatchdog);
+                                if (reconnectRunnable != null) handler.removeCallbacks(reconnectRunnable);
+                            }
+                        }
+                    });
                 }
             } catch (Throwable ignored) { }
         }
@@ -857,8 +924,17 @@ public final class HidBridge {
                         if (!have) continue;
                         boolean ok;
                         try {
-                            byte[] out = new byte[sendLen];
-                            System.arraycopy(sending, 0, out, 0, sendLen);
+                            byte[] out;
+                            if (sendLen == 7) {
+                                System.arraycopy(sending, 0, out7, 0, 7);
+                                out = out7;
+                            } else if (sendLen == 4) {
+                                System.arraycopy(sending, 0, out4, 0, 4);
+                                out = out4;
+                            } else {
+                                out = new byte[sendLen];
+                                System.arraycopy(sending, 0, out, 0, sendLen);
+                            }
                             ok = h.sendReport(d, REPORT_ID, out);
                         } catch (Throwable t) { ok = false; }
                         if (ok) {

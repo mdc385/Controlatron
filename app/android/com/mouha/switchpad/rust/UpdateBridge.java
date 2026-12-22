@@ -521,6 +521,34 @@ public final class UpdateBridge {
             if (!src.exists() || src.length() <= 0) { state = ST_FAILED; return; }
             String tag = version.length() > 0 ? version : "update";
             String name = "Controlatron-Rust-" + tag.replaceAll("[^A-Za-z0-9._-]", "_") + ".apk";
+            if (Build.VERSION.SDK_INT < 29) {
+                /* Android 9: write the APK directly to the public Downloads
+                   folder (WRITE_EXTERNAL_STORAGE is granted at install). */
+                try {
+                    File dir = Environment.getExternalStoragePublicDirectory(
+                            Environment.DIRECTORY_DOWNLOADS);
+                    if (dir != null && !dir.exists()) dir.mkdirs();
+                    File dst = new File(dir, name);
+                    InputStream in = new FileInputStream(src);
+                    java.io.FileOutputStream out = new java.io.FileOutputStream(dst);
+                    try {
+                        byte[] buf = new byte[16384];
+                        int n;
+                        while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+                        out.flush();
+                    } finally {
+                        try { out.close(); } catch (Throwable ignored) { }
+                        try { in.close(); } catch (Throwable ignored) { }
+                    }
+                    log("saved " + name + " to Downloads (legacy)");
+                    state = ST_NEED_UNINSTALL;
+                    return;
+                } catch (Throwable t) {
+                    log("legacy save failed: " + t);
+                    state = ST_FAILED;
+                    return;
+                }
+            }
             ContentResolver cr = activity.getContentResolver();
             /* Remove an older copy of the same file if one is there. */
             try {

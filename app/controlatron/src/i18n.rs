@@ -761,6 +761,24 @@ fn other(lang: usize, en: &str) -> Option<&'static str> {
             "Ячейка, сохранённая при подключённом ПК, запоминает его и загружается при подключении.",
             "Bağlı bir bilgisayarla kaydedilen yuva o bilgisayarı hatırlar ve bağlandığında yüklenir.",
         ],
+        "FPS" => ["FPS", "FPS", "FPS", "FPS", "FPS", "FPS"],
+        "Turbo" => ["Turbo", "Turbo", "Turbo", "Turbo", "Turbo", "Turbo"],
+        "Recovered from a crash" => [
+            "Recuperado tras un cierre inesperado",
+            "Récupéré après un plantage",
+            "Nach einem Absturz wiederhergestellt",
+            "Recuperado após um erro",
+            "Восстановлено после сбоя",
+            "Çökmeden sonra kurtarıldı",
+        ],
+        "The last run closed because of an error. A log file was saved in the app folder. If it happens again, send that log to the developer." => [
+            "La última ejecución se cerró por un error. Se guardó un archivo de registro en la carpeta de la app. Si vuelve a pasar, envía ese registro al desarrollador.",
+            "La dernière exécution s’est arrêtée sur une erreur. Un fichier journal a été enregistré dans le dossier de l’app. Si cela se reproduit, envoyez ce journal au développeur.",
+            "Der letzte Lauf wurde wegen eines Fehlers beendet. Eine Protokolldatei wurde im App-Ordner gespeichert. Wenn es wieder passiert, sende dieses Protokoll an den Entwickler.",
+            "A última execução fechou por causa de um erro. Um arquivo de registro foi salvo na pasta do app. Se acontecer de novo, envie esse registro ao desenvolvedor.",
+            "Прошлый запуск завершился из-за ошибки. Файл журнала сохранён в папке приложения. Если это повторится, отправьте этот журнал разработчику.",
+            "Son çalışma bir hata nedeniyle kapandı. Uygulama klasörüne bir günlük dosyası kaydedildi. Tekrar olursa bu günlüğü geliştiriciye gönderin.",
+        ],
         _ => return None,
     };
     Some(row[i])
@@ -938,6 +956,21 @@ pub fn zh_text(en: &str) -> Option<&'static str> {
         "Not set" => "未设置",
         "A slot saved while a PC is connected remembers that PC and loads when it connects." => {
             "在连接电脑时保存的槽位会记住该电脑，并在它连接时自动加载。"
+        }
+        "Allow Bluetooth permission" => "允许蓝牙权限",
+        "PC has no Bluetooth?" => "电脑没有蓝牙？",
+        "GOT IT" => "知道了",
+        "Update needs a fresh install" => "更新需要全新安装",
+        "Tap to remove old app" => "点按移除旧应用",
+        "The new update is saved in Downloads. Android cannot install it over the old version because the signing key changed. Tap the row, confirm removal, then open Downloads and install the new APK." => {
+            "新更新已保存到“下载”文件夹。由于签名密钥已更换，安卓无法在旧版本上直接安装。点按该行并确认移除，然后打开“下载”安装新的 APK。"
+        }
+        "Use a USB Bluetooth dongle. Windows has its driver built in, so the PC needs no software or app. Plug the dongle in, tap PAIR A PC, then on Windows open Settings > Bluetooth & devices > Add device and pick Controlatron." => {
+            "请使用 USB 蓝牙适配器。Windows 自带它的驱动，所以电脑不需要安装任何软件或应用。插上适配器，点按“与电脑配对”，然后在 Windows 打开“设置 > 蓝牙和设备 > 添加设备”，选择 Controlatron。"
+        }
+        "Recovered from a crash" => "已从错误中恢复",
+        "The last run closed because of an error. A log file was saved in the app folder. If it happens again, send that log to the developer." => {
+            "上次运行因错误而关闭。应用文件夹中已保存日志文件。如果再次发生，请把该日志发送给开发者。"
         }
         _ => return None,
     })

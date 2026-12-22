@@ -582,174 +582,6 @@ fn blit(dst: &mut Pixmap, src: &Pixmap, dx: i32, dy: i32, clip: (i32, i32, i32, 
 
 // ---- layout builder ---------------------------------------------------------
 
-/// Old Chinese lookup kept for reference; translations now live in i18n.rs.
-#[allow(dead_code)]
-fn zh_text(en: &str) -> Option<&'static str> {
-    Some(match en {
-        "MENU" => "菜单",
-        "Connected - gamepad ready" => "已连接 - 手柄就绪",
-        "Ready - pair from the PC" => "就绪 - 请从电脑配对",
-        "Starting Bluetooth..." => "正在启动蓝牙...",
-        "Disconnected - reconnecting" => "已断开 - 正在重连",
-        "Bluetooth is off" => "蓝牙已关闭",
-        "Allow Nearby devices permission" => "请允许“附近设备”权限",
-        "Allow Bluetooth permission" => "允许蓝牙权限",
-        "PC has no Bluetooth?" => "电脑没有蓝牙？",
-        "MOUSE" => "鼠标",
-        "Mouse mode" => "鼠标模式",
-        "Mouse speed" => "鼠标速度",
-        "Mouse" => "鼠标",
-        "Gamepad" => "游戏手柄",
-        "Drag to move\nTap: left click\nTwo fingers: scroll\nTwo-finger tap: right click" => {
-            "拖动移动光标\n轻点：左键\n双指：滚动\n双指轻点：右键"
-        }
-        "LEFT CLICK" => "左键",
-        "RIGHT CLICK" => "右键",
-        "Edit layout" => "编辑布局",
-        "Done" => "完成",
-        "Drag a button to move it. Select a button, then use - and + to change its size." => {
-            "拖动按键可移动。选中按键后，用 - 和 + 调整大小。"
-        }
-        "Reset layout" => "重置布局",
-        "Device profiles" => "设备配置",
-        "Not set" => "未设置",
-        "A slot saved while a PC is connected remembers that PC and loads when it connects." => {
-            "在连接电脑时保存的槽位会记住该电脑，并在它连接时自动加载。"
-        }
-        "GOT IT" => "知道了",
-        "Use a USB Bluetooth dongle. Windows has its driver built in, so the PC needs no software or app. Plug the dongle in, tap PAIR A PC, then on Windows open Settings > Bluetooth & devices > Add device and pick Controlatron." => {
-            "请使用 USB 蓝牙适配器。Windows 自带它的驱动，所以电脑不需要安装任何软件或应用。插上适配器，点按“与电脑配对”，然后在 Windows 打开“设置 > 蓝牙和设备 > 添加设备”，选择 Controlatron。"
-        }
-        "No Bluetooth on this phone" => "此手机没有蓝牙",
-        "Bluetooth error - retrying" => "蓝牙错误 - 正在重试",
-        "Bluetooth HID link is active" => "蓝牙 HID 连接已激活",
-        "Open Bluetooth on the PC and pair" => "在电脑上打开蓝牙并配对",
-        "Bluetooth permissions are needed" => "需要蓝牙权限",
-        "Connection is automatic after pairing" => "配对后会自动连接",
-        "Rust build - pad design matches Java v8.1" => "Rust 版本 - 按键布局与 Java v8.1 一致",
-        "SETTINGS" => "设置",
-        "PAIR A PC" => "配对电脑",
-        "Pad" => "手柄",
-        "Theme" => "主题",
-        "Button style" => "按键样式",
-        "3D buttons (experimental)" => "3D 按键（实验性）",
-        "Experimental - not finished yet. The 3D look is a preview; some shapes are still simple." => "实验性功能，尚未完成。3D 外观仅为预览，部分按键仍为简单形状。",
-        "Stick mode" => "摇杆模式",
-        "Mobile" => "移动",
-        "Fixed" => "固定",
-        "App" => "应用",
-        "All settings" => "全部设置",
-        "Settings" => "设置",
-        "Language" => "语言",
-        "Size" => "尺寸",
-        "Pad scale" => "手柄缩放",
-        "Stick size" => "摇杆大小",
-        "Button size" => "按键大小",
-        "Menu button size" => "菜单键大小",
-        "Stick style" => "摇杆样式",
-        "Auto" => "自动",
-        "Style" => "样式",
-        "Accent colour" => "强调色",
-        "Custom colour" => "自定义颜色",
-        "Stick" => "摇杆",
-        "Stick travel" => "摇杆行程",
-        "Knob travel" => "摇杆帽行程",
-        "Invert X" => "反转 X 轴",
-        "Invert Y" => "反转 Y 轴",
-        "Touch haptics" => "触摸振动",
-        "Haptic strength" => "振动强度",
-        "Haptic length" => "振动时长",
-        "Swap A/B and X/Y" => "交换 A/B 和 X/Y",
-        "Swap left and right sticks" => "交换左右摇杆",
-        "Swap L/R and ZL/ZR" => "交换 L/R 和 ZL/ZR",
-        "Menu button on the left" => "菜单键放在左侧",
-        "Deadzone" => "死区",
-        "Response curve" => "响应曲线",
-        "Report rate" => "报告率",
-        "App language" => "应用语言",
-        "Startup" => "启动",
-        "Show splash screen" => "显示启动画面",
-        "Keep screen on" => "保持屏幕常亮",
-        "Statistics" => "统计",
-        "Reports sent" => "已发送报告",
-        "Send failures" => "发送失败",
-        "Link" => "连接",
-        "Connected" => "已连接",
-        "Ready" => "就绪",
-        "Reconnecting" => "正在重连",
-        "Bluetooth off" => "蓝牙已关闭",
-        "Permission needed" => "需要权限",
-        "Starting" => "正在启动",
-        "About" => "关于",
-        "Version" => "版本",
-        "Engine" => "引擎",
-        "Pad design" => "按键布局",
-        "Reset" => "重置",
-        "Reset all settings" => "重置所有设置",
-        "Reset counters" => "重置计数",
-        "Show tutorial again" => "再次显示教程",
-        "Game presets" => "游戏预设",
-        "Default" => "默认",
-        "FPS" => "FPS",
-        "Racing" => "竞速",
-        "Casual" => "休闲",
-        "Fighting" => "格斗",
-        "Retro" => "街机",
-        "Profiles" => "配置档案",
-        "Slot" => "档案",
-        "Save" => "保存",
-        "Load" => "读取",
-        "Stores theme, look, feel and sizes in a slot. Load brings them back." => {
-            "将主题、外观、手感和尺寸保存到档案。读取可恢复这些设置。"
-        }
-        "Pad scale changes the whole deck. The other sliders resize one part each." => {
-            "手柄缩放会改变整个手柄。其他滑块分别调整各个部分。"
-        }
-        "Accent colour changes buttons, sliders and highlights. The theme gradient stays the same." => {
-            "强调色会改变按键、滑块和高亮。主题渐变保持不变。"
-        }
-        "Mobile puts the base under your thumb. Fixed keeps the ring in place, like a real stick." => {
-            "移动模式会把底座放在拇指下方。固定模式会让圆环保持在原位，像真实摇杆一样。"
-        }
-        "Restores the default theme, accent, button style and sizes." => {
-            "恢复默认主题、强调色、按键样式和尺寸。"
-        }
-        "Presets change stick feel, deadzone, response curve, swaps and report rate. Theme, language and sizes stay the same." => {
-            "预设会改变摇杆手感、死区、响应曲线、交换设置和报告率。主题、语言和尺寸保持不变。"
-        }
-        "Update" => "更新",
-        "Update needs a fresh install" => "更新需要全新安装",
-        "Tap to remove old app" => "点按移除旧应用",
-        "The new update is saved in Downloads. Android cannot install it over the old version because the signing key changed. Tap the row, confirm removal, then open Downloads and install the new APK." => {
-            "新更新已保存到“下载”文件夹。由于签名密钥已更换，安卓无法在旧版本上直接安装。点按该行并确认移除，然后打开“下载”安装新的 APK。"
-        }
-        "Check for updates" => "检查更新",
-        "Up to date" => "已是最新",
-        "Checking for updates" => "正在检查更新",
-        "Update available" => "有可用更新",
-        "Downloading update" => "正在下载更新",
-        "Installing update" => "正在安装更新",
-        "Update failed" => "更新失败",
-        "Allow app installs" => "允许安装应用",
-        "Allow display over other apps" => "允许显示在其他应用上层",
-        "Needed so Controlatron can reopen itself after the update." => {
-            "用于在更新后自动重新打开 Controlatron。"
-        },
-        "Tap to open" => "点按打开",
-        "Tap to retry" => "点按重试",
-        "The app downloads the APK that matches this build: universal, arm64 or armv7." => {
-            "应用会下载与当前版本匹配的 APK：通用版、arm64 或 armv7。"
-        }
-        "Android asks you to confirm the install. Controlatron reopens after the update." => {
-            "Android 会请你确认安装。更新后 Controlatron 会自动重新打开。"
-        }
-        "Could not check or download the update. Check the internet connection and tap again." => {
-            "无法检查或下载更新。请检查网络连接后再点按一次。"
-        }
-        _ => return None,
-    })
-}
-
 struct B<'a> {
     x: f32,
     cw: f32,
@@ -1435,6 +1267,8 @@ impl<'a> B<'a> {
             } else {
                 format!("{} {}", i + 1, dev)
             };
+            let max_lbl_w = (right - left) - sw - lw - gap * 2.0 - self.dp(10.0);
+            let lbl = fit_label(self, lbl, size, max_lbl_w);
             let (save_x, load_x) = if self.rtl {
                 (left, left + sw + gap)
             } else {
@@ -1629,6 +1463,22 @@ fn wrap_text(text: &TextEngine, s: &str, size: f32, rtl: bool, zh: bool, maxw: f
     lines
 }
 
+/// Cuts a label and adds an ellipsis when it is wider than `maxw`.
+fn fit_label(b: &B, mut s: String, size: f32, maxw: f32) -> String {
+    if maxw <= 0.0 || b.measure(&s, size, false) <= maxw {
+        return s;
+    }
+    let ell = "…";
+    while s.chars().count() > 1 {
+        s.pop();
+        let trial = format!("{}{}", s.trim_end(), ell);
+        if b.measure(&trial, size, false) <= maxw {
+            return trial;
+        }
+    }
+    ell.to_string()
+}
+
 fn fill_rect_widget(ws: &mut Vec<W>, rect: RectF, radius: f32, color: u32) {
     ws.push(W::Rect { rect, fill: Some(color), border: None, radii: [radius, radius, radius, radius] });
 }
@@ -1762,7 +1612,7 @@ fn build_menu(b: &mut B) {
 
     b.y += b.dp(14.0);
     let foot_size = b.dp(11.0);
-    let foot = "Controlatron 9.5-Rust".to_string();
+    let foot = "Controlatron 9.6-Rust".to_string();
     b.text_at(
         b.x + b.cw / 2.0,
         b.y + foot_size,
@@ -2047,11 +1897,11 @@ fn build_settings(b: &mut B, tab: usize) {
             let app_lbl = b.t("App", "التطبيق");
             b.info_row(&app_lbl, "Controlatron", true);
             let dev_lbl = b.t("Developer", "المطوّر");
-            b.info_row(&dev_lbl, "MDC", false);
+            b.info_row(&dev_lbl, "Mouhamed Dhia Chemkhi", false);
             let pub_lbl = b.t("Publisher", "الناشر");
             b.info_row(&pub_lbl, "Xoventic", false);
             let ver = b.t("Version", "الإصدار");
-            b.info_row(&ver, "9.5-Rust", false);
+            b.info_row(&ver, "9.6-Rust", false);
             b.card_end(start, top);
 
             b.section(&b.t("Reset", "إعادة الضبط"));
@@ -2146,6 +1996,7 @@ pub struct Ui {
     upd: UpdateInfo,
     tutorial: Option<usize>,
     help: bool,
+    crash: bool,
     cache: Option<ContentCache>,
     fling: f32,
     fling_last: Instant,
@@ -2192,6 +2043,7 @@ impl Ui {
             upd: UpdateInfo::default(),
             tutorial: None,
             help: false,
+            crash: false,
             cache: None,
             fling: 0.0,
             fling_last: Instant::now(),
@@ -2250,7 +2102,14 @@ impl Ui {
     }
 
     pub fn is_open(&self) -> bool {
-        self.screen.is_some() || self.tutorial.is_some() || self.help
+        self.screen.is_some() || self.tutorial.is_some() || self.help || self.crash
+    }
+
+    /// Shows the "recovered from a crash" card over the pad.
+    pub fn show_crash(&mut self) {
+        self.crash = true;
+        self.reset_drag();
+        self.hits.clear();
     }
 
     /// The settings page covers the whole screen, so the pad below it can be
@@ -2275,6 +2134,7 @@ impl Ui {
     pub fn open_layout(&mut self) {
         self.screen = Some(Screen::Layout);
         self.help = false;
+        self.crash = false;
         self.anim = 1.0;
         self.anim_dur = Duration::ZERO;
         self.reset_drag();
@@ -2310,6 +2170,7 @@ impl Ui {
     pub fn open_menu(&mut self) {
         self.screen = Some(Screen::Menu);
         self.help = false;
+        self.crash = false;
         self.start_anim(90);
         self.reset_drag();
         self.hits.clear();
@@ -2318,6 +2179,7 @@ impl Ui {
     pub fn close(&mut self) {
         self.screen = None;
         self.help = false;
+        self.crash = false;
         self.anim = 0.0;
         self.anim_dur = Duration::ZERO;
         self.reset_drag();
@@ -2329,6 +2191,7 @@ impl Ui {
     pub fn go_menu(&mut self) {
         self.screen = Some(Screen::Menu);
         self.help = false;
+        self.crash = false;
         self.anim = 1.0;
         self.anim_dur = Duration::ZERO;
         self.reset_drag();
@@ -2338,6 +2201,7 @@ impl Ui {
     pub fn open_settings(&mut self, tab: usize) {
         self.tab = tab.min(3);
         self.help = false;
+        self.crash = false;
         self.screen = Some(Screen::Settings);
         self.start_anim(90);
         self.reset_drag();
@@ -2362,6 +2226,12 @@ impl Ui {
     /// Android Back key: close the tutorial, go back from settings to the
     /// menu, or close the menu. Returns true when the key was used.
     pub fn handle_back(&mut self, cfg: &mut Config) -> bool {
+        if self.crash {
+            self.crash = false;
+            self.reset_drag();
+            self.hits.clear();
+            return true;
+        }
         if self.help {
             self.help = false;
             self.reset_drag();
@@ -2405,7 +2275,7 @@ impl Ui {
             return out;
         }
         out.redraw = true;
-        if self.tutorial.is_some() || self.help {
+        if self.tutorial.is_some() || self.help || self.crash {
             match action {
                 MotionAction::Down | MotionAction::PointerDown => {
                     if self.active_ptr.is_none() {
@@ -2824,6 +2694,21 @@ impl Ui {
         pal: &Palette,
         text: &TextEngine,
     ) {
+        if self.crash {
+            self.hits.clear();
+            self.hit_btns.clear();
+            let w = frame.width() as f32;
+            let h = frame.height() as f32;
+            let lang = cfg.lang();
+            let title = i18n::tr(lang, "Recovered from a crash", "تم التعافي من خطأ");
+            let body = i18n::tr(
+                lang,
+                "The last run closed because of an error. A log file was saved in the app folder. If it happens again, send that log to the developer.",
+                "أُغلق التشغيل السابق بسبب خطأ. حُفظ ملف سجل في مجلد التطبيق. إن تكرر الأمر فأرسل ذلك السجل إلى المطوّر.",
+            );
+            self.draw_card(frame, cfg, pal, text, w, h, title, body);
+            return;
+        }
         if self.help {
             self.hits.clear();
             self.hit_btns.clear();
@@ -2924,8 +2809,9 @@ impl Ui {
         );
     }
 
-    /// Help card from the side menu: how to connect a PC that has no Bluetooth.
-    fn draw_help(
+    /// Centered message card with one GOT IT button. Closes on the button,
+    /// an outside tap or Back.
+    fn draw_card(
         &mut self,
         frame: &mut Pixmap,
         cfg: &Config,
@@ -2933,6 +2819,8 @@ impl Ui {
         text: &TextEngine,
         w: f32,
         h: f32,
+        title: &str,
+        body: &str,
     ) {
         let lang = cfg.lang();
         let rtl = i18n::rtl(lang);
@@ -2943,12 +2831,6 @@ impl Ui {
         if let Some(r) = Rect::from_xywh(0.0, 0.0, w, h) {
             frame.fill_rect(r, &p, Transform::identity(), None);
         }
-        let title = i18n::tr(lang, "PC has no Bluetooth?", "الكمبيوتر لا يوجد به بلوتوث؟");
-        let body = i18n::tr(
-            lang,
-            "Use a USB Bluetooth dongle. Windows has its driver built in, so the PC needs no software or app. Plug the dongle in, tap PAIR A PC, then on Windows open Settings > Bluetooth & devices > Add device and pick Controlatron.",
-            "استعمل دونغل بلوتوث USB. تعريفه موجود داخل ويندوز، فلا يحتاج الكمبيوتر أي برنامج أو تطبيق. أدخل الدونغل، واضغط اقترن بجهاز كمبيوتر، ثم في ويندوز افتح الإعدادات > Bluetooth والأجهزة > إضافة جهاز واختر Controlatron.",
-        );
         let pad_x = 22.0 * dp;
         let pad_top = 20.0 * dp;
         let card_w = (380.0 * dp).min(w * 0.86);
@@ -3030,6 +2912,26 @@ impl Ui {
         );
         self.hits.push(Hot { rect: RectF::new(0.0, 0.0, w, h), hit: Hit::Click(Action::CloseHelp) });
         self.hits.push(Hot { rect: btn.inflate(4.0 * dp), hit: Hit::Click(Action::CloseHelp) });
+    }
+
+    /// Help card from the side menu: how to connect a PC that has no Bluetooth.
+    fn draw_help(
+        &mut self,
+        frame: &mut Pixmap,
+        cfg: &Config,
+        pal: &Palette,
+        text: &TextEngine,
+        w: f32,
+        h: f32,
+    ) {
+        let lang = cfg.lang();
+        let title = i18n::tr(lang, "PC has no Bluetooth?", "الكمبيوتر لا يوجد به بلوتوث؟");
+        let body = i18n::tr(
+            lang,
+            "Use a USB Bluetooth dongle. Windows has its driver built in, so the PC needs no software or app. Plug the dongle in, tap PAIR A PC, then on Windows open Settings > Bluetooth & devices > Add device and pick Controlatron.",
+            "استعمل دونغل بلوتوث USB. تعريفه موجود داخل ويندوز، فلا يحتاج الكمبيوتر أي برنامج أو تطبيق. أدخل الدونغل، واضغط اقترن بجهاز كمبيوتر، ثم في ويندوز افتح الإعدادات > Bluetooth والأجهزة > إضافة جهاز واختر Controlatron.",
+        );
+        self.draw_card(frame, cfg, pal, text, w, h, title, body);
     }
 
     /// First-run tutorial: dim scrim, centered card, 4 pages, SKIP / NEXT / START.
@@ -3288,7 +3190,7 @@ impl Ui {
         let face_h = bh - depth;
         let mut x = margin;
         let mut rects: Vec<(RectF, Action, bool)> = Vec::new();
-        for (i, (lbl, act, primary)) in items.iter().enumerate() {
+        for (i, (_lbl, act, primary)) in items.iter().enumerate() {
             let bw = if i < n_small { small_w } else { other_w };
             rects.push((RectF::new(x, by, bw, face_h), act.clone(), *primary));
             x += bw + gap;
@@ -4076,6 +3978,7 @@ pub fn apply_action(action: &Action, cfg: &mut Config, ui: &mut Ui) -> Applied {
         }
         Action::CloseHelp => {
             ui.help = false;
+            ui.crash = false;
             ui.reset_drag();
         }
         Action::UpdateNow => {

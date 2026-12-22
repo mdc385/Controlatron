@@ -3,6 +3,38 @@
 All notable releases of Controlatron. Download the APKs from
 [GitHub Releases](../../releases).
 
+## v9.6-rust - 2026-12-22
+
+Stability, old phones, Bluetooth recovery and text fixes.
+
+### Added
+- Crash handler: a Rust panic writes `last_crash.txt` in the app folder; an
+  uncaught Java exception writes `crash_java.txt`. On the next start the app
+  shows a short "Recovered from a crash" card with an OK button and logs
+  where the file is, then removes the note.
+- Android 9 (API 28) support: minSdk 29 -> 28; legacy storage path saves the
+  update APK to Downloads on Android 9; `WRITE_EXTERNAL_STORAGE` added with
+  `maxSdkVersion="28"`.
+
+### Changed
+- Bluetooth link: adapter on/off broadcast is handled (re-registers on
+  Bluetooth on, state off on Bluetooth off); reconnect keeps retrying every
+  5 s after many failures instead of stopping; the sender thread reuses its
+  output buffers (no allocation per report); refresh retries a connection
+  when the app resumes while registered but not connected.
+- Performance: UI frame pacing 8 ms -> 16 ms (about 60 fps) so old phones
+  use less CPU and battery; removed a log line that fired on every slider
+  step.
+- UI: About shows the full developer name (Mouhamed Dhia Chemkhi), saved
+  profile labels are cut with "..." when too long, version 9.6-Rust.
+- Language fixes: Chinese entries for the Bluetooth permission, help card
+  and update rows moved into the real table in `i18n.rs`; removed the unused
+  Chinese lookup in `ui.rs`; added Spanish/French/German/Portuguese/Russian/
+  Turkish rows for FPS, Turbo and the new crash strings.
+
+### Notes
+- Version is 9.6-Rust (versionCode 12).
+
 ## v9.5-rust - 2026-12-22
 
 Mouse mode, per-button layout and device profiles.

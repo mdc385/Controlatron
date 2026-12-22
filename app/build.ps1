@@ -1,9 +1,9 @@
-# Controlatron v9.5 (Rust) - Android build script
+# Controlatron v9.6 (Rust) - Android build script
 #
 # Builds three signed APKs into <repo>/release:
-#   Controlatron-Rust-v9.5.apk         universal (arm64-v8a, armeabi-v7a, x86_64)
-#   Controlatron-Rust-v9.5-arm64.apk   arm64-v8a phones only
-#   Controlatron-Rust-v9.5-armv7.apk   armeabi-v7a phones only
+#   Controlatron-Rust-v9.6.apk         universal (arm64-v8a, armeabi-v7a, x86_64)
+#   Controlatron-Rust-v9.6-arm64.apk   arm64-v8a phones only
+#   Controlatron-Rust-v9.6-armv7.apk   armeabi-v7a phones only
 #
 # Requirements:
 #   - Android SDK with platform 35/36 and NDK
@@ -27,7 +27,7 @@ $BUILD = Join-Path $HERE 'build'
 $RELEASE = Join-Path $ROOT 'release'
 $RES = Join-Path $ROOT 'res'
 $KEYSTORE = Join-Path $ROOT 'switchpad.keystore'
-$VERSION = '9.5'
+$VERSION = '9.6'
 
 function Fail($msg) { Write-Host "FAILED: $msg"; exit 1 }
 function Check([string]$what) {
@@ -133,7 +133,7 @@ $flata = Join-Path $BUILD 'res.zip'
 & $aapt2 compile --dir $RES -o $flata
 Check 'aapt2 compile'
 $base = Join-Path $BUILD 'base.apk'
-$log = & $aapt2 link -o $base -I $PLATFORM --manifest $MANIFEST --min-sdk-version 29 --target-sdk-version 36 $flata 2>&1
+$log = & $aapt2 link -o $base -I $PLATFORM --manifest $MANIFEST --min-sdk-version 28 --target-sdk-version 36 $flata 2>&1
 if ($LASTEXITCODE -ne 0) { $log | Write-Host; Fail 'aapt2 link failed' }
 
 Write-Host '[4/5] pack, align and sign 3 APKs...'
