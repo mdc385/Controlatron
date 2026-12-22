@@ -184,12 +184,24 @@ struct PressAnim {
     from: f32,
     to: f32,
     dur: Duration,
+    /// Pop-up easing: goes a little past the resting point and settles back.
+    overshoot: bool,
 }
 
 impl PressAnim {
     fn value(&self) -> f32 {
         let t = (self.start.elapsed().as_secs_f32() / self.dur.as_secs_f32().max(0.001)).clamp(0.0, 1.0);
-        let e = 1.0 - (1.0 - t) * (1.0 - t);
+        let e = if self.overshoot {
+            // ease-out-back: fast return with a small bounce.
+            let c1 = 1.70158f32;
+            let c3 = c1 + 1.0;
+            let u = t - 1.0;
+            1.0 + c3 * u * u * u + c1 * u * u
+        } else {
+            // ease-out-cubic: fast sink, soft stop.
+            let u = 1.0 - t;
+            1.0 - u * u * u
+        };
         self.from + (self.to - self.from) * e
     }
     fn done(&self) -> bool {
@@ -1676,7 +1688,7 @@ fn build_menu(b: &mut B) {
 
     b.y += b.dp(14.0);
     let foot_size = b.dp(11.0);
-    let foot = "Controlatron 9.7-Rust".to_string();
+    let foot = "Controlatron 9.8-Rust".to_string();
     b.text_at(
         b.x + b.cw / 2.0,
         b.y + foot_size,
@@ -1995,7 +2007,7 @@ fn build_settings(b: &mut B, tab: usize) {
             let pub_lbl = b.t("Publisher", "الناشر");
             b.info_row(&pub_lbl, "Xoventic", false);
             let ver = b.t("Version", "الإصدار");
-            b.info_row(&ver, "9.7-Rust", false);
+            b.info_row(&ver, "9.8-Rust", false);
             b.card_end(start, top);
 
             b.section(&b.t("Reset", "إعادة الضبط"));
@@ -2660,11 +2672,12 @@ impl Ui {
             start: Instant::now(),
             from: 0.0,
             to: 1.0,
-            dur: Duration::from_millis(70),
+            dur: Duration::from_millis(90),
+            overshoot: false,
         });
     }
 
-    /// Lets the pressed button pop back up.
+    /// Lets the pressed button pop back up with a small bounce.
     fn end_press(&mut self) {
         if let Some(p) = self.press {
             if p.to > 0.0 {
@@ -2672,9 +2685,10 @@ impl Ui {
                     btn: p.btn,
                     rect: p.rect,
                     start: Instant::now(),
-                    from: p.value(),
+                    from: p.value().max(0.0),
                     to: 0.0,
-                    dur: Duration::from_millis(90),
+                    dur: Duration::from_millis(150),
+                    overshoot: true,
                 });
             }
         }
@@ -2706,7 +2720,7 @@ impl Ui {
             self.press = None;
             return;
         }
-        if v <= 0.002 {
+        if v.abs() <= 0.002 {
             return;
         }
         let btn = {
@@ -2730,41 +2744,56 @@ impl Ui {
         let rad = btn.radius.min(r.w.min(r.h) / 2.0);
         let off = btn.depth * v;
 
-        // Erase the strip the face leaves behind: copy the background row
-        // just above the button down over it.
-        let fw = frame.width() as i32;
-        let fh = frame.height() as i32;
-        let x0 = (r.x.round() as i32).max(0);
-        let x1 = ((r.x + r.w).round() as i32).min(fw);
-        let y_src = r.y.floor() as i32 - 1;
-        let clip_top = clip.y.ceil() as i32;
-        let clip_bot = ((clip.y + clip.h).floor() as i32).min(fh);
-        if y_src >= clip_top && y_src >= 0 && y_src < fh && x1 > x0 {
-            let y0 = (r.y.floor() as i32).max(clip_top).max(0);
-            let y1 = ((r.y + off).ceil() as i32).min(clip_bot);
-            if y1 > y0 {
-                let row_len = (x1 - x0) as usize * 4;
-                let src_start = (y_src as usize * fw as usize + x0 as usize) * 4;
-                let row: Vec<u8> = frame.data()[src_start..src_start + row_len].to_vec();
-                let data = frame.data_mut();
-                for y in y0..y1 {
-                    let start = (y as usize * fw as usize + x0 as usize) * 4;
-                    data[start..start + row_len].copy_from_slice(&row);
-                }
+        let Some(mask) = clip_mask(frame, clip) else { return };
+
+        // Soft glow ring around the pressed button for a clear touch response.
+        let glow_a = (v.max(0.0) * 0.45 * 255.0).clamp(0.0, 255.0) as u8;
+        if glow_a > 2 {
+            let gc = blend(btn.face, 0xFFFFFFFF, 0.55);
+            let ring = RectF::new(
+                r.x - 2.0,
+                r.y - 2.0,
+                r.w + 4.0,
+                r.h + btn.depth + 4.0,
+            );
+            let rr = rad + 2.0;
+            if let Some(path) = round_rect_path(ring.x, ring.y, ring.w, ring.h, [rr; 4]) {
+                let mut gp = Paint::default();
+                gp.anti_alias = true;
+                gp.set_color(argb_with_alpha(gc, glow_a));
+                let stroke = Stroke {
+                    width: 2.0,
+                    line_cap: LineCap::Round,
+                    ..Default::default()
+                };
+                frame.stroke_path(&path, &gp, &stroke, Transform::identity(), Some(&mask));
             }
         }
 
-        let Some(mask) = clip_mask(frame, clip) else { return };
-        let lip = RectF::new(r.x, r.y + btn.depth, r.w, r.h);
-        if let Some(path) = round_rect_path(lip.x, lip.y, lip.w, lip.h, [rad; 4]) {
+        // The whole button body in the dark edge colour: at rest only the
+        // bottom lip shows; when pressed it also shows as the strip the face
+        // uncovers on top. No background pixels are copied, so gradients and
+        // cards behind the button stay clean.
+        let body = RectF::new(r.x, r.y, r.w, r.h + btn.depth);
+        if let Some(path) = round_rect_path(body.x, body.y, body.w, body.h, [rad; 4]) {
             let mut lp = Paint::default();
             lp.anti_alias = true;
             lp.set_color(argb(btn.edge));
             frame.fill_path(&path, &lp, tiny_skia::FillRule::Winding, Transform::identity(), Some(&mask));
         }
-        let face = blend(btn.face, 0xFF000000, 0.05 * v);
+        let face = blend(btn.face, 0xFF000000, 0.10 * v.max(0.0));
         let face_rect = RectF::new(r.x, r.y + off, r.w, r.h);
         draw_btn_face(frame, face_rect, [rad; 4], face, Some(&mask));
+        // Thin top highlight so the sunk face still reads as a button.
+        if v.max(0.0) > 0.05 {
+            let hl = RectF::new(
+                face_rect.x + rad * 0.6,
+                face_rect.y + 1.2,
+                (face_rect.w - rad * 1.2).max(1.0),
+                1.4,
+            );
+            fill_round(frame, hl, [0.7; 4], 0x26FFFFFF);
+        }
         for part in &btn.parts {
             if let Some(moved) = shift_part(part, ox, oy + off) {
                 draw_widget(frame, &moved, text, rtl);

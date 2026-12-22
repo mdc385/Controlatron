@@ -3,6 +3,24 @@
 All notable releases of Controlatron. Download the APKs from
 [GitHub Releases](../../releases).
 
+## v9.8-rust - 2026-12-22
+
+Button press animation rework.
+
+### Changed
+- Pressed 3D buttons sink with ease-out-cubic (90 ms) and pop back with
+  ease-out-back (150 ms) and a small bounce.
+- A soft glow ring around the pressed button and a thin top highlight make the
+  press state clearer.
+- The face now darkens a little when pressed (was 5 %, now 10 %).
+- Version 9.8-Rust, versionCode 14.
+
+### Fixed
+- `draw_press` no longer copies the pixel row above the button over the strip
+  the face uncovers. The button body is drawn as a rounded edge-coloured shape
+  instead, so cards, gradients and borders behind buttons stay clean, and no
+  buffer is allocated per frame.
+
 ## v9.7-rust - 2026-12-22
 
 Quick connect, crash log sharing, turbo buttons, mouse upgrades and profiles.

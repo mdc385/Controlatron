@@ -172,3 +172,17 @@ them here. They are recorded only in `git log` and `CHANGELOG.md`.
 | **Why** | Owner asked to implement all 8 suggested v9.7 items. New languages (item 7: Italian, Korean, Hindi) were not added: Korean and Hindi need bundled fonts that are not in the repo, and the 9-language text tables have to be extended first. |
 | **Verification** | `cargo check --manifest-path app/controlatron/Cargo.toml --target aarch64-linux-android` exit 0; `app/build.ps1` exit 0; `aapt2 dump badging release/Controlatron-Rust-v9.7.apk` shows `versionCode='13' versionName='9.7-Rust'`, `minSdkVersion:'28'`. Not tested on a device. |
 | **Status** | `committed` (this entry's commit) |
+
+### E-009 — 2026-12-22 — Buffy (Freebuff/assistant)
+
+| Field | Value |
+|---|---|
+| **Edit** | E-009 |
+| **Date** | 2026-12-22 |
+| **Agent** | Buffy (Freebuff/assistant) |
+| **Type** | `app-code` |
+| **Files** | `app/controlatron/src/ui.rs` (`PressAnim` easing and `overshoot`, `begin_press`/`end_press` timings, `draw_press` body), `app/AndroidManifest.xml`, `app/build.ps1`, `CHANGELOG.md`, `README.md`, `README.ar.md`, `SECURITY.md`, `WORKLOG.md` |
+| **What changed exactly** | Press animation now uses ease-out-cubic for the sink (0 -> 1 over 90 ms) and ease-out-back for the release (-> 0 over 150 ms, small bounce past rest). `draw_press` draws a soft glow ring (`argb_with_alpha`, 45 % of press), the whole button body as a rounded rect in the edge colour from `r.y` to `r.y + h + depth`, the face darkened by `0.10 * v`, and a 1.4 px white highlight line near the top. Removed the row-copy code that overwrote the strip the face leaves behind and allocated a `Vec` each frame. `v <= 0.002` guard changed to `v.abs() <= 0.002` so the bounce is drawn. Version 9.8-Rust, versionCode 14. |
+| **Why** | Owner asked to make the UI button pressed animation better and fix it, without breaking anything else. |
+| **Verification** | `cargo check --manifest-path app/controlatron/Cargo.toml --target aarch64-linux-android` exit 0 with no new warnings; `app/build.ps1` exit 0; `aapt2 dump badging release/Controlatron-Rust-v9.8.apk` shows `versionCode='14' versionName='9.8-Rust'`, `minSdkVersion:'28'`. Not tested on a device. |
+| **Status** | `committed` (this entry's commit) |
