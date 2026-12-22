@@ -6,7 +6,7 @@
 
 **حوّل هاتف أندرويد إلى يد تحكم ألعاب Bluetooth HID سريعة الاستجابة — مكتوبة بلغة Rust ومملوكة لك.**
 
-[![آخر إصدار](https://img.shields.io/badge/release-v9.4--rust-6C5CE7?style=for-the-badge&logo=github)](https://github.com/mdc385/Controlatron/releases/tag/v9.4-rust)
+[![آخر إصدار](https://img.shields.io/badge/release-v9.5--rust-6C5CE7?style=for-the-badge&logo=github)](https://github.com/mdc385/Controlatron/releases/tag/v9.5-rust)
 [![المنصة](https://img.shields.io/badge/Android-10%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white)](#-التحميل)
 [![المحرك](https://img.shields.io/badge/engine-Rust%20%C2%B7%20tiny--skia%20%C2%B7%20rustybuzz-FF7043?style=for-the-badge&logo=rust&logoColor=white)](docs/ARCHITECTURE.md)
 [![اللغات](https://img.shields.io/badge/languages-9-00B894?style=for-the-badge&logo=googletranslate&logoColor=white)](#-اللغات)
@@ -110,14 +110,14 @@
 
 ## 📥 التحميل
 
-احصل على أحدث ملفات APK من [**إصدار v9.4-rust**](https://github.com/mdc385/Controlatron/releases/tag/v9.4-rust).
+احصل على أحدث ملفات APK من [**إصدار v9.5-rust**](https://github.com/mdc385/Controlatron/releases/tag/v9.5-rust).
 كل إصدار يتضمّن **ثلاثة ملفات APK**:
 
 | الملف | المكتبات الأصلية | يُستخدم على |
 | --- | --- | --- |
-| [**Controlatron-Rust-v9.4.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.4-rust/Controlatron-Rust-v9.4.apk) | `arm64-v8a` + `armeabi-v7a` + `x86_64` | كل الهواتف والمحاكيات — **موصى به** |
-| [**Controlatron-Rust-v9.4-arm64.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.4-rust/Controlatron-Rust-v9.4-arm64.apk) | `arm64-v8a` | الهواتف الحديثة 64-بت (حجم أصغر) |
-| [**Controlatron-Rust-v9.4-armv7.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.4-rust/Controlatron-Rust-v9.4-armv7.apk) | `armeabi-v7a` | الهواتف القديمة 32-بت |
+| [**Controlatron-Rust-v9.5.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.5-rust/Controlatron-Rust-v9.5.apk) | `arm64-v8a` + `armeabi-v7a` + `x86_64` | كل الهواتف والمحاكيات — **موصى به** |
+| [**Controlatron-Rust-v9.5-arm64.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.5-rust/Controlatron-Rust-v9.5-arm64.apk) | `arm64-v8a` | الهواتف الحديثة 64-بت (حجم أصغر) |
+| [**Controlatron-Rust-v9.5-armv7.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.5-rust/Controlatron-Rust-v9.5-armv7.apk) | `armeabi-v7a` | الهواتف القديمة 32-بت |
 
 كل ملف موقّع (v1 + v2 + v3) بمفتاح إصدار Controlatron ومُحاذى بـ
 `zipalign -P 16`.
@@ -133,7 +133,7 @@
 4. اضغط **اقترن بجهاز كمبيوتر** ثم اقترن بـ "Controlatron" من إعدادات
    البلوتوث في الكمبيوتر. سيعيد الاتصال تلقائيًا في المرة القادمة.
 
-> **إذا كنت على v9.2 أو أقدم:** الإصدار v9.4 يستخدم مفتاح توقيع جديدًا.
+> **إذا كنت على v9.2 أو أقدم:** الإصدار v9.5 يستخدم مفتاح توقيع جديدًا.
 > احذف التطبيق القديم مرة واحدة ثم ثبّت ملف APK الجديد. التحديثات القادمة
 > تعمل عاديًا؛ وإذا تغيّر المفتاح مرة أخرى، يحفظ التطبيق ملف APK الجديد في
 > التنزيلات ويعرض إزالة النسخة القديمة.
@@ -152,6 +152,19 @@
 - وضع التركيز يخفي العناصر غير الضرورية لشاشة نظيفة.
 - يمكن نقل زر MENU إلى اليسار لتناسب اليد اليمنى أو اليسرى.
 - أحجام قابلة للضبط للوحة والعصا والأزرار وزر القائمة.
+
+- **تعديل الأماكن**: اسحب أي زر على اللوحة لتحريكه، واختره لتصغيره أو تكبيره
+  وحده بـ - و +. وإعادة الضبط بلمسة واحدة.
+
+### 🖱️ وضع الماوس
+- استعمل الهاتف كـماوس Bluetooth HID قياسي: نفس الرابط، وبدون تطبيق أو
+  تعريف على الكمبيوتر. بدّله من القائمة الجانبية (**وضع الماوس**) أو
+  الإعدادات ← الإحساس.
+- سحب بإصبع واحد يحرّك المؤشر، واللمسة نقر يسار، وسحب بإصبعين تمرير،
+  واللمسة بإصبعين نقر يمين. وزرّا **نقر يسار** و**نقر يمين** يثبّتان الزر.
+- شريط سرعة الماوس 40–200٪.
+- عند تبديل الوضع يعيد التطبيق تسجيل رابط Bluetooth HID تلقائياً؛ أعد
+  الاتصال من الكمبيوتر مرة واحدة.
 
 ### 🎨 المظهر
 - 5 سمات متدرجة.
@@ -195,6 +208,8 @@
 </div>
 
 ### ⚙️ النظام
+- **ملفات الأجهزة**: الخانة المحفوظة أثناء اتصال كمبيوتر تتذكر اسمه وتُحمَّل
+  تلقائياً عند اتصاله مرة أخرى.
 - 9 لغات مع تبديل فوري ودعم كامل للعربية من اليمين إلى اليسار.
 - إبقاء الشاشة مضاءة، مكان زر القائمة، إظهار شاشة البداية، إعادة الشرح.
 - إحصائيات مباشرة: التقارير المرسلة، فشل الإرسال، حالة الرابط.
@@ -291,9 +306,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File app\build.ps1
 `javac` + `d8`، ويربط الموارد عبر `aapt2`، ثم يحزم ويحاذي (`zipalign -P 16`)
 ويوقّع ويتحقق من ثلاثة ملفات APK في مجلد `release/`:
 
-- `Controlatron-Rust-v9.4.apk` (شامل)
-- `Controlatron-Rust-v9.4-arm64.apk`
-- `Controlatron-Rust-v9.4-armv7.apk`
+- `Controlatron-Rust-v9.5.apk` (شامل)
+- `Controlatron-Rust-v9.5-arm64.apk`
+- `Controlatron-Rust-v9.5-armv7.apk`
 
 بدون Gradle.
 
@@ -351,7 +366,7 @@ Chemkhi (Xoventic). جميع الحقوق محفوظة.
 ---
 
 <div align="center">
-<sub>Controlatron v9.4-rust · صُنع بلغة Rust · <a href="README.md">Read in English</a></sub>
+<sub>Controlatron v9.5-rust · صُنع بلغة Rust · <a href="README.md">Read in English</a></sub>
 </div>
 
 </div>

@@ -81,6 +81,20 @@ impl Geometry {
             pc[i][1] = pc[i][1].max(h * 0.14).min(h * 0.88);
         }
 
+        // Per-button layout edits: move and resize single controls.
+        for id in 1..N_CTL {
+            let l = cfg.layout[id as usize - 1];
+            if l != [0, 0, 100] {
+                pc[id as usize][0] += mm * l[0] as f32 / 1000.0;
+                pc[id as usize][1] += mm * l[1] as f32 / 1000.0;
+                pc[id as usize][2] *= l[2] as f32 / 100.0;
+            }
+        }
+        for i in 1..N_CTL {
+            pc[i][0] = pc[i][0].max(mm * 0.04).min(w - mm * 0.04);
+            pc[i][1] = pc[i][1].max(h * 0.14).min(h * 0.88);
+        }
+
         let menu_on_right = cfg.rtl() ^ cfg.menu_left;
         let menu_x = if menu_on_right { w - mm * 0.075 } else { mm * 0.075 };
         let menu_y = h - mm * 0.105;

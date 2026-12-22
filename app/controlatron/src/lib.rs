@@ -19,6 +19,7 @@ mod geom;
 mod hid;
 mod i18n;
 mod input;
+mod mouse;
 mod pad;
 mod platform;
 mod splash;
@@ -35,6 +36,7 @@ use config::Config;
 use geom::*;
 use hid::{Hid, ST_CONNECTED};
 use input::{handle_motion, Input};
+use mouse::Mouse;
 use pad::Renderer;
 use platform::{apply_immersive, apply_keep_screen_on};
 use splash::Splash;
@@ -64,7 +66,9 @@ pub extern "C" fn android_main(app: AndroidApp) {
 
     let mut renderer = Renderer::new(cfg);
     let mut input = Input::new();
+    let mut mouse = Mouse::new();
     let mut ui = Ui::new();
+    ui.set_devices(&load_devices(&cfg_path));
     let mut splash = Splash::new(cfg.show_splash);
     let mut geometry: Option<Geometry> = None;
     let mut running = true;
@@ -78,9 +82,14 @@ pub extern "C" fn android_main(app: AndroidApp) {
     let mut cfg_dirty_at = Instant::now();
     let mut keep_applied = cfg.keep_screen_on;
     let mut last_tick = Instant::now();
+    let mut hid_mouse = false;
     let mut hid = Hid::new(&app);
     if let Some(h) = hid.as_mut() {
         h.start(&cfg);
+        if cfg.mouse_mode {
+            hid_mouse = true;
+            h.set_mode(1);
+        }
         ui.set_connection(h.state, &h.host, h.sent, h.failed);
     }
     // Quiet GitHub update check; never opens a dialog by itself.
@@ -95,6 +104,7 @@ pub extern "C" fn android_main(app: AndroidApp) {
     let mut last_upd_poll = Instant::now();
     let mut last_report = [0u8; 7];
     let mut have_report = false;
+    let mut last_auto_host = String::new();
     let mut last_send = Instant::now();
     let mut conn_snapshot = (ui_conn_state(&ui), String::new(), 0, 0);
 
@@ -158,6 +168,7 @@ pub extern "C" fn android_main(app: AndroidApp) {
                                     if let Some(g) = geometry.as_ref() {
                                         input.release_all(g);
                                     }
+                                    mouse.reset();
                                     let action = m.action();
                                     let idx = m.pointer_index();
                                     let ptr = m.pointer_at_index(idx);
@@ -216,6 +227,12 @@ pub extern "C" fn android_main(app: AndroidApp) {
                                         if let Some(slot) = applied.save_profile {
                                             let p = cfg_path.with_file_name(format!("profile{}.cfg", slot + 1));
                                             cfg.save(&p);
+                                            // Remember the connected PC so the slot loads again
+                                            // by itself when that PC connects.
+                                            let host = hid.as_ref().map(|h| h.host.clone()).unwrap_or_default();
+                                            let dp = cfg_path.with_file_name(format!("profile{}.dev", slot + 1));
+                                            let _ = std::fs::write(&dp, host.trim());
+                                            ui.set_devices(&load_devices(&cfg_path));
                                             ui.show_toast(toast_saved(&cfg, slot + 1));
                                             log::info!("profile {} saved", slot + 1);
                                             need_draw = true;
@@ -281,6 +298,15 @@ pub extern "C" fn android_main(app: AndroidApp) {
                                             pad_block = false;
                                         }
                                         input.release_all(g);
+                                    } else if cfg.mouse_mode {
+                                        let (redraw, menu_tapped) = mouse.touch(m, &cfg, g.w, g.h);
+                                        if menu_tapped {
+                                            mouse.reset();
+                                            ui.open_menu();
+                                            need_draw = true;
+                                        } else if redraw {
+                                            need_draw = true;
+                                        }
                                     } else {
                                         let before = input.pressed;
                                         let (redraw, menu_tapped) = handle_motion(&mut input, g, &cfg, m);
@@ -376,6 +402,11 @@ pub extern "C" fn android_main(app: AndroidApp) {
             if let Some(h) = hid.as_mut() {
                 h.set_style(cfg.button_style as i32);
                 h.set_rate(hid::rate_ms(cfg.report_rate));
+                if cfg.mouse_mode != hid_mouse {
+                    hid_mouse = cfg.mouse_mode;
+                    mouse.reset();
+                    h.set_mode(if hid_mouse { 1 } else { 0 });
+                }
             }
             if cfg.keep_screen_on != keep_applied {
                 keep_applied = cfg.keep_screen_on;
@@ -417,8 +448,31 @@ pub extern "C" fn android_main(app: AndroidApp) {
                 if snap != conn_snapshot {
                     conn_snapshot = snap;
                 }
+                // Device profiles: a connected PC with a saved slot loads it.
+                if h.state == ST_CONNECTED && !h.host.is_empty() && h.host != last_auto_host {
+                    last_auto_host = h.host.clone();
+                    for slot in 0..3usize {
+                        let devp = cfg_path.with_file_name(format!("profile{}.dev", slot + 1));
+                        let prof = cfg_path.with_file_name(format!("profile{}.cfg", slot + 1));
+                        if let Ok(name) = std::fs::read_to_string(&devp) {
+                            if name.trim() == h.host && prof.exists() {
+                                let loaded = Config::load(&prof);
+                                cfg.copy_tuning_from(&loaded);
+                                cfg_dirty = true;
+                                ui.show_toast(toast_loaded(&cfg, slot + 1));
+                                log::info!("device profile {} loaded for {}", slot + 1, h.host);
+                                break;
+                            }
+                        }
+                    }
+                }
             }
-            if h.state == ST_CONNECTED {
+            if h.state == ST_CONNECTED && cfg.mouse_mode {
+                for (rep, urgent) in mouse.drain_reports() {
+                    h.send_mouse(rep, urgent);
+                }
+                have_report = false;
+            } else if h.state == ST_CONNECTED {
                 let report = pad_report(&input, &cfg);
                 let changed = !have_report || report != last_report;
                 let urgent = changed && (!have_report || report[4..7] != last_report[4..7]);
@@ -429,6 +483,7 @@ pub extern "C" fn android_main(app: AndroidApp) {
                     last_send = Instant::now();
                 }
             } else {
+                mouse.reset();
                 have_report = false;
             }
         }
@@ -460,7 +515,17 @@ pub extern "C" fn android_main(app: AndroidApp) {
                     // Also force a full pad repaint on the first frame after an
                     // overlay closes, so no stale overlay pixels stay behind.
                     let pad_force = overlay || overlay_prev;
-                    renderer.draw_pad(g, &input, pad_force);
+                    if cfg.mouse_mode {
+                        let connected = hid.as_ref().map_or(false, |h| h.state == ST_CONNECTED);
+                        let host = hid.as_ref().map(|h| h.host.clone()).unwrap_or_default();
+                        let pal = cfg.palette();
+                        let Renderer { frame, text, .. } = &mut renderer;
+                        if let Some(frame) = frame.as_mut() {
+                            mouse.draw(frame, &cfg, &pal, text, g.w, g.h, connected, &host);
+                        }
+                    } else {
+                        renderer.draw_pad(g, &input, pad_force);
+                    }
                 }
                 overlay_prev = overlay;
                 if ui.is_open() {
@@ -486,6 +551,18 @@ pub extern "C" fn android_main(app: AndroidApp) {
         cfg.save(&cfg_path);
     }
     log::info!("android_main exit");
+}
+
+/// Reads the device names remembered by the three profile slots.
+fn load_devices(cfg_path: &std::path::Path) -> [String; 3] {
+    let mut out: [String; 3] = [String::new(), String::new(), String::new()];
+    for (slot, item) in out.iter_mut().enumerate() {
+        let p = cfg_path.with_file_name(format!("profile{}.dev", slot + 1));
+        if let Ok(s) = std::fs::read_to_string(&p) {
+            *item = s.trim().chars().take(28).collect();
+        }
+    }
+    out
 }
 
 fn toast_saved(cfg: &Config, slot: usize) -> String {

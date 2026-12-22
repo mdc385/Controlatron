@@ -179,6 +179,11 @@ pub struct Config {
     pub stick_scale_pct: i32,
     pub button_pct: i32,
     pub menu_scale_pct: i32,
+    pub mouse_mode: bool,
+    pub mouse_sens_pct: i32,
+    /// Per-button layout: control id 1..=20 -> [dx per mille of mm, dy per
+    /// mille of mm, size %]. [0, 0, 100] is the default position and size.
+    pub layout: [[i16; 3]; 20],
 }
 
 impl Default for Config {
@@ -213,6 +218,9 @@ impl Default for Config {
             stick_scale_pct: 100,
             button_pct: 100,
             menu_scale_pct: 100,
+            mouse_mode: false,
+            mouse_sens_pct: 100,
+            layout: [[0, 0, 100]; 20],
         }
     }
 }
@@ -271,6 +279,8 @@ impl Config {
         self.stick_scale_pct = other.stick_scale_pct;
         self.button_pct = other.button_pct;
         self.menu_scale_pct = other.menu_scale_pct;
+        self.mouse_sens_pct = other.mouse_sens_pct;
+        self.layout = other.layout;
     }
 
     pub fn load(path: &Path) -> Self {
@@ -288,10 +298,33 @@ impl Config {
             let Some((key, value)) = line.split_once('=') else {
                 continue;
             };
-            let Ok(v) = value.trim().parse::<i64>() else {
+            let key = key.trim();
+            let value = value.trim();
+            if let Some(rest) = key.strip_prefix('l') {
+                if let Ok(id) = rest.parse::<usize>() {
+                    if (1..=20).contains(&id) {
+                        let mut it = value.split(',');
+                        if let (Some(a), Some(b), Some(c)) = (it.next(), it.next(), it.next()) {
+                            if let (Ok(dx), Ok(dy), Ok(sc)) = (
+                                a.trim().parse::<i32>(),
+                                b.trim().parse::<i32>(),
+                                c.trim().parse::<i32>(),
+                            ) {
+                                cfg.layout[id - 1] = [
+                                    dx.clamp(-400, 400) as i16,
+                                    dy.clamp(-400, 400) as i16,
+                                    sc.clamp(50, 200) as i16,
+                                ];
+                            }
+                        }
+                    }
+                }
+                continue;
+            }
+            let Ok(v) = value.parse::<i64>() else {
                 continue;
             };
-            match key.trim() {
+            match key {
                 "theme" => cfg.theme = v.clamp(0, THEME_COUNT as i64 - 1) as usize,
                 "button_style" => cfg.button_style = v.clamp(0, 2) as usize,
                 "buttons3d" => cfg.buttons3d = v != 0,
@@ -326,6 +359,8 @@ impl Config {
                 "stick_scale_pct" => cfg.stick_scale_pct = v.clamp(60, 160) as i32,
                 "button_pct" => cfg.button_pct = v.clamp(60, 160) as i32,
                 "menu_scale_pct" => cfg.menu_scale_pct = v.clamp(60, 160) as i32,
+                "mouse_mode" => cfg.mouse_mode = v != 0,
+                "mouse_sens_pct" => cfg.mouse_sens_pct = v.clamp(40, 200) as i32,
                 _ => {}
             }
         }
@@ -350,7 +385,7 @@ impl Config {
              stick_free_pct={}\nstick_range_pct={}\ninvert_x={}\ninvert_y={}\n\
              deadzone_pct={}\ncurve={}\nreport_rate={}\nhaptics={}\nhaptic_pct={}\nhaptic_ms={}\n\
              swap_face={}\nswap_sticks={}\nswap_triggers={}\nkeep_screen_on={}\nmenu_left={}\nshow_splash={}\nseen_intro={}\n\
-             ui_scale_pct={}\nstick_scale_pct={}\nbutton_pct={}\nmenu_scale_pct={}\n",
+             ui_scale_pct={}\nstick_scale_pct={}\nbutton_pct={}\nmenu_scale_pct={}\nmouse_mode={}\nmouse_sens_pct={}\n",
             self.theme,
             self.button_style,
             b(self.buttons3d),
@@ -382,7 +417,16 @@ impl Config {
             self.stick_scale_pct,
             self.button_pct,
             self.menu_scale_pct,
+            b(self.mouse_mode),
+            self.mouse_sens_pct,
         );
+        let mut body = body;
+        for (i, l) in self.layout.iter().enumerate() {
+            if l != &[0, 0, 100] {
+                body.push_str(&format!("l{}={},{},{}
+", i + 1, l[0], l[1], l[2]));
+            }
+        }
         if let Some(dir) = path.parent() {
             let _ = std::fs::create_dir_all(dir);
         }

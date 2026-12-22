@@ -3,6 +3,30 @@
 All notable releases of Controlatron. Download the APKs from
 [GitHub Releases](../../releases).
 
+## v9.5-rust - 2026-12-22
+
+Mouse mode, per-button layout and device profiles.
+
+### Added
+- **Mouse mode**: the phone also works as a standard Bluetooth HID mouse.
+  Turn it on from the side menu (**Mouse mode**) or Settings -> Feel. One
+  finger drag moves the cursor, tap = left click, two-finger drag = scroll,
+  two-finger tap = right click, bottom buttons hold left / right click,
+  speed slider 40-200 %. The HID bridge re-registers with a mouse
+  descriptor and subclass; no app or driver on the PC.
+- **Edit layout** (Settings -> Pad): drag a control on the pad to move it,
+  select it and use - / + to resize it on its own; Reset layout. Offsets
+  and sizes are saved per control in the cfg file.
+- **Device profiles**: a saved profile slot (Settings -> System) remembers
+  the connected PC and loads that slot by itself when the same PC connects
+  again. The menu shows how many slots are bound.
+- 9-language text and Chinese entries for all new labels.
+
+### Changed
+- Version is now 9.5-Rust (versionCode 11).
+- HID sender queue carries variable-length reports (7 bytes gamepad,
+  4 bytes mouse).
+
 ## v9.4-rust - 2026-12-21
 
 Bluetooth link and help update.

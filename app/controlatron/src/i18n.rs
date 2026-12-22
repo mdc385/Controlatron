@@ -676,6 +676,91 @@ fn other(lang: usize, en: &str) -> Option<&'static str> {
             "Не удалось проверить или загрузить обновление. Проверьте подключение к интернету и нажмите снова.",
             "Güncelleme denetlenemedi veya indirilemedi. İnternet bağlantınızı kontrol edip yeniden dokunun.",
         ],
+        "MOUSE" => ["RATÓN", "SOURIS", "MAUS", "MOUSE", "МЫШЬ", "FARE"],
+        "Mouse mode" => [
+            "Modo ratón",
+            "Mode souris",
+            "Mausmodus",
+            "Modo mouse",
+            "Режим мыши",
+            "Fare modu",
+        ],
+        "Mouse speed" => [
+            "Velocidad del ratón",
+            "Vitesse de la souris",
+            "Mausgeschwindigkeit",
+            "Velocidade do mouse",
+            "Скорость мыши",
+            "Fare hızı",
+        ],
+        "Mouse" => ["Ratón", "Souris", "Maus", "Mouse", "Мышь", "Fare"],
+        "Gamepad" => ["Mando", "Manette", "Gamepad", "Controle", "Геймпад", "Oyun kolu"],
+        "Drag to move\nTap: left click\nTwo fingers: scroll\nTwo-finger tap: right click" => [
+            "Arrastra para mover\nToque: clic izquierdo\nDos dedos: desplazar\nToque con dos dedos: clic derecho",
+            "Glissez pour déplacer\nToucher : clic gauche\nDeux doigts : défiler\nToucher à deux doigts : clic droit",
+            "Ziehen zum Bewegen\nTippen: Linksklick\nZwei Finger: scrollen\nZwei-Finger-Tippen: Rechtsklick",
+            "Arraste para mover\nToque: clique esquerdo\nDois dedos: rolar\nToque com dois dedos: clique direito",
+            "Проведите для движения\nКасание: левый клик\nДва пальца: прокрутка\nКасание двумя пальцами: правый клик",
+            "Hareket için sürükleyin\nDokunma: sol tık\nİki parmak: kaydırma\nİki parmakla dokunma: sağ tık",
+        ],
+        "LEFT CLICK" => [
+            "CLIC IZQUIERDO",
+            "CLIC GAUCHE",
+            "LINKSKLICK",
+            "CLIQUE ESQUERDO",
+            "ЛЕВЫЙ КЛИК",
+            "SOL TIK",
+        ],
+        "RIGHT CLICK" => [
+            "CLIC DERECHO",
+            "CLIC DROIT",
+            "RECHTSKLICK",
+            "CLIQUE DIREITO",
+            "ПРАВЫЙ КЛИК",
+            "SAĞ TIK",
+        ],
+        "Edit layout" => [
+            "Editar diseño",
+            "Modifier la disposition",
+            "Layout bearbeiten",
+            "Editar layout",
+            "Изменить расположение",
+            "Düzeni düzenle",
+        ],
+        "Done" => ["Listo", "Terminé", "Fertig", "Pronto", "Готово", "Tamam"],
+        "Drag a button to move it. Select a button, then use - and + to change its size." => [
+            "Arrastra un botón para moverlo. Selecciona un botón y usa - y + para cambiar su tamaño.",
+            "Glissez un bouton pour le déplacer. Sélectionnez un bouton, puis utilisez - et + pour changer sa taille.",
+            "Ziehe einen Knopf, um ihn zu verschieben. Wähle einen Knopf und ändere seine Größe mit - und +.",
+            "Arraste um botão para movê-lo. Selecione um botão e use - e + para mudar o tamanho.",
+            "Перетащите кнопку, чтобы переместить её. Выберите кнопку и меняйте размер кнопками - и +.",
+            "Bir düğmeyi taşımak için sürükleyin. Bir düğme seçin, boyutunu - ve + ile değiştirin.",
+        ],
+        "Reset layout" => [
+            "Restablecer diseño",
+            "Réinitialiser la disposition",
+            "Layout zurücksetzen",
+            "Redefinir layout",
+            "Сбросить расположение",
+            "Düzeni sıfırla",
+        ],
+        "Device profiles" => [
+            "Perfiles de dispositivos",
+            "Profils d’appareils",
+            "Geräteprofile",
+            "Perfis de dispositivos",
+            "Профили устройств",
+            "Cihaz profilleri",
+        ],
+        "Not set" => ["Sin definir", "Non défini", "Nicht festgelegt", "Não definido", "Не задано", "Ayarlanmadı"],
+        "A slot saved while a PC is connected remembers that PC and loads when it connects." => [
+            "Una ranura guardada con un PC conectado recuerda ese PC y se carga cuando se conecta.",
+            "Un emplacement enregistré avec un PC connecté retient ce PC et se charge à sa connexion.",
+            "Ein Slot, der bei verbundenem PC gespeichert wird, merkt sich diesen PC und lädt beim Verbinden.",
+            "Um espaço salvo com um PC conectado lembra desse PC e carrega quando ele se conecta.",
+            "Ячейка, сохранённая при подключённом ПК, запоминает его и загружается при подключении.",
+            "Bağlı bir bilgisayarla kaydedilen yuva o bilgisayarı hatırlar ve bağlandığında yüklenir.",
+        ],
         _ => return None,
     };
     Some(row[i])
@@ -832,6 +917,27 @@ pub fn zh_text(en: &str) -> Option<&'static str> {
         }
         "Could not check or download the update. Check the internet connection and tap again." => {
             "无法检查或下载更新。请检查网络连接后再点按一次。"
+        }
+        "MOUSE" => "鼠标",
+        "Mouse mode" => "鼠标模式",
+        "Mouse speed" => "鼠标速度",
+        "Mouse" => "鼠标",
+        "Gamepad" => "游戏手柄",
+        "Drag to move\nTap: left click\nTwo fingers: scroll\nTwo-finger tap: right click" => {
+            "拖动移动光标\n轻点：左键\n双指：滚动\n双指轻点：右键"
+        }
+        "LEFT CLICK" => "左键",
+        "RIGHT CLICK" => "右键",
+        "Edit layout" => "编辑布局",
+        "Done" => "完成",
+        "Drag a button to move it. Select a button, then use - and + to change its size." => {
+            "拖动按键可移动。选中按键后，用 - 和 + 调整大小。"
+        }
+        "Reset layout" => "重置布局",
+        "Device profiles" => "设备配置",
+        "Not set" => "未设置",
+        "A slot saved while a PC is connected remembers that PC and loads when it connects." => {
+            "在连接电脑时保存的槽位会记住该电脑，并在它连接时自动加载。"
         }
         _ => return None,
     })

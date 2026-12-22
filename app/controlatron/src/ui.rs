@@ -15,6 +15,7 @@ use std::time::{Duration, Instant};
 
 use crate::art::{fill_circle, stroke_circle};
 use crate::config::*;
+use crate::geom::{Geometry, N_CTL};
 use crate::i18n;
 use crate::text::{Align, TextEngine};
 
@@ -31,6 +32,7 @@ enum SliderField {
     Deadzone,
     HapticStrength,
     HapticMs,
+    MouseSpeed,
 }
 
 #[derive(Clone, PartialEq, Debug)]
@@ -68,6 +70,11 @@ pub enum Action {
     ToggleKeepScreenOn,
     ToggleMenuLeft,
     ToggleSplash,
+    ToggleMouse,
+    OpenLayout,
+    LayoutDone,
+    LayoutReset,
+    LayoutSize(i32),
     TutorialNext,
     TutorialSkip,
 }
@@ -293,6 +300,18 @@ fn draw_btn_face(
             p.shader = sh;
         }
         pix.fill_path(&path, &p, tiny_skia::FillRule::Winding, Transform::identity(), mask);
+    }
+}
+
+fn b_edge(accent: u32) -> u32 {
+    blend(accent, 0xFF000000, 0.38)
+}
+
+fn edge_neutral(pal: &Palette) -> u32 {
+    if pal.light_panel() {
+        blend(pal.panel, 0xFF000000, 0.22)
+    } else {
+        blend(pal.panel, 0xFF000000, 0.42)
     }
 }
 
@@ -576,6 +595,27 @@ fn zh_text(en: &str) -> Option<&'static str> {
         "Allow Nearby devices permission" => "请允许“附近设备”权限",
         "Allow Bluetooth permission" => "允许蓝牙权限",
         "PC has no Bluetooth?" => "电脑没有蓝牙？",
+        "MOUSE" => "鼠标",
+        "Mouse mode" => "鼠标模式",
+        "Mouse speed" => "鼠标速度",
+        "Mouse" => "鼠标",
+        "Gamepad" => "游戏手柄",
+        "Drag to move\nTap: left click\nTwo fingers: scroll\nTwo-finger tap: right click" => {
+            "拖动移动光标\n轻点：左键\n双指：滚动\n双指轻点：右键"
+        }
+        "LEFT CLICK" => "左键",
+        "RIGHT CLICK" => "右键",
+        "Edit layout" => "编辑布局",
+        "Done" => "完成",
+        "Drag a button to move it. Select a button, then use - and + to change its size." => {
+            "拖动按键可移动。选中按键后，用 - 和 + 调整大小。"
+        }
+        "Reset layout" => "重置布局",
+        "Device profiles" => "设备配置",
+        "Not set" => "未设置",
+        "A slot saved while a PC is connected remembers that PC and loads when it connects." => {
+            "在连接电脑时保存的槽位会记住该电脑，并在它连接时自动加载。"
+        }
         "GOT IT" => "知道了",
         "Use a USB Bluetooth dongle. Windows has its driver built in, so the PC needs no software or app. Plug the dongle in, tap PAIR A PC, then on Windows open Settings > Bluetooth & devices > Add device and pick Controlatron." => {
             "请使用 USB 蓝牙适配器。Windows 自带它的驱动，所以电脑不需要安装任何软件或应用。插上适配器，点按“与电脑配对”，然后在 Windows 打开“设置 > 蓝牙和设备 > 添加设备”，选择 Controlatron。"
@@ -719,6 +759,7 @@ struct B<'a> {
     pal: Palette,
     text: &'a TextEngine,
     cfg: &'a Config,
+    devices: &'a [String; 3],
     conn_state: i32,
     host: &'a str,
     conn_sent: i32,
@@ -740,6 +781,7 @@ fn slider_spec(field: SliderField) -> (i32, i32, i32) {
         SliderField::Deadzone => (0, 30, 1),
         SliderField::HapticStrength => (20, 100, 10),
         SliderField::HapticMs => (5, 60, 5),
+        SliderField::MouseSpeed => (40, 200, 10),
     }
 }
 
@@ -754,6 +796,7 @@ fn slider_value(cfg: &Config, field: SliderField) -> i32 {
         SliderField::Deadzone => cfg.deadzone_pct,
         SliderField::HapticStrength => cfg.haptic_pct,
         SliderField::HapticMs => cfg.haptic_ms,
+        SliderField::MouseSpeed => cfg.mouse_sens_pct,
     }
 }
 
@@ -771,6 +814,7 @@ fn slider_apply(cfg: &mut Config, field: SliderField, v: i32) {
         SliderField::Deadzone => cfg.deadzone_pct = v,
         SliderField::HapticStrength => cfg.haptic_pct = v,
         SliderField::HapticMs => cfg.haptic_ms = v,
+        SliderField::MouseSpeed => cfg.mouse_sens_pct = v,
     }
 }
 
@@ -1385,7 +1429,12 @@ impl<'a> B<'a> {
                 });
             }
             let base = y + row_h / 2.0 + size * 0.35;
-            let lbl = format!("{} {}", self.t("Slot", "خانة"), i + 1);
+            let dev = self.devices[i].trim();
+            let lbl = if dev.is_empty() {
+                format!("{} {}", self.t("Slot", "خانة"), i + 1)
+            } else {
+                format!("{} {}", i + 1, dev)
+            };
             let (save_x, load_x) = if self.rtl {
                 (left, left + sw + gap)
             } else {
@@ -1688,8 +1737,11 @@ fn build_menu(b: &mut B) {
     // Pad section.
     b.section(&b.t("Pad", "اليد"));
     let (start, card_top) = b.card_begin();
+    let mode_lbl = b.t("Mouse mode", "وضع الماوس");
+    let mode_val = if b.cfg.mouse_mode { b.t("Mouse", "الماوس") } else { b.t("Gamepad", "يد التحكم") };
+    b.nav_row(&mode_lbl, &mode_val, Action::ToggleMouse, true, false);
     let theme_val = b.theme_name(b.cfg.theme);
-    b.nav_row(&b.t("Theme", "السمة"), &theme_val, Action::OpenSettings(1), true, true);
+    b.nav_row(&b.t("Theme", "السمة"), &theme_val, Action::OpenSettings(1), false, true);
     let style_val = b.button_style_name(b.cfg.button_style);
     b.nav_row(&b.t("Button style", "شكل الأزرار"), &style_val, Action::OpenSettings(1), false, true);
     let stick_val = b.t("Stick mode", "نمط العصا");
@@ -1702,11 +1754,15 @@ fn build_menu(b: &mut B) {
     let (start, card_top) = b.card_begin();
     let lang_val = i18n::LANG_NAMES[b.cfg.lang()].to_string();
     b.nav_row(&b.t("Language", "اللغة"), &lang_val, Action::OpenSettings(3), true, true);
+    let dev_count = b.devices.iter().filter(|d| !d.trim().is_empty()).count();
+    let dp_val = format!("{} / 3", dev_count);
+    let dp_lbl = b.t("Device profiles", "ملفات الأجهزة");
+    b.nav_row(&dp_lbl, &dp_val, Action::OpenSettings(3), false, true);
     b.card_end(start, card_top);
 
     b.y += b.dp(14.0);
     let foot_size = b.dp(11.0);
-    let foot = "Controlatron 9.4-Rust".to_string();
+    let foot = "Controlatron 9.5-Rust".to_string();
     b.text_at(
         b.x + b.cw / 2.0,
         b.y + foot_size,
@@ -1733,6 +1789,12 @@ fn build_settings(b: &mut B, tab: usize) {
             b.slider_row(&b.t("Button size", "حجم الأزرار"), SliderField::ButtonPct, "%", false);
             b.slider_row(&b.t("Menu button size", "حجم زر القائمة"), SliderField::MenuScale, "%", false);
             b.card_end(start, top);
+            b.y += b.dp(6.0);
+            b.action_button(&b.t("Edit layout", "تعديل أماكن الأزرار"), Action::OpenLayout, false);
+            b.hint(&b.t(
+                "Drag a button to move it. Select a button, then use - and + to change its size.",
+                "اسحب الزر لتحريكه. اختر زراً ثم استعمل - و + لتغيير حجمه.",
+            ));
         }
         1 => {
             // Look tab: 5 themes, stick style and button style.
@@ -1807,6 +1869,14 @@ fn build_settings(b: &mut B, tab: usize) {
             b.card_end(start, top);
             b.y += b.dp(6.0);
             b.action_button(&b.t("Test vibration", "اختبار الاهتزاز"), Action::TestHaptic, false);
+
+            b.section(&b.t("Mouse", "الماوس"));
+            let (start, top) = b.card_begin();
+            let mm = b.t("Mouse mode", "وضع الماوس");
+            b.toggle_row(&mm, b.cfg.mouse_mode, Action::ToggleMouse, true);
+            b.slider_row(&b.t("Mouse speed", "سرعة الماوس"), SliderField::MouseSpeed, "%", false);
+            b.card_end(start, top);
+            b.y += b.dp(4.0);
 
             b.section(&b.t("Buttons", "الأزرار"));
             let (start, top) = b.card_begin();
@@ -1967,6 +2037,10 @@ fn build_settings(b: &mut B, tab: usize) {
 
             b.section(&b.t("Profiles", "الملفات الشخصية"));
             b.profile_rows();
+            b.hint(&b.t(
+                "A slot saved while a PC is connected remembers that PC and loads when it connects.",
+                "الخانة التي تحفظها أثناء اتصال كمبيوتر تتذكر ذلك الكمبيوتر وتُحمَّل عند اتصاله.",
+            ));
 
             b.section(&b.t("About", "حول التطبيق"));
             let (start, top) = b.card_begin();
@@ -1977,7 +2051,7 @@ fn build_settings(b: &mut B, tab: usize) {
             let pub_lbl = b.t("Publisher", "الناشر");
             b.info_row(&pub_lbl, "Xoventic", false);
             let ver = b.t("Version", "الإصدار");
-            b.info_row(&ver, "9.4-Rust", false);
+            b.info_row(&ver, "9.5-Rust", false);
             b.card_end(start, top);
 
             b.section(&b.t("Reset", "إعادة الضبط"));
@@ -2009,6 +2083,7 @@ struct ContentKey {
     screen: Screen,
     tab: usize,
     cfg: Config,
+    dev_key: String,
     conn_state: i32,
     conn_sent: i32,
     conn_failed: i32,
@@ -2076,12 +2151,19 @@ pub struct Ui {
     fling_last: Instant,
     dp: f32,
     toast: Option<(String, Instant)>,
+    devices: [String; 3],
+    dev_key: String,
+    layout_sel: Option<i32>,
+    layout_drag: Option<(i32, i32, f32, f32)>,
+    w: f32,
+    h: f32,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Screen {
     Menu,
     Settings,
+    Layout,
 }
 
 impl Ui {
@@ -2115,7 +2197,19 @@ impl Ui {
             fling_last: Instant::now(),
             dp: 2.6,
             toast: None,
+            devices: [String::new(), String::new(), String::new()],
+            dev_key: String::new(),
+            layout_sel: None,
+            layout_drag: None,
+            w: 0.0,
+            h: 0.0,
         }
+    }
+
+    /// Device names remembered in the three saved slots (shown in Profiles).
+    pub fn set_devices(&mut self, d: &[String; 3]) {
+        self.devices = d.clone();
+        self.dev_key = format!("{}\n{}\n{}", d[0], d[1], d[2]);
     }
 
     /// Shows a short message pill near the bottom for 1.6 s.
@@ -2176,6 +2270,17 @@ impl Ui {
         self.help = true;
         self.reset_drag();
         self.hits.clear();
+    }
+
+    pub fn open_layout(&mut self) {
+        self.screen = Some(Screen::Layout);
+        self.help = false;
+        self.anim = 1.0;
+        self.anim_dur = Duration::ZERO;
+        self.reset_drag();
+        self.hits.clear();
+        self.layout_sel = None;
+        self.layout_drag = None;
     }
 
     fn close_tutorial(&mut self) {
@@ -2269,6 +2374,12 @@ impl Ui {
             return true;
         }
         match self.screen {
+            Some(Screen::Layout) => {
+                self.layout_sel = None;
+                self.layout_drag = None;
+                self.open_settings(0);
+                true
+            }
             Some(Screen::Settings) => {
                 self.go_menu();
                 true
@@ -2316,6 +2427,74 @@ impl Ui {
                     } else {
                         self.active_ptr = None;
                     }
+                }
+                _ => {}
+            }
+            return out;
+        }
+        if self.screen == Some(Screen::Layout) {
+            match action {
+                MotionAction::Down | MotionAction::PointerDown => {
+                    if self.active_ptr.is_some() {
+                        return out;
+                    }
+                    self.active_ptr = Some(pid);
+                    if let Some((_, Hot { rect, hit: Hit::Click(a), .. })) = self.hit_at(x, y) {
+                        self.down_hit = Some((rect, a.clone(), pid, None));
+                        return out;
+                    }
+                    let g = Geometry::new(self.w, self.h, cfg);
+                    let mut best: Option<(i32, f32)> = None;
+                    for id in 1..N_CTL {
+                        let p = g.pc[id];
+                        let dx = x - p[0];
+                        let dy = y - p[1];
+                        let d2 = dx * dx + dy * dy;
+                        let rr = (p[2] * 1.35).max(self.w.min(self.h) * 0.05);
+                        if d2 <= rr * rr && best.map_or(true, |(_, bd)| d2 < bd) {
+                            best = Some((id as i32, d2));
+                        }
+                    }
+                    if let Some((id, _)) = best {
+                        self.layout_sel = Some(id);
+                        self.layout_drag = Some((pid, id, x, y));
+                    } else {
+                        self.layout_drag = None;
+                    }
+                }
+                MotionAction::Move => {
+                    if let Some((dpid, id, lx, ly)) = self.layout_drag {
+                        if dpid == pid {
+                            let mm = self.w.min(self.h) * (cfg.ui_scale_pct as f32 / 100.0);
+                            if mm > 1.0 {
+                                let cur = cfg.layout[id as usize - 1];
+                                let ndx = (cur[0] as f32 + (x - lx) / mm * 1000.0)
+                                    .round()
+                                    .clamp(-450.0, 450.0) as i16;
+                                let ndy = (cur[1] as f32 + (y - ly) / mm * 1000.0)
+                                    .round()
+                                    .clamp(-450.0, 450.0) as i16;
+                                if ndx != cur[0] || ndy != cur[1] {
+                                    cfg.layout[id as usize - 1][0] = ndx;
+                                    cfg.layout[id as usize - 1][1] = ndy;
+                                    self.layout_drag = Some((dpid, id, x, y));
+                                    out.changed = true;
+                                }
+                            }
+                        }
+                    }
+                }
+                MotionAction::Up | MotionAction::PointerUp | MotionAction::Cancel => {
+                    if let Some((rect, a, dpid, _)) = self.down_hit.take() {
+                        if dpid == pid
+                            && matches!(action, MotionAction::Up | MotionAction::PointerUp)
+                            && rect.contains(x, y)
+                        {
+                            out.action = Some(a);
+                        }
+                    }
+                    self.layout_drag = None;
+                    self.active_ptr = None;
                 }
                 _ => {}
             }
@@ -2597,7 +2776,7 @@ impl Ui {
         match self.screen {
             Some(Screen::Menu) => self.menu_scroll,
             Some(Screen::Settings) => self.scroll[self.tab.min(3)],
-            None => 0.0,
+            _ => 0.0,
         }
     }
 
@@ -2605,7 +2784,7 @@ impl Ui {
         match self.screen {
             Some(Screen::Menu) => self.menu_scroll = v,
             Some(Screen::Settings) => self.scroll[self.tab.min(3)] = v,
-            None => {}
+            _ => {}
         }
     }
 
@@ -2666,6 +2845,8 @@ impl Ui {
             self.hit_btns.clear();
             return;
         };
+        self.w = frame.width() as f32;
+        self.h = frame.height() as f32;
         self.step_fling();
         if self.anim_dur.is_zero() {
             self.anim = 1.0;
@@ -2684,6 +2865,7 @@ impl Ui {
         match screen {
             Screen::Menu => self.draw_menu(frame, cfg, pal, text, w, h, ease),
             Screen::Settings => self.draw_settings(frame, cfg, pal, text, w, h, ease),
+            Screen::Layout => self.draw_layout(frame, cfg, pal, text, w, h),
         }
         self.draw_toast(frame, pal, text, w, h, cfg.rtl());
     }
@@ -3008,6 +3190,151 @@ impl Ui {
         });
     }
 
+    /// Layout editor: rings over every control of the pad below; drag a ring
+    /// to move the control; bottom bar: Done, Reset, and size -/+ for the
+    /// selected control.
+    fn draw_layout(
+        &mut self,
+        frame: &mut Pixmap,
+        cfg: &Config,
+        pal: &Palette,
+        text: &TextEngine,
+        w: f32,
+        h: f32,
+    ) {
+        let lang = cfg.lang();
+        let rtl = i18n::rtl(lang);
+        let mm = w.min(h);
+        let dp = mm / 411.43;
+        let g = Geometry::new(w, h, cfg);
+
+        // Soft scrim so the rings read clearly on the pad below.
+        let mut sc = Paint::default();
+        sc.set_color(Color::from_rgba8(0, 0, 0, 0x4A));
+        if let Some(r) = Rect::from_xywh(0.0, 0.0, w, h) {
+            frame.fill_rect(r, &sc, Transform::identity(), None);
+        }
+
+        // Control rings.
+        for id in 1..N_CTL {
+            let p = g.pc[id];
+            let sel = self.layout_sel == Some(id as i32);
+            let rr = p[2] * 1.18;
+            if sel {
+                fill_circle_color(frame, p[0], p[1], rr, 0x33FFFFFF);
+                stroke_circle_color(frame, p[0], p[1], rr, pal.accent_bright(), 4.0 * dp);
+                stroke_circle_color(frame, p[0], p[1], rr + 5.0 * dp, pal.accent, 1.6 * dp);
+            } else {
+                stroke_circle_color(frame, p[0], p[1], rr, 0x99FFFFFF, 2.0 * dp);
+            }
+        }
+
+        // Title at the top.
+        let title = i18n::tr(lang, "Edit layout", "تعديل أماكن الأزرار");
+        let tsize = 20.0 * dp;
+        let title_w = text.measure(title, tsize, rtl, true) + 28.0 * dp;
+        let tx = (w - title_w) / 2.0;
+        let ty = mm * 0.035;
+        let pr = (tsize + 18.0 * dp) / 2.0;
+        fill_round(frame, RectF::new(tx, ty, title_w, pr * 2.0), [pr; 4], pal.surface());
+        text.draw(
+            frame,
+            title,
+            tsize,
+            pal.text,
+            w / 2.0,
+            ty + (tsize + 18.0 * dp) / 2.0 + tsize * 0.35,
+            Align::Center,
+            rtl,
+            true,
+        );
+
+        // Selected control size value.
+        if let Some(id) = self.layout_sel {
+            let scale = cfg.layout[(id as usize - 1).min(19)][2];
+            let s = format!("{}%", scale);
+            let ssize = 14.0 * dp;
+            text.draw(
+                frame,
+                &s,
+                ssize,
+                pal.accent_bright(),
+                w / 2.0,
+                h - mm * 0.16,
+                Align::Center,
+                rtl,
+                true,
+            );
+        }
+
+        // Bottom bar buttons.
+        let bh = 46.0 * dp;
+        let depth = 3.5 * dp;
+        let by = h - bh - mm * 0.035;
+        let gap = 8.0 * dp;
+        let mut items: Vec<(String, Action, bool)> = Vec::new();
+        if self.layout_sel.is_some() {
+            items.push(("-".to_string(), Action::LayoutSize(-5), false));
+            items.push(("+".to_string(), Action::LayoutSize(5), false));
+        }
+        items.push((i18n::tr(lang, "Reset layout", "إعادة ضبط الأماكن").to_string(), Action::LayoutReset, false));
+        items.push((i18n::tr(lang, "Done", "تم").to_string(), Action::LayoutDone, true));
+        let margin = mm * 0.04;
+        let small_w = 54.0 * dp;
+        let n_small = if self.layout_sel.is_some() { 2 } else { 0 };
+        let other_n = items.len() - n_small;
+        let fixed = small_w * n_small as f32 + gap * (items.len() - 1) as f32;
+        let other_w = ((w - 2.0 * margin - fixed) / other_n as f32).max(60.0 * dp);
+        let face_h = bh - depth;
+        let mut x = margin;
+        let mut rects: Vec<(RectF, Action, bool)> = Vec::new();
+        for (i, (lbl, act, primary)) in items.iter().enumerate() {
+            let bw = if i < n_small { small_w } else { other_w };
+            rects.push((RectF::new(x, by, bw, face_h), act.clone(), *primary));
+            x += bw + gap;
+        }
+        if rtl {
+            // Re-layout positions from the right edge in reading order.
+            let mut rx = w - margin;
+            for i in 0..items.len() {
+                let bw = if i < n_small { small_w } else { other_w };
+                rx -= bw;
+                rects[i].0.x = rx;
+                rx -= gap;
+            }
+        }
+        for (i, (lbl, act, primary)) in items.iter().enumerate() {
+            let r = rects[i].0;
+            let edge = if *primary {
+                b_edge(pal.accent)
+            } else {
+                edge_neutral(pal)
+            };
+            let face = if *primary { pal.accent } else { pal.surface() };
+            fill_round(frame, RectF::new(r.x, r.y + depth, r.w, r.h), [r.h / 2.0; 4], edge);
+            draw_btn_face(frame, r, [r.h / 2.0; 4], face, None);
+            let lsize = 14.0 * dp;
+            let col = if *primary { pal.on_accent() } else { pal.label_text() };
+            text.draw(
+                frame,
+                lbl,
+                lsize,
+                col,
+                r.x + r.w / 2.0,
+                r.y + r.h / 2.0 + lsize * 0.35,
+                Align::Center,
+                rtl,
+                true,
+            );
+            let _ = act;
+            self.hits.push(Hot {
+                rect: RectF::new(r.x, r.y, r.w, r.h + depth).inflate(3.0 * dp),
+                hit: Hit::Click(act.clone()),
+            });
+        }
+        let _ = (h, 0);
+    }
+
     fn draw_menu(
         &mut self,
         frame: &mut Pixmap,
@@ -3076,6 +3403,7 @@ impl Ui {
             screen: Screen::Menu,
             tab: 0,
             cfg: *cfg,
+            dev_key: self.dev_key.clone(),
             conn_state: self.conn_state,
             conn_sent: 0,
             conn_failed: 0,
@@ -3087,7 +3415,7 @@ impl Ui {
             h: h as u32,
         };
         if self.cache.as_ref().map_or(true, |c| c.key != key) {
-            match build_menu_cache(cfg, pal, text, self.conn_state, &self.conn_host, w, h) {
+            match build_menu_cache(cfg, pal, text, self.conn_state, &self.conn_host, &self.devices, w, h) {
                 Some(b) => {
                     self.cache = Some(ContentCache {
                         key,
@@ -3171,6 +3499,7 @@ impl Ui {
             screen: Screen::Settings,
             tab,
             cfg: *cfg,
+            dev_key: self.dev_key.clone(),
             conn_state: self.conn_state,
             conn_sent: self.conn_sent,
             conn_failed: self.conn_failed,
@@ -3190,6 +3519,7 @@ impl Ui {
                 self.conn_sent,
                 self.conn_failed,
                 &self.upd,
+                &self.devices,
                 tab,
                 w,
                 h,
@@ -3258,6 +3588,7 @@ fn build_menu_cache(
     text: &TextEngine,
     conn_state: i32,
     host: &str,
+    devices: &[String; 3],
     w: f32,
     h: f32,
 ) -> Option<Built> {
@@ -3279,6 +3610,7 @@ fn build_menu_cache(
         pal: *pal,
         text,
         cfg,
+        devices,
         conn_state,
         host,
         conn_sent: 0,
@@ -3317,6 +3649,7 @@ fn build_settings_cache(
     conn_sent: i32,
     conn_failed: i32,
     upd: &UpdateInfo,
+    devices: &[String; 3],
     tab: usize,
     w: f32,
     h: f32,
@@ -3361,6 +3694,7 @@ fn build_settings_cache(
         pal: *pal,
         text,
         cfg,
+        devices,
         conn_state,
         host: "",
         conn_sent,
@@ -3782,6 +4116,30 @@ pub fn apply_action(action: &Action, cfg: &mut Config, ui: &mut Ui) -> Applied {
         Action::ToggleSplash => {
             cfg.show_splash = !cfg.show_splash;
             changed = true;
+        }
+        Action::ToggleMouse => {
+            cfg.mouse_mode = !cfg.mouse_mode;
+            changed = true;
+        }
+        Action::OpenLayout => {
+            ui.open_layout();
+        }
+        Action::LayoutDone => {
+            ui.layout_sel = None;
+            ui.layout_drag = None;
+            ui.open_settings(0);
+        }
+        Action::LayoutReset => {
+            cfg.layout = [[0, 0, 100]; 20];
+            changed = true;
+        }
+        Action::LayoutSize(delta) => {
+            if let Some(id) = ui.layout_sel {
+                let idx = (id as usize - 1).min(19);
+                let cur = cfg.layout[idx][2];
+                cfg.layout[idx][2] = (cur as i32 + *delta).clamp(50, 200) as i16;
+                changed = true;
+            }
         }
         Action::TutorialNext => {
             if let Some(step) = ui.tutorial {

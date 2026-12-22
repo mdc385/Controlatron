@@ -87,6 +87,21 @@ public final class HidBridge {
         (byte) 0xC0
     };
 
+    /* Report ID 1, 4 bytes: buttons, X, Y, wheel. */
+    private static final byte[] MOUSE_DESCRIPTOR = new byte[] {
+        0x05, 0x01, 0x09, 0x02, (byte) 0xA1, 0x01, (byte) 0x85, 0x01,
+        0x09, 0x01, (byte) 0xA1, 0x00,
+        0x05, 0x09, 0x19, 0x01, 0x29, 0x03, 0x15, 0x00, 0x25, 0x01,
+        0x75, 0x01, (byte) 0x95, 0x03, (byte) 0x81, 0x02,
+        0x75, 0x05, (byte) 0x95, 0x01, (byte) 0x81, 0x03,
+        0x05, 0x01, 0x09, 0x30, 0x09, 0x31, 0x15, (byte) 0x81, 0x25, 0x7F,
+        0x75, 0x08, (byte) 0x95, 0x02, (byte) 0x81, 0x06,
+        0x09, 0x38, 0x15, (byte) 0x81, 0x25, 0x7F,
+        0x75, 0x08, (byte) 0x95, 0x01, (byte) 0x81, 0x06,
+        (byte) 0xC0,
+        (byte) 0xC0
+    };
+
     private static Activity activity;
     private static Handler handler;
     private static SharedPreferences prefs;
@@ -101,6 +116,8 @@ public final class HidBridge {
     private static volatile String hostName = "";
     private static volatile String padName = "Controlatron";
     private static volatile int buttonStyle = 0;
+    /* 0 = gamepad, 1 = mouse. Changing it re-registers the HID device. */
+    private static volatile int hidMode = 0;
     private static volatile int rateMs = 8;
     private static volatile int reportsSent = 0;
     private static volatile int reportsFailed = 0;
@@ -117,10 +134,13 @@ public final class HidBridge {
 
     /* Sender state. */
     private static final Object sendLock = new Object();
-    private static final byte[] pending = new byte[7];
-    private static final byte[] sending = new byte[7];
-    private static final byte[] lastSent = new byte[7];
-    private static final byte[][] eventQ = new byte[QCAP][7];
+    private static final int MAX_REPORT = 8;
+    private static final byte[] pending = new byte[MAX_REPORT];
+    private static final byte[] sending = new byte[MAX_REPORT];
+    private static final byte[] lastSent = new byte[MAX_REPORT];
+    private static final byte[][] eventQ = new byte[QCAP][MAX_REPORT];
+    private static final int[] eventLen = new int[QCAP];
+    private static int pendingLen = 0;
     private static int qHead = 0, qCount = 0;
     private static boolean pendingReady = false;
     private static boolean pendingUrgent = false;
@@ -281,22 +301,58 @@ public final class HidBridge {
         });
     }
 
-    /** Queue one 7-byte input report. urgent bypasses the report rate limit. */
+    /** Queue one input report (7 bytes gamepad or 4 bytes mouse). urgent
+        bypasses the report rate limit. */
     public static void send(byte[] data, boolean urgent) {
-        if (data == null || data.length < 7) return;
+        if (data == null) return;
+        int len = Math.min(MAX_REPORT, data.length);
+        if (len < 1) return;
         synchronized (sendLock) {
             if (urgent) {
-                if (qCount == QCAP) qHead = (qHead + 1) % QCAP;
-                else qCount++;
+                if (qCount == QCAP) {
+                    qHead = (qHead + 1) % QCAP;
+                } else {
+                    qCount++;
+                }
                 int idx = (qHead + qCount - 1) % QCAP;
-                System.arraycopy(data, 0, eventQ[idx], 0, 7);
+                System.arraycopy(data, 0, eventQ[idx], 0, len);
+                eventLen[idx] = len;
             } else {
-                System.arraycopy(data, 0, pending, 0, 7);
+                System.arraycopy(data, 0, pending, 0, len);
+                pendingLen = len;
                 pendingReady = true;
                 pendingUrgent = false;
             }
             sendLock.notifyAll();
         }
+    }
+
+    /** 0 = gamepad, 1 = mouse. Re-registers the Bluetooth HID device. */
+    public static void setMode(int mode) {
+        final int m = mode == 1 ? 1 : 0;
+        Handler h = handler;
+        if (h == null) return;
+        h.post(new Runnable() {
+            @Override public void run() {
+                if (destroyed || m == hidMode) return;
+                hidMode = m;
+                BluetoothHidDevice hd = hid;
+                host = null;
+                hostName = "";
+                sendHid = null;
+                sendHost = null;
+                registered = false;
+                initStarted = false;
+                if (hd != null) {
+                    try { hd.unregisterApp(); } catch (Throwable ignored) { }
+                }
+                if (state != STATE_BT_OFF && state != STATE_PERMISSION
+                        && state != STATE_NO_ADAPTER) {
+                    state = STATE_REGISTERING;
+                }
+                scheduleReRegister();
+            }
+        });
     }
 
     public static void setStyle(int style) {
@@ -475,6 +531,7 @@ public final class HidBridge {
     }
 
     private static String productName() {
+        if (hidMode == 1) return "Controlatron Mouse";
         if (buttonStyle == 1) return "Xbox Wireless Controller";
         if (buttonStyle == 2) return "DualSense Wireless Controller";
         return "Nintendo Switch Pro Controller";
@@ -484,9 +541,12 @@ public final class HidBridge {
         final BluetoothHidDevice h = hid;
         if (h == null || destroyed) return;
         try {
+            boolean mouse = hidMode == 1;
             BluetoothHidDeviceAppSdpSettings sdp = new BluetoothHidDeviceAppSdpSettings(
                 padName, productName(), "xoventic",
-                BluetoothHidDevice.SUBCLASS2_GAMEPAD, DESCRIPTOR);
+                mouse ? BluetoothHidDevice.SUBCLASS1_MOUSE
+                        : BluetoothHidDevice.SUBCLASS2_GAMEPAD,
+                mouse ? MOUSE_DESCRIPTOR : DESCRIPTOR);
             Executor executor = new Executor() {
                 @Override public void execute(Runnable command) { handler.post(command); }
             };
@@ -522,6 +582,7 @@ public final class HidBridge {
                             qHead = 0;
                             qCount = 0;
                             pendingReady = false;
+                            pendingLen = 0;
                             pendingUrgent = false;
                         }
                         lastSendNs = 0;
@@ -557,7 +618,7 @@ public final class HidBridge {
                     } catch (Throwable ignored) { }
                 }
                 @Override public void onInterruptData(BluetoothDevice device, byte reportId, byte[] data) {
-                    if (reportId == OUTPUT_REPORT_ID) onPcRumble(data);
+                    if (hidMode == 0 && reportId == OUTPUT_REPORT_ID) onPcRumble(data);
                 }
                 @Override public void onVirtualCableUnplug(BluetoothDevice device) {
                     host = null;
@@ -777,14 +838,17 @@ public final class HidBridge {
                             if (!senderRunning) return;
                         }
                         boolean have = false;
+                        int sendLen = 0;
                         synchronized (sendLock) {
                             if (qCount > 0) {
-                                System.arraycopy(eventQ[qHead], 0, sending, 0, 7);
+                                System.arraycopy(eventQ[qHead], 0, sending, 0, eventLen[qHead]);
+                                sendLen = eventLen[qHead];
                                 qHead = (qHead + 1) % QCAP;
                                 qCount--;
                                 have = true;
                             } else if (pendingReady) {
-                                System.arraycopy(pending, 0, sending, 0, 7);
+                                System.arraycopy(pending, 0, sending, 0, pendingLen);
+                                sendLen = pendingLen;
                                 pendingReady = false;
                                 pendingUrgent = false;
                                 have = true;
@@ -792,18 +856,22 @@ public final class HidBridge {
                         }
                         if (!have) continue;
                         boolean ok;
-                        try { ok = h.sendReport(d, REPORT_ID, sending); }
-                        catch (Throwable t) { ok = false; }
+                        try {
+                            byte[] out = new byte[sendLen];
+                            System.arraycopy(sending, 0, out, 0, sendLen);
+                            ok = h.sendReport(d, REPORT_ID, out);
+                        } catch (Throwable t) { ok = false; }
                         if (ok) {
                             consecFail = 0;
                             lastSendNs = System.nanoTime();
                             reportsSent++;
-                            System.arraycopy(sending, 0, lastSent, 0, 7);
+                            System.arraycopy(sending, 0, lastSent, 0, sendLen);
                         } else {
                             reportsFailed++;
                             synchronized (sendLock) {
                                 if (!pendingReady) {
-                                    System.arraycopy(sending, 0, pending, 0, 7);
+                                    System.arraycopy(sending, 0, pending, 0, sendLen);
+                                    pendingLen = sendLen;
                                     pendingReady = true;
                                     pendingUrgent = urgent;
                                 }
