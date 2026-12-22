@@ -52,7 +52,7 @@ There are no other permissions.
 
 ## Supported versions
 
-Only the latest release (`v9.9-rust`) receives fixes.
+Only the latest release (`v9.10-rust`) receives fixes.
 
 Signing key: v9.3-rust and later use a new release key. v9.2-rust and older
 releases used the previous key and cannot be updated in place; remove the

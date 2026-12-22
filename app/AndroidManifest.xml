@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.mouha.switchpad.rust"
-    android:versionCode="15"
-    android:versionName="9.9-Rust">
+    android:versionCode="16"
+    android:versionName="9.10-Rust">
 
     <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="36" />
     <uses-feature android:name="android.hardware.bluetooth" android:required="true" />
@@ -20,9 +20,9 @@
         android:allowBackup="false"
         android:hasCode="true"
         android:extractNativeLibs="true"
-        android:label="Controlatron Rust"
+        android:label="Controlatron"
         android:icon="@mipmap/ic_launcher"
-        android:roundIcon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
         android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen">
         <meta-data android:name="app.developer" android:value="Mouhamed Dhia Chemkhi" />
         <meta-data android:name="app.publisher" android:value="Xoventic" />

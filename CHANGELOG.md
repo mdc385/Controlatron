@@ -3,6 +3,22 @@
 All notable releases of Controlatron. Download the APKs from
 [GitHub Releases](../../releases).
 
+## v9.10-rust - 2026-12-22
+
+Old orange icon restored and shorter app name.
+
+### Changed
+- Launcher icon back to the old white gamepad on the orange gradient plate
+  (`#FF9600` to `#FF2E00`) from `assets/icon_glyph_src.png`. Rebuilt:
+  adaptive foreground (`ic_launcher_fg.png`, 190 px art in the 432 px safe
+  zone), `drawable/ic_launcher_bg.xml` gradient, `drawable-nodpi/app_icon.png`,
+  mipmap `ic_launcher.png` / `ic_launcher_round.png` (48-192 px), and
+  `assets/app_icon.png` + `app_icon_master.png`. `tools/make-icons.py` now
+  draws the orange plate and cleans the glyph mask.
+- App label in the manifest is `Controlatron` (was `Controlatron Rust`);
+  `roundIcon` points to `@mipmap/ic_launcher_round`.
+- Version 9.10-Rust, versionCode 16.
+
 ## v9.9-rust - 2026-12-22
 
 Mouse mode fixes.

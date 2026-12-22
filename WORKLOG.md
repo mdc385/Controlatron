@@ -200,3 +200,17 @@ them here. They are recorded only in `git log` and `CHANGELOG.md`.
 | **Why** | Owner reported mouse mode broken and very laggy. Root causes: scroll factor 0.06 gave ~35 notches per swipe and flooded the queue; two-finger move redrew the full screen on every touch event; movement went through the rate-limited pending slot. |
 | **Verification** | `cargo check --manifest-path app/controlatron/Cargo.toml --target aarch64-linux-android` exit 0; `app/build.ps1` exit 0; `aapt2 dump badging release/Controlatron-Rust-v9.9.apk` shows `versionCode='15' versionName='9.9-Rust'`, `minSdkVersion:'28'`. Not tested on a device. |
 | **Status** | `committed` (this entry's commit) |
+
+### E-011 — 2026-12-22 — Buffy (Freebuff/assistant)
+
+| Field | Value |
+|---|---|
+| **Edit** | E-011 |
+| **Date** | 2026-12-22 |
+| **Agent** | Buffy (Freebuff/assistant) |
+| **Type** | `assets` |
+| **Files** | `tools/make-icons.py`, `res/drawable/ic_launcher_bg.xml`, `res/drawable-nodpi/ic_launcher_fg.png`, `res/drawable-nodpi/app_icon.png`, `res/mipmap-*/ic_launcher*.png`, `assets/app_icon.png`, `assets/app_icon_master.png`, `app/AndroidManifest.xml` (label, roundIcon, version 9.10-Rust, versionCode 16), `app/build.ps1`, `app/controlatron/src/ui.rs` (version strings), `CHANGELOG.md`, `README.md`, `README.ar.md`, `SECURITY.md`, `WORKLOG.md` |
+| **What changed exactly** | Icon art reverted to the old white gamepad glyph (`assets/icon_glyph_src.png`, cleaned mask: threshold 140, low-alpha haze removed) on the old orange gradient plate `#FF9600 -> #FF2E00`; adaptive foreground uses 190 px glyph width in the 432 px layer; legacy/round mipmaps generated from the 512 px orange plate; background drawable gradient restored. Manifest `android:label` changed from `Controlatron Rust` to `Controlatron` and `android:roundIcon` to `@mipmap/ic_launcher_round`. |
+| **Why** | Owner asked to remove the current icon, put back the old orange icon and show only the name Controlatron. |
+| **Verification** | `python tools/make-icons.py` exit 0; previews of legacy, adaptive round and round mipmap checked by eye; `app/build.ps1` exit 0; `aapt2 dump badging release/Controlatron-Rust-v9.10.apk` shows `application-label:'Controlatron'`, `versionCode='16'`, `versionName='9.10-Rust'`, `minSdkVersion:'28'`. Not tested on a device. |
+| **Status** | `committed` (this entry's commit) |

@@ -6,7 +6,7 @@
 
 **Your Android phone becomes a low-latency Bluetooth HID gamepad — drawn in Rust, owned by you.**
 
-[![Latest release](https://img.shields.io/badge/release-v9.9--rust-6C5CE7?style=for-the-badge&logo=github)](https://github.com/mdc385/Controlatron/releases/tag/v9.9-rust)
+[![Latest release](https://img.shields.io/badge/release-v9.10--rust-6C5CE7?style=for-the-badge&logo=github)](https://github.com/mdc385/Controlatron/releases/tag/v9.10-rust)
 [![Platform](https://img.shields.io/badge/Android-10%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white)](#-download)
 [![Engine](https://img.shields.io/badge/engine-Rust%20%C2%B7%20tiny--skia%20%C2%B7%20rustybuzz-FF7043?style=for-the-badge&logo=rust&logoColor=white)](docs/ARCHITECTURE.md)
 [![Languages](https://img.shields.io/badge/languages-9-00B894?style=for-the-badge&logo=googletranslate&logoColor=white)](#-languages)
@@ -110,6 +110,10 @@ armv7), opens the Android installer and reopens the app after the update.
 
 ## 📥 Download
 
+### New in v9.10
+- **Old orange icon is back**: the launcher icon is again the old white gamepad on the orange gradient plate (#FF9600 to #FF2E00). All launcher sizes, round icons and the adaptive icon are rebuilt from it.
+- **App name is now just "Controlatron"** in the launcher and app info.
+
 ### New in v9.9
 - **Mouse mode fixed**: cursor moves with no extra delay (reports sent at once in order), smoother slow drags (no +-1 px jitter), and speed that matches the physical screen size.
 - **Scroll is usable again**: one wheel step per ~7 % of the screen side (was far too fast and jumped many steps per move). Scroll speed slider and Invert scroll still apply.
@@ -129,14 +133,14 @@ armv7), opens the Android installer and reopens the app after the update.
 - **Auto update in background** toggle in Update, plus the release notes shown in the Update card.
 - Config: new keys `mouse_scroll_pct`, `mouse_invert_scroll`, `turbo_mask`, `turbo_hz`, `auto_update`.
 
-Get the latest APKs from the [**v9.9-rust release**](https://github.com/mdc385/Controlatron/releases/tag/v9.9-rust).
+Get the latest APKs from the [**v9.10-rust release**](https://github.com/mdc385/Controlatron/releases/tag/v9.10-rust).
 Every release ships **three APKs**:
 
 | APK | Native libraries | Use it on |
 | --- | --- | --- |
-| [**Controlatron-Rust-v9.9.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.9-rust/Controlatron-Rust-v9.9.apk) | `arm64-v8a` + `armeabi-v7a` + `x86_64` | Any phone or emulator — **recommended** |
-| [**Controlatron-Rust-v9.9-arm64.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.9-rust/Controlatron-Rust-v9.9-arm64.apk) | `arm64-v8a` | Modern 64-bit phones (smaller download) |
-| [**Controlatron-Rust-v9.9-armv7.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.9-rust/Controlatron-Rust-v9.9-armv7.apk) | `armeabi-v7a` | Older 32-bit phones |
+| [**Controlatron-Rust-v9.10.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.10-rust/Controlatron-Rust-v9.10.apk) | `arm64-v8a` + `armeabi-v7a` + `x86_64` | Any phone or emulator — **recommended** |
+| [**Controlatron-Rust-v9.10-arm64.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.10-rust/Controlatron-Rust-v9.10-arm64.apk) | `arm64-v8a` | Modern 64-bit phones (smaller download) |
+| [**Controlatron-Rust-v9.10-armv7.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.10-rust/Controlatron-Rust-v9.10-armv7.apk) | `armeabi-v7a` | Older 32-bit phones |
 
 Each APK is signed (v1 + v2 + v3) with the Controlatron release key and
 aligned with `zipalign -P 16`.
@@ -152,7 +156,7 @@ console-style device that accepts Bluetooth HID controllers.
 4. Press **PAIR A PC**, then pair "Controlatron" from the PC's Bluetooth
    settings. It reconnects automatically next time.
 
-> **Coming from v9.2 or older:** v9.9 uses a new signing key. Remove the old
+> **Coming from v9.2 or older:** v9.10 uses a new signing key. Remove the old
 > app once, then install the new APK. Later updates work normally; if the key
 > ever changes again, the updater saves the new APK to Downloads and offers
 > to remove the old version.
@@ -359,9 +363,9 @@ The script compiles the Rust crate for three ABIs, compiles
 packs, aligns (`zipalign -P 16`), signs and verifies three APKs in
 `release/`:
 
-- `Controlatron-Rust-v9.9.apk` (universal)
-- `Controlatron-Rust-v9.9-arm64.apk`
-- `Controlatron-Rust-v9.9-armv7.apk`
+- `Controlatron-Rust-v9.10.apk` (universal)
+- `Controlatron-Rust-v9.10-arm64.apk`
+- `Controlatron-Rust-v9.10-armv7.apk`
 
 No Gradle is used.
 
@@ -420,5 +424,5 @@ this project belong to Mouhamed Dhia Chemkhi (Xoventic).
 ---
 
 <div align="center">
-<sub>Controlatron v9.9-rust · Made with Rust · <a href="README.ar.md">اقرأ بالعربية</a></sub>
+<sub>Controlatron v9.10-rust · Made with Rust · <a href="README.ar.md">اقرأ بالعربية</a></sub>
 </div>
