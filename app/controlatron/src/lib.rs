@@ -591,8 +591,8 @@ pub extern "C" fn android_main(app: AndroidApp) {
                 }
             }
             if h.state == ST_CONNECTED && cfg.mouse_mode {
-                for (rep, urgent) in mouse.drain_reports() {
-                    h.send_mouse(rep, urgent);
+                for (rep, _urgent) in mouse.drain_reports() {
+                    h.send_mouse(rep, true);
                 }
                 have_report = false;
             } else if h.state == ST_CONNECTED {

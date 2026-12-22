@@ -3,6 +3,25 @@
 All notable releases of Controlatron. Download the APKs from
 [GitHub Releases](../../releases).
 
+## v9.9-rust - 2026-12-22
+
+Mouse mode fixes.
+
+### Fixed
+- Mouse cursor movement: reports are now sent urgent, in FIFO order, so there
+  is no report-rate timer or pending-slot wait between touch and report.
+- Slow drags no longer emit +-1 px jitter: the leftover fraction is kept and
+  truncated, not rounded.
+- Scroll gesture: one wheel notch per 7 % of the small screen side (at most 3
+  notches per touch event) instead of a fixed 0.06 factor that produced dozens
+  of notches per swipe and overflowed the report queue. The Scroll speed and
+  Invert scroll settings still apply.
+- The scroll gesture no longer redraws the whole mouse screen on every finger
+  move (the pad down also skips the needless redraw), so the phone stays smooth.
+- Cursor speed now scales with the screen's physical size (about 1.6 px per
+  touch px on a 1080 px screen).
+- Version 9.9-Rust, versionCode 15.
+
 ## v9.8-rust - 2026-12-22
 
 Button press animation rework.

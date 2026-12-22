@@ -186,3 +186,17 @@ them here. They are recorded only in `git log` and `CHANGELOG.md`.
 | **Why** | Owner asked to make the UI button pressed animation better and fix it, without breaking anything else. |
 | **Verification** | `cargo check --manifest-path app/controlatron/Cargo.toml --target aarch64-linux-android` exit 0 with no new warnings; `app/build.ps1` exit 0; `aapt2 dump badging release/Controlatron-Rust-v9.8.apk` shows `versionCode='14' versionName='9.8-Rust'`, `minSdkVersion:'28'`. Not tested on a device. |
 | **Status** | `committed` (this entry's commit) |
+
+### E-010 — 2026-12-22 — Buffy (Freebuff/assistant)
+
+| Field | Value |
+|---|---|
+| **Edit** | E-010 |
+| **Date** | 2026-12-22 |
+| **Agent** | Buffy (Freebuff/assistant) |
+| **Type** | `app-code` |
+| **Files** | `app/controlatron/src/mouse.rs` (scroll factor and cap, two-finger move return, pad-down return, cursor sensitivity, `drain_reports` truncation and urgent flag), `app/controlatron/src/lib.rs` (`send_mouse(rep, true)`), `app/AndroidManifest.xml`, `app/build.ps1`, `app/controlatron/src/ui.rs` (version strings), `CHANGELOG.md`, `README.md`, `README.ar.md`, `SECURITY.md`, `WORKLOG.md` |
+| **What changed exactly** | Wheel: `px_notch = mm * 0.07`, `sp = (1 / px_notch) * mouse_scroll_pct / 100` (negated by invert); at most 3 notches pushed per touch event and the accumulator clamped when capped. Two-finger Move returns `(false, false)` (no full redraw); pad Down returns `(false, false)`. Cursor `sens = mm * 0.0015 * mouse_sens_pct / 100`. `drain_reports` uses `trunc()` with the clamp and pushes movement with `urgent = true`; `lib.rs` calls `h.send_mouse(rep, true)` for every mouse report. Version 9.9-Rust, versionCode 15. |
+| **Why** | Owner reported mouse mode broken and very laggy. Root causes: scroll factor 0.06 gave ~35 notches per swipe and flooded the queue; two-finger move redrew the full screen on every touch event; movement went through the rate-limited pending slot. |
+| **Verification** | `cargo check --manifest-path app/controlatron/Cargo.toml --target aarch64-linux-android` exit 0; `app/build.ps1` exit 0; `aapt2 dump badging release/Controlatron-Rust-v9.9.apk` shows `versionCode='15' versionName='9.9-Rust'`, `minSdkVersion:'28'`. Not tested on a device. |
+| **Status** | `committed` (this entry's commit) |

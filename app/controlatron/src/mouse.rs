@@ -381,7 +381,7 @@ impl Mouse {
                         self.moved = 0.0;
                         self.two = false;
                     }
-                    return (true, false);
+                    return (false, false);
                 }
                 (false, false)
             }
@@ -391,18 +391,30 @@ impl Mouse {
                     let dy = avg - self.two_last_y;
                     self.two_last_y = avg;
                     self.two_moved += dy.abs();
-                    let sp = 0.06 * cfg.mouse_scroll_pct as f32 / 100.0;
+                    // One wheel notch per 7 % of the small screen side, scaled
+                    // by the Scroll speed setting. Same physical feel on every
+                    // screen size; much slower than the old fixed 0.06 factor.
+                    let px_notch = (mm * 0.07).max(1.0);
+                    let sp = (1.0 / px_notch) * cfg.mouse_scroll_pct as f32 / 100.0;
                     let sp = if cfg.mouse_invert_scroll { -sp } else { sp };
                     self.wheel_acc += dy * sp;
-                    while self.wheel_acc >= 1.0 {
+                    let mut pushed = 0;
+                    while self.wheel_acc >= 1.0 && pushed < 3 {
                         self.wheel_acc -= 1.0;
                         self.wheel_q.push(1);
+                        pushed += 1;
                     }
-                    while self.wheel_acc <= -1.0 {
+                    while self.wheel_acc <= -1.0 && pushed < 3 {
                         self.wheel_acc += 1.0;
                         self.wheel_q.push(-1);
+                        pushed += 1;
                     }
-                    return (true, false);
+                    if pushed == 3 {
+                        // Drop the rest of a very fast flick; it is already
+                        // far beyond what the PC needs for one event.
+                        self.wheel_acc = self.wheel_acc.clamp(-1.0, 1.0);
+                    }
+                    return (false, false);
                 }
                 if pid == self.touch_ptr {
                     let dx = x - self.last_x;
@@ -410,7 +422,10 @@ impl Mouse {
                     self.last_x = x;
                     self.last_y = y;
                     self.moved += (dx * dx + dy * dy).sqrt();
-                    let sens = 1.6 * cfg.mouse_sens_pct as f32 / 100.0;
+                    // Cursor speed relative to the physical screen size:
+                    // about 1.6 px per touch px on a 1080 px screen, slower
+                    // on small phones and faster on big ones.
+                    let sens = mm * 0.0015 * cfg.mouse_sens_pct as f32 / 100.0;
                     self.ax += dx * sens;
                     self.ay += dy * sens;
                     return (false, false);
@@ -474,12 +489,15 @@ impl Mouse {
         for w in self.wheel_q.drain(..) {
             out.push(([self.btn_state, 0, 0, w as u8], true));
         }
-        let sx = self.ax.round().clamp(-127.0, 127.0) as i32;
-        let sy = self.ay.round().clamp(-127.0, 127.0) as i32;
+        // Keep the fraction for the next report; truncation (not rounding)
+        // stops a slow finger drag from emitting +-1 px jitter.
+        let sx = self.ax.trunc().clamp(-127.0, 127.0) as i32;
+        let sy = self.ay.trunc().clamp(-127.0, 127.0) as i32;
         if sx != 0 || sy != 0 {
             self.ax -= sx as f32;
             self.ay -= sy as f32;
-            out.push(([self.btn_state, sx as u8, sy as u8, 0], false));
+            // urgent: send at once, no report-rate timer and no coalescing.
+            out.push(([self.btn_state, sx as u8, sy as u8, 0], true));
         }
         out
     }
