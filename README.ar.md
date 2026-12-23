@@ -8,7 +8,7 @@
 
 هذا المستودع فيه تطبيقان: **Controlatron** (تطبيق أندرويد عادي بلغة Java) و**R-Controlatron** (بلغة Rust).
 
-[![آخر إصدار](https://img.shields.io/badge/release-v9.14--rust-6C5CE7?style=for-the-badge&logo=github)](https://github.com/mdc385/Controlatron/releases/tag/v9.14-rust)
+[![آخر إصدار](https://img.shields.io/badge/release-v9.15--rust-6C5CE7?style=for-the-badge&logo=github)](https://github.com/mdc385/Controlatron/releases/tag/v9.15-rust)
 [![المنصة](https://img.shields.io/badge/Android-9%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white)](#-التحميل)
 [![المحرك](https://img.shields.io/badge/engine-Rust%20%C2%B7%20tiny--skia%20%C2%B7%20rustybuzz-FF7043?style=for-the-badge&logo=rust&logoColor=white)](docs/ARCHITECTURE.md)
 [![بدون روت](https://img.shields.io/badge/root-not%20needed-00B894?style=for-the-badge&logo=android&logoColor=white)](#-الأسئلة-الشائعة-وحل-المشاكل)
@@ -139,7 +139,7 @@ APK المطابق للنسخة المثبّتة (شامل أو arm64 أو armv7
 
 التطبيقان يُثبّتان معًا. المجلدان `res/` و`assets/` في الجذر مشتركان. لكل تطبيق
 وسم إصدار خاص: `vX.Y-rust` لـ R-Controlatron و`vX.Y` لـ Controlatron.
-تطبيق R-Controlatron v9.14 فيه كل الميزات أدناه؛ وتطبيق Controlatron بلغة
+تطبيق R-Controlatron v9.15 فيه كل الميزات أدناه؛ وتطبيق Controlatron بلغة
 Java له مجلده وسكربت بنائه الخاص، ويجري رفعه إلى الميزات نفسها.
 
 ومجلد `Testaron/` منصة اختبار على ويندوز (بلغة Rust) للتطبيقين: يقرأ تقرير
@@ -164,14 +164,14 @@ USB (تعريفه موجود داخل ويندوز).
 
 ## 📥 التحميل
 
-احصل على أحدث ملفات APK من [**إصدار v9.14-rust**](https://github.com/mdc385/Controlatron/releases/tag/v9.14-rust).
+احصل على أحدث ملفات APK من [**إصدار v9.14-rust**](https://github.com/mdc385/Controlatron/releases/tag/v9.15-rust).
 كل إصدار يتضمّن **ثلاثة ملفات APK موقّعة**:
 
 | الملف | المكتبات الأصلية | يُستخدم على |
 | --- | --- | --- |
-| [**R-Controlatron-v9.14.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.14-rust/R-Controlatron-v9.14.apk) | `arm64-v8a` + `armeabi-v7a` + `x86_64` | كل الهواتف والمحاكيات — **موصى به** |
-| [**R-Controlatron-v9.14-arm64.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.14-rust/R-Controlatron-v9.14-arm64.apk) | `arm64-v8a` | الهواتف الحديثة 64-بت (حجم أصغر) |
-| [**R-Controlatron-v9.14-armv7.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.14-rust/R-Controlatron-v9.14-armv7.apk) | `armeabi-v7a` | الهواتف القديمة 32-بت |
+| [**R-Controlatron-v9.15.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.15-rust/R-Controlatron-v9.15.apk) | `arm64-v8a` + `armeabi-v7a` + `x86_64` | كل الهواتف والمحاكيات — **موصى به** |
+| [**R-Controlatron-v9.15-arm64.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.15-rust/R-Controlatron-v9.15-arm64.apk) | `arm64-v8a` | الهواتف الحديثة 64-بت (حجم أصغر) |
+| [**R-Controlatron-v9.15-armv7.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.15-rust/R-Controlatron-v9.15-armv7.apk) | `armeabi-v7a` | الهواتف القديمة 32-بت |
 
 كل ملف موقّع (v1 + v2 + v3) بمفتاح إصدار Controlatron ومُحاذى بـ
 `zipalign -P 16`.
@@ -192,12 +192,10 @@ USB (تعريفه موجود داخل ويندوز).
 > تعمل عاديًا؛ وإذا تغيّر المفتاح مرة أخرى، يحفظ التطبيق ملف APK الجديد في
 > التنزيلات ويعرض إزالة النسخة القديمة.
 
-### الجديد في v9.14
+### الجديد في v9.15
 
-- **اسم جديد لتطبيق Rust**: صار اسمه **R-Controlatron** (اسم التطبيق في المشغّل وشاشة البداية ورأس الإعدادات وصف «حول التطبيق»). ويبقى اسم جهاز البلوتوث **Controlatron** فتبقى الأجهزة المقترنة تعمل.
-- **مجلدان**: تطبيق Rust في `R-Controlatron/` وتطبيق أندرويد العادي بلغة Java في `Controlatron/` (المصدر والبيان وسكربت البناء وملف APK بلغة Java فقط). ويبقى `res/` و`assets/` مشتركين في الجذر.
-- **قناة تحديث منفصلة**: قارئ التحديث في R-Controlatron يقرأ قائمة إصدارات GitHub ويختار أحدث وسم ينتهي بـ `-rust`، فلا تكسر إصدارات Controlatron (Java) في المستودع نفسه تحديثاته.
-- **الإصدار 9.14-Rust، versionCode 20.**
+- **أيقونة جديدة للتطبيقين**: نفس يد اللعب البيضاء كما هي على خلفية **سوداء** صريحة. التطبيقان يتشاركان الأيقونة، وخلفية الأيقونة التكيّفية سوداء أيضًا، وشكل اليد في المقدمة لم يتغير.
+- **الإصدار 9.15-Rust، versionCode 21.**
 
 التغييرات الأقدم موجودة في [CHANGELOG.md](CHANGELOG.md).
 
@@ -493,9 +491,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File R-Controlatron\build.ps1
 `javac` + `d8`، ويربط الموارد عبر `aapt2`، ثم يحزم ويحاذي (`zipalign -P 16`)
 ويوقّع ويتحقق من ثلاثة ملفات APK في مجلد `release/`:
 
-- `R-Controlatron-v9.14.apk` (شامل)
-- `R-Controlatron-v9.14-arm64.apk`
-- `R-Controlatron-v9.14-armv7.apk`
+- `R-Controlatron-v9.15.apk` (شامل)
+- `R-Controlatron-v9.15-arm64.apk`
+- `R-Controlatron-v9.15-armv7.apk`
 
 التطبيق العادي بلغة Java يحتاج SDK فقط (بدون NDK ولا Rust ولا gcc):
 
@@ -566,7 +564,7 @@ Chemkhi (Xoventic). جميع الحقوق محفوظة.
 ---
 
 <div align="center">
-<sub>Controlatron v9.14-rust · صُنع بلغة Rust · <a href="README.md">Read in English</a></sub>
+<sub>Controlatron v9.15-rust · صُنع بلغة Rust · <a href="README.md">Read in English</a></sub>
 </div>
 
 </div>

@@ -2081,7 +2081,7 @@ public class MainActivity extends Activity {
             }
         }));
         divider(app);
-        app.addView(navRow("About Controlatron", "v9.14", new Runnable() {
+        app.addView(navRow("About Controlatron", "v9.15", new Runnable() {
             @Override public void run() { showPanel(SCREEN_ABOUT); }
         }));
         addRow(c, app, 10f);
@@ -2805,7 +2805,7 @@ public class MainActivity extends Activity {
         c.setOrientation(LinearLayout.VERTICAL);
         int pad = (int) dp(18f);
         c.setPadding(pad, (int) dp(12f), pad, (int) dp(20f));
-        c.addView(pageHead(tr("Settings"), "v9.14   /   " + tr("Theme") + ": "
+        c.addView(pageHead(tr("Settings"), "v9.15   /   " + tr("Theme") + ": "
                 + tr(THEME_NAMES[themeIndex]) + "   /   " + padName, true));
         addGap(c, 14f);
         c.addView(tabBar());
@@ -3275,7 +3275,7 @@ public class MainActivity extends Activity {
 
         section(c, "About");
         LinearLayout aboutBox = group();
-        aboutBox.addView(navRow(tr("About Controlatron"), "v9.14", new Runnable() {
+        aboutBox.addView(navRow(tr("About Controlatron"), "v9.15", new Runnable() {
             @Override public void run() { showPanel(SCREEN_ABOUT); }
         }));
         addRow(c, aboutBox, 0f);
@@ -3301,7 +3301,7 @@ public class MainActivity extends Activity {
             @Override public void onClick(View v) { hidePanels(); }
         }));
         addGap(c, 4f);
-        TextView foot = uiText("Controlatron 9.14  \u2022  report id 1  \u2022  7 bytes", dp(11f));
+        TextView foot = uiText("Controlatron 9.15  \u2022  report id 1  \u2022  7 bytes", dp(11f));
         foot.setTextColor(blend(textColor(), bg(), 0.50f));
         foot.setGravity(Gravity.CENTER);
         c.addView(foot);
@@ -3781,7 +3781,7 @@ public class MainActivity extends Activity {
         brand.setTypeface(uiFace("sans-serif-black", true));
         brand.setTextColor(textColor());
         texts.addView(brand);
-        TextView ver = uiText("9.14-Java   \u00B7   build 37   \u00B7   xoventic", dp(12f));
+        TextView ver = uiText("9.15-Java   \u00B7   build 38   \u00B7   xoventic", dp(12f));
         ver.setTextColor(quietText());
         texts.addView(ver);
         hero.addView(texts);
@@ -3791,7 +3791,7 @@ public class MainActivity extends Activity {
         LinearLayout d = group();
         infoRow(d, tr("Developer"), "Xoventic");
         divider(d);
-        infoRow(d, tr("Version"), "9.14-Java  (37)");
+        infoRow(d, tr("Version"), "9.15-Java  (38)");
         divider(d);
         infoRow(d, tr("Device"), Build.MANUFACTURER + " " + Build.MODEL);
         divider(d);
@@ -5802,7 +5802,7 @@ public class MainActivity extends Activity {
         boolean linked = host != null;
         long secs = linked && connectedAt > 0
                 ? Math.max(0, (System.currentTimeMillis() - connectedAt) / 1000) : 0;
-        String ver = "9.14-Java";
+        String ver = "9.15-Java";
         try {
             android.content.pm.PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
             ver = pi.versionName + " (" + pi.versionCode + ")";

@@ -1,9 +1,9 @@
-# R-Controlatron v9.14 (Rust) - Android build script
+# R-Controlatron v9.15 (Rust) - Android build script
 #
 # Builds three signed APKs into <repo>/release:
-#   R-Controlatron-v9.14.apk         universal (arm64-v8a, armeabi-v7a, x86_64)
-#   R-Controlatron-v9.14-arm64.apk   arm64-v8a phones only
-#   R-Controlatron-v9.14-armv7.apk   armeabi-v7a phones only
+#   R-Controlatron-v9.15.apk         universal (arm64-v8a, armeabi-v7a, x86_64)
+#   R-Controlatron-v9.15-arm64.apk   arm64-v8a phones only
+#   R-Controlatron-v9.15-armv7.apk   armeabi-v7a phones only
 #
 # Requirements:
 #   - Android SDK with platform 35/36 and NDK
@@ -27,7 +27,7 @@ $BUILD = Join-Path $HERE 'build'
 $RELEASE = Join-Path $ROOT 'release'
 $RES = Join-Path $ROOT 'res'
 $KEYSTORE = Join-Path $ROOT 'switchpad.keystore'
-$VERSION = '9.14'
+$VERSION = '9.15'
 
 function Fail($msg) { Write-Host "FAILED: $msg"; exit 1 }
 function Check([string]$what) {

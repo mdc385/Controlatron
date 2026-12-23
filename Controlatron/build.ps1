@@ -1,11 +1,11 @@
-# Controlatron v9.14 (normal Android / Java edition) - build script
+# Controlatron v9.15 (normal Android / Java edition) - build script
 #
 # Pure Java app: all UI, HID and settings are Java (android.jar only), no
 # native libraries. NativeCore.java loads the optional controlatron_core
 # library when present and falls back to the Java implementation otherwise.
 #
 # Builds one signed APK into <repo>/release:
-#   Controlatron-v9.14.apk   universal (pure Java, every ABI)
+#   Controlatron-v9.15.apk   universal (pure Java, every ABI)
 #
 # Requirements:
 #   - Android SDK with platform 35/36 (build-tools: aapt2, d8, zipalign, apksigner)
@@ -28,7 +28,7 @@ $RELEASE = Join-Path $ROOT 'release'
 $RES = Join-Path $ROOT 'res'
 $ASSETS = Join-Path $ROOT 'assets'
 $KEYSTORE = Join-Path $ROOT 'switchpad.keystore'
-$VERSION = '9.14'
+$VERSION = '9.15'
 
 function Fail($msg) { Write-Host "FAILED: $msg"; exit 1 }
 function Check([string]$what) {

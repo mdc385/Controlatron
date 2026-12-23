@@ -4,25 +4,14 @@ import os
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GLYPH = os.path.join(ROOT, 'assets', 'icon_glyph_src.png')
 
-# Old orange Controlatron colour: top-left #FF9600 -> bottom-right #FF2E00.
-C0 = (0xFF, 0x96, 0x00)
-C1 = (0xFF, 0x2E, 0x00)
+# Controlatron icon v9.15: solid black plate (#000000) with the same white
+# gamepad art. The old orange gradient (#FF9600 -> #FF2E00) is gone.
+BLACK = (0x00, 0x00, 0x00)
 
 
-def orange_plate(size):
-    """Diagonal orange gradient plate."""
-    img = Image.new('RGB', (size, size))
-    px = img.load()
-    denom = max(1, (size - 1) * 2)
-    for y in range(size):
-        for x in range(size):
-            t = (x + y) / denom
-            px[x, y] = (
-                int(C0[0] + (C1[0] - C0[0]) * t),
-                int(C0[1] + (C1[1] - C0[1]) * t),
-                int(C0[2] + (C1[2] - C0[2]) * t),
-            )
-    return img
+def plate(size):
+    """Solid black plate, same layout as the old orange gradient plate."""
+    return Image.new('RGB', (size, size), BLACK)
 
 
 def glyph_mask():
@@ -45,8 +34,8 @@ def glyph_mask():
 mask = glyph_mask()
 print('glyph', mask.size, 'bbox', mask.getbbox())
 
-# Legacy square icon: orange plate + old white gamepad (same layout as old art).
-plate512 = orange_plate(512)
+# Square icon: black plate + the same white gamepad (same layout as before).
+plate512 = plate(512)
 white_full = Image.new('RGB', (512, 512), (255, 255, 255))
 plate512.paste(white_full, (0, 0), mask)
 plate512 = plate512.convert('RGBA')
@@ -57,7 +46,7 @@ plate512.resize((512, 512), Image.LANCZOS).save(
     os.path.join(ROOT, 'res', 'drawable-nodpi', 'app_icon.png'), optimize=True
 )
 
-# Adaptive foreground: the old white gamepad in the safe zone of the 108dp
+# Adaptive foreground: the white gamepad in the safe zone of the 108dp
 # layer. 190 px wide leaves room for every launcher mask shape.
 art_w = 190
 crop = mask.crop(mask.getbbox())

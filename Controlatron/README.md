@@ -11,7 +11,7 @@ native library is needed; `NativeCore.java` only uses the optional
 | Package | `com.mouha.switchpad` |
 | App name | Controlatron |
 | Language | Java (Android SDK only), min SDK 29, target SDK 36 |
-| Version | 9.14-Java (versionCode 37) |
+| Version | 9.15-Java (versionCode 38) |
 | Build | `Controlatron/build.ps1` |
 
 ## Build
@@ -26,18 +26,18 @@ powershell -NoProfile -ExecutionPolicy Bypass -File Controlatron\build.ps1
 
 The script compiles the shared `res/` resources, compiles the Java sources,
 dexes them, packs `classes.dex` and the fonts from shared `assets/`, aligns,
-signs and verifies `release/Controlatron-v9.14.apk`. Needs only the Android
+signs and verifies `release/Controlatron-v9.15.apk`. Needs only the Android
 SDK, build-tools and JDK 17 (no NDK, no Rust, no gcc, no Gradle).
 
 ## Feature parity with R-Controlatron (in progress)
 
-Done in 9.14-Java (stage 1):
+Done in 9.15-Java (stage 1):
 - 8 themes with the same colours as R-Controlatron: Midnight, Ocean, Sakura,
   Forest, Daylight, Sunset, Grape, Carbon (AMOLED).
 - Diagnostics card in Settings -> System: link state, PC, link time, latency,
   mode, report rate, reports sent, send failures and reconnects, plus
   Share diagnostics and Reset counters.
-- Version 9.14-Java (versionCode 37).
+- Version 9.15-Java (versionCode 38).
 
 Still missing compared with R-Controlatron 9.14-Rust:
 - Mouse mode (touchpad and mouse HID report).

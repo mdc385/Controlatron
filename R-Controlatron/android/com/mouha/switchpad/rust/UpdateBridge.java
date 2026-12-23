@@ -62,7 +62,7 @@ public final class UpdateBridge {
             "com.mouha.switchpad.rust.INSTALL_RESULT";
 
     /* The repo holds both apps: Controlatron (Java) releases use tags
-       like v9.14, R-Controlatron (Rust) releases end with -rust. The
+       like v9.15, R-Controlatron (Rust) releases end with -rust. The
        updater reads the release list and picks the newest -rust one. */
     private static final String RELEASE_API =
             "https://api.github.com/repos/mdc385/Controlatron/releases?per_page=20";

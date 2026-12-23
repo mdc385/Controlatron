@@ -3,6 +3,22 @@
 All notable releases of Controlatron. Download the APKs from
 [GitHub Releases](../../releases).
 
+## v9.15-rust - 2026-12-23
+
+New icon for both apps: the same white gamepad on a solid black background.
+
+### Changed
+- Icon: the Controlatron and R-Controlatron launcher icon is now the same white gamepad on a solid black plate (#000000) instead of the orange gradient. `res/drawable/ic_launcher_bg.xml` is black too, so the adaptive icon background is black; the foreground gamepad art is unchanged. `tools/make-icons.py` regenerates every launcher size and both round icons; `docs/images/icon-preview.png` is updated.
+- Version 9.15-Rust, versionCode 21. APKs: `R-Controlatron-v9.15*.apk`.
+
+## v9.15-java (work in progress) - 2026-12-23
+
+Same new icon as R-Controlatron (shared `res/`).
+
+### Changed
+- Icon: white gamepad on a solid black background, identical to R-Controlatron.
+- Version 9.15-Java, versionCode 38. APK: `Controlatron-v9.15.apk`.
+
 ## Testaron 2.1 - 2026-12-23
 
 Windows test bench updated for both apps, new theme design, repository clean-up.

@@ -8,7 +8,7 @@
 
 This repository holds two apps: **Controlatron** (normal Android app, Java) and **R-Controlatron** (Rust).
 
-[![Latest release](https://img.shields.io/badge/release-v9.14--rust-6C5CE7?style=for-the-badge&logo=github)](https://github.com/mdc385/Controlatron/releases/tag/v9.14-rust)
+[![Latest release](https://img.shields.io/badge/release-v9.15--rust-6C5CE7?style=for-the-badge&logo=github)](https://github.com/mdc385/Controlatron/releases/tag/v9.15-rust)
 [![Platform](https://img.shields.io/badge/Android-9%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white)](#-download)
 [![Engine](https://img.shields.io/badge/engine-Rust%20%C2%B7%20tiny--skia%20%C2%B7%20rustybuzz-FF7043?style=for-the-badge&logo=rust&logoColor=white)](docs/ARCHITECTURE.md)
 [![No root](https://img.shields.io/badge/root-not%20needed-00B894?style=for-the-badge&logo=android&logoColor=white)](#-faq--troubleshooting)
@@ -139,7 +139,7 @@ the Android installer and reopens the app.
 
 Both apps install side by side. `res/` and `assets/` at the repository root
 are shared. Releases keep separate tags: `vX.Y-rust` for R-Controlatron and
-`vX.Y` for Controlatron. R-Controlatron v9.14 has all the features below;
+`vX.Y` for Controlatron. R-Controlatron v9.15 has all the features below;
 the Java Controlatron app has its own folder and build script and is being
 brought up to the same feature set.
 
@@ -166,14 +166,14 @@ with a USB Bluetooth dongle (Windows has the driver built in).
 
 ## 📥 Download
 
-Get the latest APKs from the [**v9.14-rust release**](https://github.com/mdc385/Controlatron/releases/tag/v9.14-rust).
+Get the latest APKs from the [**v9.14-rust release**](https://github.com/mdc385/Controlatron/releases/tag/v9.15-rust).
 Every release ships **three signed APKs**:
 
 | APK | Native libraries | Use it on |
 | --- | --- | --- |
-| [**R-Controlatron-v9.14.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.14-rust/R-Controlatron-v9.14.apk) | `arm64-v8a` + `armeabi-v7a` + `x86_64` | Any phone or emulator — **recommended** |
-| [**R-Controlatron-v9.14-arm64.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.14-rust/R-Controlatron-v9.14-arm64.apk) | `arm64-v8a` | Modern 64-bit phones (smaller download) |
-| [**R-Controlatron-v9.14-armv7.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.14-rust/R-Controlatron-v9.14-armv7.apk) | `armeabi-v7a` | Older 32-bit phones |
+| [**R-Controlatron-v9.15.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.15-rust/R-Controlatron-v9.15.apk) | `arm64-v8a` + `armeabi-v7a` + `x86_64` | Any phone or emulator — **recommended** |
+| [**R-Controlatron-v9.15-arm64.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.15-rust/R-Controlatron-v9.15-arm64.apk) | `arm64-v8a` | Modern 64-bit phones (smaller download) |
+| [**R-Controlatron-v9.15-armv7.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.15-rust/R-Controlatron-v9.15-armv7.apk) | `armeabi-v7a` | Older 32-bit phones |
 
 Each APK is signed (v1 + v2 + v3) with the Controlatron release key and
 aligned with `zipalign -P 16`.
@@ -194,12 +194,10 @@ console-style device that accepts Bluetooth HID controllers.
 > the key ever changes again, the updater saves the new APK to Downloads and
 > offers to remove the old version.
 
-### New in v9.14
+### New in v9.15
 
-- **New name for the Rust app**: it is now called **R-Controlatron** (launcher label, splash wordmark, settings header and About row). The Bluetooth device name stays **Controlatron**, so paired PCs keep working.
-- **Two folders**: the Rust app lives in `R-Controlatron/` and the normal Java Android app lives in `Controlatron/` (source, manifest, build script, pure Java APK). `res/` and `assets/` stay shared at the repository root.
-- **Separate update channels**: the R-Controlatron updater reads the GitHub release list and picks the newest tag ending with `-rust`, so Controlatron (Java) releases in the same repository never break its updates.
-- **Version 9.14-Rust, versionCode 20.**
+- **New icon for both apps**: the same white gamepad as before on a solid **black** background. Controlatron and R-Controlatron share the icon; the adaptive icon background is black too and the foreground gamepad art is unchanged.
+- **Version 9.15-Rust, versionCode 21.**
 
 Older changes are listed in [CHANGELOG.md](CHANGELOG.md).
 
@@ -508,9 +506,9 @@ The script compiles the Rust crate for three ABIs, compiles the Java bridges
 with `javac` + `d8`, links resources with `aapt2`, then packs, aligns
 (`zipalign -P 16`), signs and verifies three APKs in `release/`:
 
-- `R-Controlatron-v9.14.apk` (universal)
-- `R-Controlatron-v9.14-arm64.apk`
-- `R-Controlatron-v9.14-armv7.apk`
+- `R-Controlatron-v9.15.apk` (universal)
+- `R-Controlatron-v9.15-arm64.apk`
+- `R-Controlatron-v9.15-armv7.apk`
 
 The normal Java app needs only the SDK (no NDK, no Rust, no gcc):
 
@@ -581,5 +579,5 @@ this project belong to Mouhamed Dhia Chemkhi (Xoventic).
 ---
 
 <div align="center">
-<sub>Controlatron v9.14-rust · Made with Rust · <a href="README.ar.md">اقرأ بالعربية</a></sub>
+<sub>Controlatron v9.15-rust · Made with Rust · <a href="README.ar.md">اقرأ بالعربية</a></sub>
 </div>

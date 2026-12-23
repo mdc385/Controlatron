@@ -9,7 +9,7 @@ repository root and use separate release tags (`vX.Y` for Controlatron,
 of both apps: the 7-byte gamepad report and the 4-byte mouse report of
 R-Controlatron. It uses the same 8 themes and the same two languages.
 
-This document describes how R-Controlatron v9.14 (Rust) is organized and how
+This document describes how R-Controlatron v9.15 (Rust) is organized and how
 the pieces talk to each other.
 
 ## Overview

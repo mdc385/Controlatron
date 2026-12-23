@@ -451,7 +451,7 @@ final class Strings {
     AR.put("5.  Connect the pad first, then launch MK1.", "5.  صل اليد أولاً، ثم شغّل MK1.");
     AR.put("Why Silksong worked: it reads the pad itself (DirectInput), so it never needed Steam in the middle.", "لماذا نجح Silksong: يقرأ اليد بنفسه (DirectInput)، فلم يحتج Steam في الوسط.");
     AR.put("Could not use that picture", "تعذّر استخدام هذه الصورة");
-    AR.put("Controlatron 9.14  ·  report id 1  ·  7 bytes", "Controlatron 9.14  ·  تقرير رقم 1  ·  7 بايت");
+    AR.put("Controlatron 9.15  ·  report id 1  ·  7 bytes", "Controlatron 9.15  ·  تقرير رقم 1  ·  7 بايت");
     AR.put("7 bytes  ·  id 1", "7 بايت  ·  رقم 1");
     AR.put("WINDOWS", "ويندوز");
     AR.put("ANDROID", "أندرويد");
