@@ -1,7 +1,12 @@
 # Controlatron Architecture
 
-This document describes how Controlatron v9.13 (Rust) is organized and how the
-pieces talk to each other.
+The repository holds two apps: `Controlatron/` (normal Android app in Java)
+and `R-Controlatron/` (Rust app). They share `res/` and `assets/` at the
+repository root and use separate release tags (`vX.Y` for Controlatron,
+`vX.Y-rust` for R-Controlatron).
+
+This document describes how R-Controlatron v9.14 (Rust) is organized and how
+the pieces talk to each other.
 
 ## Overview
 
@@ -34,7 +39,7 @@ NativeActivity (android-activity crate)
              └── APK package + signer check -> PackageInstaller -> UpdateActivity
 ```
 
-## Source modules (`app/controlatron/src`)
+## Source modules (`R-Controlatron/controlatron/src`)
 
 | File | Responsibility |
 | --- | --- |
@@ -79,7 +84,7 @@ NativeActivity (android-activity crate)
 
 ## Bluetooth HID bridge
 
-- `app/android/com/mouha/switchpad/rust/HidBridge.java` is loaded with the
+- `R-Controlatron/android/com/mouha/switchpad/rust/HidBridge.java` is loaded with the
   activity's class loader (not the boot class loader).
 - It registers an SDP record with one composite descriptor:
   - gamepad input report ID 1 (7 bytes: buttons/hat + 4 axis bytes + padding)
@@ -144,13 +149,13 @@ Settings live in the app's private files folder as a plain key=value file
 (`controlatron-rust.cfg`). The updater keeps the last check time in a small
 private SharedPreferences file. No database, no account.
 
-## Build pipeline (`app/build.ps1`)
+## Build pipeline (`R-Controlatron/build.ps1`)
 
 1. `cargo build --release` for `aarch64-linux-android`,
    `armv7-linux-androideabi`, `x86_64-linux-android` (linker = NDK clang).
 2. `javac` + `d8` compile `HidBridge.java` into `classes.dex`.
 3. `aapt2 compile` + `aapt2 link` build the base APK with
-   `app/AndroidManifest.xml`, shared root `res/`, min SDK 29, target SDK 36.
+   `R-Controlatron/AndroidManifest.xml`, shared root `res/`, min SDK 29, target SDK 36.
 4. For each variant, `jar uf0` adds `classes.dex` and the selected
    `lib/<abi>/libmain.so`, then `zipalign -P 16` and `apksigner sign`
    (v1 + v2 + v3) sign it.

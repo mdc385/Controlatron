@@ -4,9 +4,11 @@
 
 # Controlatron
 
-**Turn your Android phone into a fast, no-root Bluetooth HID gamepad and mouse — drawn in Rust, owned by you.**
+**Turn your Android phone into a fast, no-root Bluetooth HID gamepad and mouse — owned by you.**
 
-[![Latest release](https://img.shields.io/badge/release-v9.13--rust-6C5CE7?style=for-the-badge&logo=github)](https://github.com/mdc385/Controlatron/releases/tag/v9.13-rust)
+This repository holds two apps: **Controlatron** (normal Android app, Java) and **R-Controlatron** (Rust).
+
+[![Latest release](https://img.shields.io/badge/release-v9.14--rust-6C5CE7?style=for-the-badge&logo=github)](https://github.com/mdc385/Controlatron/releases/tag/v9.14-rust)
 [![Platform](https://img.shields.io/badge/Android-9%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white)](#-download)
 [![Engine](https://img.shields.io/badge/engine-Rust%20%C2%B7%20tiny--skia%20%C2%B7%20rustybuzz-FF7043?style=for-the-badge&logo=rust&logoColor=white)](docs/ARCHITECTURE.md)
 [![No root](https://img.shields.io/badge/root-not%20needed-00B894?style=for-the-badge&logo=android&logoColor=white)](#-faq--troubleshooting)
@@ -128,6 +130,21 @@ the Android installer and reopens the app.
 
 ---
 
+## 📦 Two editions in one repository
+
+| Folder | App | Built with | Package |
+| --- | --- | --- | --- |
+| `Controlatron/` | **Controlatron** (normal Android app) | Java + Android Views, no native library | `com.mouha.switchpad` |
+| `R-Controlatron/` | **R-Controlatron** (Rust app) | Rust + tiny-skia, small Java bridge | `com.mouha.switchpad.rust` |
+
+Both apps install side by side. `res/` and `assets/` at the repository root
+are shared. Releases keep separate tags: `vX.Y-rust` for R-Controlatron and
+`vX.Y` for Controlatron. R-Controlatron v9.14 has all the features below;
+the Java Controlatron app has its own folder and build script and is being
+brought up to the same feature set.
+
+---
+
 ## 🚀 Quick start
 
 1. **Install** the APK for your phone from [Download](#-download).
@@ -144,14 +161,14 @@ with a USB Bluetooth dongle (Windows has the driver built in).
 
 ## 📥 Download
 
-Get the latest APKs from the [**v9.13-rust release**](https://github.com/mdc385/Controlatron/releases/tag/v9.13-rust).
+Get the latest APKs from the [**v9.14-rust release**](https://github.com/mdc385/Controlatron/releases/tag/v9.14-rust).
 Every release ships **three signed APKs**:
 
 | APK | Native libraries | Use it on |
 | --- | --- | --- |
-| [**Controlatron-Rust-v9.13.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.13-rust/Controlatron-Rust-v9.13.apk) | `arm64-v8a` + `armeabi-v7a` + `x86_64` | Any phone or emulator — **recommended** |
-| [**Controlatron-Rust-v9.13-arm64.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.13-rust/Controlatron-Rust-v9.13-arm64.apk) | `arm64-v8a` | Modern 64-bit phones (smaller download) |
-| [**Controlatron-Rust-v9.13-armv7.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.13-rust/Controlatron-Rust-v9.13-armv7.apk) | `armeabi-v7a` | Older 32-bit phones |
+| [**R-Controlatron-v9.14.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.14-rust/R-Controlatron-v9.14.apk) | `arm64-v8a` + `armeabi-v7a` + `x86_64` | Any phone or emulator — **recommended** |
+| [**R-Controlatron-v9.14-arm64.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.14-rust/R-Controlatron-v9.14-arm64.apk) | `arm64-v8a` | Modern 64-bit phones (smaller download) |
+| [**R-Controlatron-v9.14-armv7.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.14-rust/R-Controlatron-v9.14-armv7.apk) | `armeabi-v7a` | Older 32-bit phones |
 
 Each APK is signed (v1 + v2 + v3) with the Controlatron release key and
 aligned with `zipalign -P 16`.
@@ -172,13 +189,12 @@ console-style device that accepts Bluetooth HID controllers.
 > the key ever changes again, the updater saves the new APK to Downloads and
 > offers to remove the old version.
 
-### New in v9.13
+### New in v9.14
 
-- **8 themes**: added **Sunset** (warm amber), **Grape** (violet) and **Carbon** (AMOLED black with a silver accent). Every theme is in the Look tab with its own colour swatch.
-- **Italian and Dutch**: the app now speaks **11 languages** — Italiano and Nederlands are in Settings → System → Language.
-- **Snooze saves screen power too**: while snoozed, the app releases the keep-screen-on flag so Android can turn the screen off by its own timeout. A tap wakes the pad and turns the screen on again.
-- **Connection diagnostics**: Settings → System → Diagnostics shows the link state, the connected PC, link time, latency, mode, report rate, reports sent, send failures and reconnects. **Share diagnostics** opens Android's share sheet with a plain-text report for support; **Reset counters** zeroes the counters.
-- **Version 9.13-Rust, versionCode 19.**
+- **New name for the Rust app**: it is now called **R-Controlatron** (launcher label, splash wordmark, settings header and About row). The Bluetooth device name stays **Controlatron**, so paired PCs keep working.
+- **Two folders**: the Rust app lives in `R-Controlatron/` and the normal Java Android app lives in `Controlatron/` (source, manifest, build script, pure Java APK). `res/` and `assets/` stay shared at the repository root.
+- **Separate update channels**: the R-Controlatron updater reads the GitHub release list and picks the newest tag ending with `-rust`, so Controlatron (Java) releases in the same repository never break its updates.
+- **Version 9.14-Rust, versionCode 20.**
 
 Older changes are listed in [CHANGELOG.md](CHANGELOG.md).
 
@@ -340,7 +356,7 @@ tap the PC in the menu's **Paired PCs** list. Keep the phone and PC close.
 
 **Vibration does not work.**
 Check that **Touch haptics** is on and **Haptic strength** is high in
-Settings → Feel, then tap **Test vibration**. v9.13 uses the touch usage
+Settings → Feel, then tap **Test vibration**. v9.14 uses the touch usage
 channel and falls back to a view haptic tick on phones that block the
 vibrator call. PC rumble follows the same path.
 
@@ -401,8 +417,8 @@ time, latency, mode, report rate and counters. No personal data is included.
 
 ```text
 ┌──────────────────────────────────────────────────────────────────────┐
-│                      Controlatron app (Rust)                         │
-│  app/controlatron/src                                               │
+│                    R-Controlatron app (Rust)                         │
+│  R-Controlatron/controlatron/src                                     │
 │                                                                      │
 │  lib.rs       NativeActivity loop, input routing, snooze, redraw     │
 │  config.rs    settings, 8 themes, 8 presets, cfg file                │
@@ -433,8 +449,13 @@ time, latency, mode, report rate and counters. No personal data is included.
 
 ```text
 Controlatron/
-├── app/                       Android app (Rust)
-│   ├── AndroidManifest.xml
+├── Controlatron/              normal Android app (Java, no native library)
+│   ├── AndroidManifest.xml    com.mouha.switchpad, label Controlatron
+│   ├── build.ps1              builds Controlatron-vX.Y.apk
+│   ├── src/…/                 MainActivity, SplashView, Strings, NativeCore
+│   └── tools/ApkPacker.java   APK packer for the Java build
+├── R-Controlatron/            Rust app
+│   ├── AndroidManifest.xml    com.mouha.switchpad.rust, label R-Controlatron
 │   ├── build.ps1              builds universal + arm64 + armv7 APKs
 │   ├── android/…/             HidBridge.java, UpdateBridge.java, UpdateActivity.java
 │   └── controlatron/          Rust crate (src/, Cargo.toml)
@@ -472,16 +493,24 @@ More detail: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ```powershell
 $env:SWITCHPAD_KS_PASS = '<keystore password>'
-powershell -NoProfile -ExecutionPolicy Bypass -File app\build.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File R-Controlatron\build.ps1
 ```
 
 The script compiles the Rust crate for three ABIs, compiles the Java bridges
 with `javac` + `d8`, links resources with `aapt2`, then packs, aligns
 (`zipalign -P 16`), signs and verifies three APKs in `release/`:
 
-- `Controlatron-Rust-v9.13.apk` (universal)
-- `Controlatron-Rust-v9.13-arm64.apk`
-- `Controlatron-Rust-v9.13-armv7.apk`
+- `R-Controlatron-v9.14.apk` (universal)
+- `R-Controlatron-v9.14-arm64.apk`
+- `R-Controlatron-v9.14-armv7.apk`
+
+The normal Java app needs only the SDK (no NDK, no Rust, no gcc):
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File Controlatron\build.ps1
+```
+
+It builds `Controlatron-v8.1.apk` into `release/`.
 
 No Gradle is used.
 
@@ -503,7 +532,7 @@ These are ideas, not promises. The best next steps after phone testing:
   languages with a Latin alphabet use the same fonts.
 
 Done in recent releases: connection diagnostics, Italian and Dutch, auto
-screen-off in snooze, and three more themes (v9.13).
+screen-off in snooze, and three more themes (v9.14).
 
 Have a fix or an idea? Open an issue on GitHub.
 
@@ -544,5 +573,5 @@ this project belong to Mouhamed Dhia Chemkhi (Xoventic).
 ---
 
 <div align="center">
-<sub>Controlatron v9.13-rust · Made with Rust · <a href="README.ar.md">اقرأ بالعربية</a></sub>
+<sub>Controlatron v9.14-rust · Made with Rust · <a href="README.ar.md">اقرأ بالعربية</a></sub>
 </div>

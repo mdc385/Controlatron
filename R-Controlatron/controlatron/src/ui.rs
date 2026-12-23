@@ -2028,7 +2028,7 @@ fn build_menu(b: &mut B) {
 
     b.y += b.dp(14.0);
     let foot_size = b.dp(11.0);
-    let foot = "Controlatron 9.13-Rust".to_string();
+    let foot = "R-Controlatron 9.14-Rust".to_string();
     b.text_at(
         b.x + b.cw / 2.0,
         b.y + foot_size,
@@ -2436,7 +2436,7 @@ fn build_settings(b: &mut B, tab: usize) {
             b.section(&b.t("About", "حول التطبيق"));
             let (start, top) = b.card_begin();
             let app_lbl = b.t("App", "التطبيق");
-            b.info_row(&app_lbl, "Controlatron", true);
+            b.info_row(&app_lbl, "R-Controlatron", true);
             let dev_lbl = b.t("Developer", "المطوّر");
             b.info_row(&dev_lbl, "Mouhamed Dhia Chemkhi", false);
             let pub_lbl = b.t("Publisher", "الناشر");
@@ -4509,7 +4509,7 @@ fn build_settings_cache(
     let theme_name = names[cfg.theme.min(names.len() - 1)];
     if rtl {
         let pieces = [
-            "Controlatron".to_string(),
+            "R-Controlatron".to_string(),
             " / السمة".to_string(),
             format!(" {theme_name}"),
         ];
@@ -4520,7 +4520,7 @@ fn build_settings_cache(
             x -= pw;
         }
     } else {
-        let sub = format!("Controlatron  /  {theme_name}");
+        let sub = format!("R-Controlatron  /  {theme_name}");
         b.text_at(pad_x, sub_base, sub_size, sub_col, sub, Align::Left, false);
     }
 

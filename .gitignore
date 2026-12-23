@@ -1,8 +1,9 @@
 # ---- build output ----------------------------------------------------
 /build/
 /build-artifacts/
-/app/build/
-/app/controlatron/target/
+/Controlatron/build/
+/R-Controlatron/build/
+/R-Controlatron/controlatron/target/
 *.apk
 *.aab
 *.zip

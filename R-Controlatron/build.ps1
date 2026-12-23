@@ -1,9 +1,9 @@
-# Controlatron v9.13 (Rust) - Android build script
+# R-Controlatron v9.14 (Rust) - Android build script
 #
 # Builds three signed APKs into <repo>/release:
-#   Controlatron-Rust-v9.13.apk         universal (arm64-v8a, armeabi-v7a, x86_64)
-#   Controlatron-Rust-v9.13-arm64.apk   arm64-v8a phones only
-#   Controlatron-Rust-v9.13-armv7.apk   armeabi-v7a phones only
+#   R-Controlatron-v9.14.apk         universal (arm64-v8a, armeabi-v7a, x86_64)
+#   R-Controlatron-v9.14-arm64.apk   arm64-v8a phones only
+#   R-Controlatron-v9.14-armv7.apk   armeabi-v7a phones only
 #
 # Requirements:
 #   - Android SDK with platform 35/36 and NDK
@@ -15,7 +15,7 @@
 #
 # Usage:
 #   $env:SWITCHPAD_KS_PASS = '<password>'
-#   powershell -NoProfile -ExecutionPolicy Bypass -File app\build.ps1
+#   powershell -NoProfile -ExecutionPolicy Bypass -File R-Controlatron\build.ps1
 
 $ErrorActionPreference = 'Continue'
 $HERE = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -27,7 +27,7 @@ $BUILD = Join-Path $HERE 'build'
 $RELEASE = Join-Path $ROOT 'release'
 $RES = Join-Path $ROOT 'res'
 $KEYSTORE = Join-Path $ROOT 'switchpad.keystore'
-$VERSION = '9.13'
+$VERSION = '9.14'
 
 function Fail($msg) { Write-Host "FAILED: $msg"; exit 1 }
 function Check([string]$what) {
@@ -176,8 +176,8 @@ function Build-Apk([string]$outName, [string[]]$abis) {
     Write-Host "      $outName  [$($abis -join ', ')]  SHA256 $hash"
 }
 
-Build-Apk "Controlatron-Rust-v$VERSION.apk" @('arm64-v8a', 'armeabi-v7a', 'x86_64')
-Build-Apk "Controlatron-Rust-v$VERSION-arm64.apk" @('arm64-v8a')
-Build-Apk "Controlatron-Rust-v$VERSION-armv7.apk" @('armeabi-v7a')
+Build-Apk "R-Controlatron-v$VERSION.apk" @('arm64-v8a', 'armeabi-v7a', 'x86_64')
+Build-Apk "R-Controlatron-v$VERSION-arm64.apk" @('arm64-v8a')
+Build-Apk "R-Controlatron-v$VERSION-armv7.apk" @('armeabi-v7a')
 
 Write-Host "[5/5] done. APKs are in $RELEASE"

@@ -3,6 +3,18 @@
 All notable releases of Controlatron. Download the APKs from
 [GitHub Releases](../../releases).
 
+## v9.14-rust - 2026-12-23
+
+Rust app renamed to R-Controlatron; repository split into Controlatron/ (Java) and R-Controlatron/ (Rust).
+
+### Changed
+- Renamed the Rust app display name to **R-Controlatron**: launcher label, splash wordmark, settings header breadcrumb, side menu footer and About row. Diagnostics report and share subject use the new name. The package stays `com.mouha.switchpad.rust` and the Bluetooth device name stays `Controlatron`, so paired PCs keep working.
+- Repository layout: the Rust app moved from `app/` to `R-Controlatron/` (same folder depth, so the shared `res/` and `assets/` include paths still work). New folder `Controlatron/` holds the normal Java Android app: source, manifest, `build.ps1`, `tools/ApkPacker.java` and its own README. Shared `res/` and `assets/` stay at the repository root.
+- R-Controlatron updater: reads `releases?per_page=20` and picks the newest release whose tag ends with `-rust`, so Controlatron (Java) releases in the same repository cannot break it. New-key APK file name is `R-Controlatron-<tag>.apk`.
+- APK names: `R-Controlatron-v9.14.apk`, `R-Controlatron-v9.14-arm64.apk`, `R-Controlatron-v9.14-armv7.apk`.
+- Controlatron (Java) build: pure Java APK (no native core, no gcc); `Controlatron/build.ps1` builds `release/Controlatron-v8.1.apk`. The Java app still has the v8.1 feature set; bringing it to parity with R-Controlatron is the next step.
+- Version 9.14-Rust, versionCode 20.
+
 ## v9.13-rust - 2026-12-23
 
 Three more themes, Italian and Dutch languages, connection diagnostics card, and screen-off in snooze.

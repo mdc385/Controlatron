@@ -271,3 +271,17 @@ them here. They are recorded only in `git log` and `CHANGELOG.md`.
 | **Why** | Owner asked to implement items 6, 5, 4 and 3 from the suggestions list: more themes, snooze auto screen-off, Italian/Dutch languages, and connection diagnostics. |
 | **Verification** | `cargo check --manifest-path app/controlatron/Cargo.toml --target aarch64-linux-android` exit 0 (no new warnings); `app/build.ps1` exit 0, three APKs built in `release/`; `aapt2 dump badging` shows `versionCode='19' versionName='9.13-Rust'`, minSdk 28; script check confirms all 182 i18n keys exist in Italian/Dutch. Not tested on a phone or a PC. |
 | **Status** | `committed` (this entry's commit) |
+
+### E-016 — 2026-12-23 — Buffy (Freebuff/assistant)
+
+| Field | Value |
+|---|---|
+| **Edit** | E-016 |
+| **Date** | 2026-12-23 |
+| **Agent** | Buffy (Freebuff/assistant) |
+| **Type** | `refactor` |
+| **Files** | `R-Controlatron/*` (moved from `app/`), `Controlatron/*` (new folder from `archive/android-java-v8.1`), `.gitignore`, `README.md`, `README.ar.md`, `CHANGELOG.md`, `docs/ARCHITECTURE.md`, `docs/DEVELOPMENT.md`, `WORKLOG.md` |
+| **What changed exactly** | Moved the Rust app with `git mv app R-Controlatron` (same depth, so `include_bytes!("../../../res/...")` and shared root `res/`/`assets/` keep working). Renamed the Rust app to R-Controlatron: manifest `android:label` and version 9.14-Rust / versionCode 20; splash wordmark, settings breadcrumb, menu footer, About row, diagnostics header and share subject; build.ps1 `$VERSION='9.14'` and APK names `R-Controlatron-v9.14[-arm64|-armv7].apk`; UpdateBridge reads `/releases?per_page=20` and picks the newest non-draft release whose tag ends with `-rust`, and the new-key file name is `R-Controlatron-<tag>.apk`. Bluetooth device name `Controlatron` kept. Created `Controlatron/` from the old Java v8.1 archive: `AndroidManifest.xml`, `src/com/mouha/switchpad/{MainActivity,NativeCore,SplashView,Strings}.java`, new pure-Java `build.ps1` (no Rust core, no gcc; `Controlatron-v8.1.apk`), `tools/ApkPacker.java`, `README.md`. `.gitignore` updated for the new build paths. README/README.ar/ARCHITECTURE/DEVELOPMENT/CHANGELOG updated for the two-app layout and update channel. Not done: bringing the Java Controlatron app to feature parity with R-Controlatron v9.14 (it still has the v8.1 UI, 5 themes, 2 languages, no mouse/snooze/update/diagnostics/presets/turbo). Not published a Java release yet. |
+| **Why** | Owner asked to rename the Rust app to R-Controlatron, have two top-level folders `Controlatron` (normal Android/Java app) and `R-Controlatron` (Rust app), update the old Java app to the same features, and update GitHub. |
+| **Verification** | `cargo check --manifest-path R-Controlatron/controlatron/Cargo.toml --target aarch64-linux-android` exit 0; `R-Controlatron/build.ps1` exit 0, three APKs built; `aapt2 dump badging release/R-Controlatron-v9.14.apk` shows `versionCode='20' versionName='9.14-Rust'` label `R-Controlatron`; `Controlatron/build.ps1` exit 0 (`Controlatron-v8.1.apk`, pure Java, no `lib/` entries). Java feature parity NOT done. Not tested on a phone or PC. |
+| **Status** | `committed` (this entry's commit) |

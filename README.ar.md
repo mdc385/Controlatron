@@ -4,9 +4,11 @@
 
 # Controlatron
 
-**حوّل هاتف أندرويد إلى يد تحكم ألعاب وماوس Bluetooth HID سريعة وبدون روت — مكتوبة بلغة Rust ومملوكة لك.**
+**حوّل هاتف أندرويد إلى يد تحكم ألعاب وماوس Bluetooth HID سريعة وبدون روت — ومملوكة لك.**
 
-[![آخر إصدار](https://img.shields.io/badge/release-v9.13--rust-6C5CE7?style=for-the-badge&logo=github)](https://github.com/mdc385/Controlatron/releases/tag/v9.13-rust)
+هذا المستودع فيه تطبيقان: **Controlatron** (تطبيق أندرويد عادي بلغة Java) و**R-Controlatron** (بلغة Rust).
+
+[![آخر إصدار](https://img.shields.io/badge/release-v9.14--rust-6C5CE7?style=for-the-badge&logo=github)](https://github.com/mdc385/Controlatron/releases/tag/v9.14-rust)
 [![المنصة](https://img.shields.io/badge/Android-9%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white)](#-التحميل)
 [![المحرك](https://img.shields.io/badge/engine-Rust%20%C2%B7%20tiny--skia%20%C2%B7%20rustybuzz-FF7043?style=for-the-badge&logo=rust&logoColor=white)](docs/ARCHITECTURE.md)
 [![بدون روت](https://img.shields.io/badge/root-not%20needed-00B894?style=for-the-badge&logo=android&logoColor=white)](#-الأسئلة-الشائعة-وحل-المشاكل)
@@ -128,6 +130,20 @@ APK المطابق للنسخة المثبّتة (شامل أو arm64 أو armv7
 
 ---
 
+## 📦 إصداران في مستودع واحد
+
+| المجلد | التطبيق | مبني بـ | الحزمة |
+| --- | --- | --- | --- |
+| `Controlatron/` | **Controlatron** (تطبيق أندرويد عادي) | Java مع واجهات أندرويد، بدون مكتبة أصلية | `com.mouha.switchpad` |
+| `R-Controlatron/` | **R-Controlatron** (تطبيق Rust) | Rust مع tiny-skia وجسر Java صغير | `com.mouha.switchpad.rust` |
+
+التطبيقان يُثبّتان معًا. المجلدان `res/` و`assets/` في الجذر مشتركان. لكل تطبيق
+وسم إصدار خاص: `vX.Y-rust` لـ R-Controlatron و`vX.Y` لـ Controlatron.
+تطبيق R-Controlatron v9.14 فيه كل الميزات أدناه؛ وتطبيق Controlatron بلغة
+Java له مجلده وسكربت بنائه الخاص، ويجري رفعه إلى الميزات نفسها.
+
+---
+
 ## 🚀 بدء سريع
 
 1. **ثبّت** ملف APK المناسب لهاتفك من [التحميل](#-التحميل).
@@ -144,14 +160,14 @@ USB (تعريفه موجود داخل ويندوز).
 
 ## 📥 التحميل
 
-احصل على أحدث ملفات APK من [**إصدار v9.13-rust**](https://github.com/mdc385/Controlatron/releases/tag/v9.13-rust).
+احصل على أحدث ملفات APK من [**إصدار v9.14-rust**](https://github.com/mdc385/Controlatron/releases/tag/v9.14-rust).
 كل إصدار يتضمّن **ثلاثة ملفات APK موقّعة**:
 
 | الملف | المكتبات الأصلية | يُستخدم على |
 | --- | --- | --- |
-| [**Controlatron-Rust-v9.13.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.13-rust/Controlatron-Rust-v9.13.apk) | `arm64-v8a` + `armeabi-v7a` + `x86_64` | كل الهواتف والمحاكيات — **موصى به** |
-| [**Controlatron-Rust-v9.13-arm64.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.13-rust/Controlatron-Rust-v9.13-arm64.apk) | `arm64-v8a` | الهواتف الحديثة 64-بت (حجم أصغر) |
-| [**Controlatron-Rust-v9.13-armv7.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.13-rust/Controlatron-Rust-v9.13-armv7.apk) | `armeabi-v7a` | الهواتف القديمة 32-بت |
+| [**R-Controlatron-v9.14.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.14-rust/R-Controlatron-v9.14.apk) | `arm64-v8a` + `armeabi-v7a` + `x86_64` | كل الهواتف والمحاكيات — **موصى به** |
+| [**R-Controlatron-v9.14-arm64.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.14-rust/R-Controlatron-v9.14-arm64.apk) | `arm64-v8a` | الهواتف الحديثة 64-بت (حجم أصغر) |
+| [**R-Controlatron-v9.14-armv7.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.14-rust/R-Controlatron-v9.14-armv7.apk) | `armeabi-v7a` | الهواتف القديمة 32-بت |
 
 كل ملف موقّع (v1 + v2 + v3) بمفتاح إصدار Controlatron ومُحاذى بـ
 `zipalign -P 16`.
@@ -172,13 +188,12 @@ USB (تعريفه موجود داخل ويندوز).
 > تعمل عاديًا؛ وإذا تغيّر المفتاح مرة أخرى، يحفظ التطبيق ملف APK الجديد في
 > التنزيلات ويعرض إزالة النسخة القديمة.
 
-### الجديد في v9.13
+### الجديد في v9.14
 
-- **8 سمات**: أُضيفت سمات **الغروب** (كهرماني دافئ) و**العنب** (بنفسجي) و**الكربون** (أسود AMOLED بلمسة فضية). كل سمة في تبويب المظهر مع دائرتها الخاصة.
-- **الإيطالية والهولندية**: التطبيق يتكلم الآن **11 لغة** — Italiano وNederlands في الإعدادات ← النظام ← اللغة.
-- **الوضع الخفيف يوفّر طاقة الشاشة أيضاً**: أثناء الخفوت يحرّر التطبيق إبقاء الشاشة مضاءة ليتمكن أندرويد من إطفاء الشاشة بمهلة النظام. اللمسة توقظ اليد وتعيد إضاءة الشاشة.
-- **تشخيص الاتصال**: الإعدادات ← النظام ← التشخيص يعرض حالة الاتصال، والكمبيوتر المتصل، ومدة الاتصال، وزمن الاستجابة، والوضع، ومعدل الإرسال، والتقارير المرسلة، وفشل الإرسال، وعدد إعادة الاتصال. زر **مشاركة التشخيص** يفتح قائمة المشاركة بتقرير نصي للدعم، وزر **تصفير العدادات** يصفّر العدادات.
-- **الإصدار 9.13-Rust، versionCode 19.**
+- **اسم جديد لتطبيق Rust**: صار اسمه **R-Controlatron** (اسم التطبيق في المشغّل وشاشة البداية ورأس الإعدادات وصف «حول التطبيق»). ويبقى اسم جهاز البلوتوث **Controlatron** فتبقى الأجهزة المقترنة تعمل.
+- **مجلدان**: تطبيق Rust في `R-Controlatron/` وتطبيق أندرويد العادي بلغة Java في `Controlatron/` (المصدر والبيان وسكربت البناء وملف APK بلغة Java فقط). ويبقى `res/` و`assets/` مشتركين في الجذر.
+- **قناة تحديث منفصلة**: قارئ التحديث في R-Controlatron يقرأ قائمة إصدارات GitHub ويختار أحدث وسم ينتهي بـ `-rust`، فلا تكسر إصدارات Controlatron (Java) في المستودع نفسه تحديثاته.
+- **الإصدار 9.14-Rust، versionCode 20.**
 
 التغييرات الأقدم موجودة في [CHANGELOG.md](CHANGELOG.md).
 
@@ -334,7 +349,7 @@ USB (تعريفه موجود داخل ويندوز).
 
 **الاهتزاز لا يعمل.**
 تأكد من تشغيل **اهتزاز اللمس** ورفع **قوة الاهتزاز** في الإعدادات ← الإحساس،
-ثم اضغط **اختبار الاهتزاز**. يستعمل v9.13 قناة اللمس ويستخدم اهتزاز الواجهة
+ثم اضغط **اختبار الاهتزاز**. يستعمل v9.14 قناة اللمس ويستخدم اهتزاز الواجهة
 كبديل في الهواتف التي تمنع استدعاء المحرك. اهتزاز الكمبيوتر يتبع المسار نفسه.
 
 **التطبيق يبدو متوقفًا بعد فترة.**
@@ -392,8 +407,8 @@ USB (تعريفه موجود داخل ويندوز).
 
 ```text
 ┌──────────────────────────────────────────────────────────────────────┐
-│                      تطبيق Controlatron (Rust)                       │
-│  app/controlatron/src                                               │
+│                    تطبيق R-Controlatron (Rust)                       │
+│  R-Controlatron/controlatron/src                                     │
 │                                                                      │
 │  lib.rs       حلقة NativeActivity وتوزيع اللمس والخفوت وإعادة الرسم   │
 │  config.rs    الإعدادات و8 سمات و8 إعدادات جاهزة وملف الحفظ          │
@@ -424,8 +439,13 @@ USB (تعريفه موجود داخل ويندوز).
 
 ```text
 Controlatron/
-├── app/                       تطبيق أندرويد (Rust)
-│   ├── AndroidManifest.xml
+├── Controlatron/              تطبيق أندرويد عادي (Java، بدون مكتبة أصلية)
+│   ├── AndroidManifest.xml    com.mouha.switchpad، الاسم Controlatron
+│   ├── build.ps1              يبني Controlatron-vX.Y.apk
+│   ├── src/…/                 MainActivity وSplashView وStrings وNativeCore
+│   └── tools/ApkPacker.java   حازم APK لبناء Java
+├── R-Controlatron/            تطبيق Rust
+│   ├── AndroidManifest.xml    com.mouha.switchpad.rust، الاسم R-Controlatron
 │   ├── build.ps1              يبني ثلاثة ملفات APK: شامل + arm64 + armv7
 │   ├── android/…/             HidBridge.java وUpdateBridge.java وUpdateActivity.java
 │   └── controlatron/          حزمة Rust (src/ وCargo.toml)
@@ -458,16 +478,24 @@ Controlatron/
 
 ```powershell
 $env:SWITCHPAD_KS_PASS = '<keystore password>'
-powershell -NoProfile -ExecutionPolicy Bypass -File app\build.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File R-Controlatron\build.ps1
 ```
 
 يبني السكربت حزمة Rust لثلاث معماريات، ويترجم جسور Java عبر
 `javac` + `d8`، ويربط الموارد عبر `aapt2`، ثم يحزم ويحاذي (`zipalign -P 16`)
 ويوقّع ويتحقق من ثلاثة ملفات APK في مجلد `release/`:
 
-- `Controlatron-Rust-v9.13.apk` (شامل)
-- `Controlatron-Rust-v9.13-arm64.apk`
-- `Controlatron-Rust-v9.13-armv7.apk`
+- `R-Controlatron-v9.14.apk` (شامل)
+- `R-Controlatron-v9.14-arm64.apk`
+- `R-Controlatron-v9.14-armv7.apk`
+
+التطبيق العادي بلغة Java يحتاج SDK فقط (بدون NDK ولا Rust ولا gcc):
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File Controlatron\build.ps1
+```
+
+ويبني `Controlatron-v8.1.apk` في مجلد `release/`.
 
 بدون Gradle.
 
@@ -489,7 +517,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File app\build.ps1
   اللاتينية تستعمل الخطوط نفسها.
 
 أُنجز في الإصدارات القريبة: تشخيص الاتصال، والإيطالية والهولندية، وإطفاء
-الشاشة في وضع الخفوت، وثلاث سمات جديدة (v9.13).
+الشاشة في وضع الخفوت، وثلاث سمات جديدة (v9.14).
 
 لديك إصلاح أو فكرة؟ افتح issue على GitHub.
 
@@ -530,7 +558,7 @@ Chemkhi (Xoventic). جميع الحقوق محفوظة.
 ---
 
 <div align="center">
-<sub>Controlatron v9.13-rust · صُنع بلغة Rust · <a href="README.md">Read in English</a></sub>
+<sub>Controlatron v9.14-rust · صُنع بلغة Rust · <a href="README.md">Read in English</a></sub>
 </div>
 
 </div>

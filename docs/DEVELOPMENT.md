@@ -64,8 +64,8 @@ Rust app only replaces it after Phase 5 passes.
 
 Phase 0 state (done, tested on the emulator)
 --------------------------------------------
-app/controlatron/ is a Rust NativeActivity. It builds with
-app/build.ps1 into release/Controlatron-Rust-v0.1.apk
+R-Controlatron/controlatron/ is a Rust NativeActivity. It builds with
+R-Controlatron/build.ps1 into release/R-Controlatron-v0.1.apk
 (package com.mouha.switchpad.rust, so it installs next to the Java app).
 It draws a first preview frame of the pad with tiny-skia and pushes it
 to the window with ANativeWindow_lock. Seen on the x86_64 emulator.
@@ -165,7 +165,7 @@ colour picker, background picture, Bluetooth HID reports, sounds/haptics.
 Phase 1.7 state (Bluetooth HID output, deadzone + response curve)
 ------------------------------------------------------------------
 The Rust app now works as a real Bluetooth HID gamepad:
-- app/android/com/mouha/switchpad/rust/HidBridge.java is a small Java
+- R-Controlatron/android/com/mouha/switchpad/rust/HidBridge.java is a small Java
   bridge compiled with javac + d8 into classes.dex and packed in the APK.
   It owns BluetoothHidDevice registration (same SDP descriptor, report
   ID 1, rumble output report 2, feature report 3), permissions, pairing

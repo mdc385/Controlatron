@@ -61,9 +61,12 @@ public final class UpdateBridge {
     static final String ACTION_INSTALL_RESULT =
             "com.mouha.switchpad.rust.INSTALL_RESULT";
 
+    /* The repo holds both apps: Controlatron (Java) releases use tags
+       like v9.14, R-Controlatron (Rust) releases end with -rust. The
+       updater reads the release list and picks the newest -rust one. */
     private static final String RELEASE_API =
-            "https://api.github.com/repos/mdc385/Controlatron/releases/latest";
-    private static final String USER_AGENT = "Controlatron-Updater";
+            "https://api.github.com/repos/mdc385/Controlatron/releases?per_page=20";
+    private static final String USER_AGENT = "R-Controlatron-Updater";
     private static final int NET_BUF = 128 * 1024;
 
     /** Update data may only come from GitHub over HTTPS. */
@@ -215,7 +218,21 @@ public final class UpdateBridge {
                 while ((n = in.read(b)) > 0) sb.append(new String(b, 0, n, "UTF-8"));
             } finally { try { in.close(); } catch (Throwable ignored) { } }
 
-            JSONObject root = new JSONObject(sb.toString());
+            JSONObject root = null;
+            String listBody = sb.toString().trim();
+            if (listBody.startsWith("[")) {
+                JSONArray list = new JSONArray(listBody);
+                for (int i = 0; i < list.length(); i++) {
+                    JSONObject rel = list.optJSONObject(i);
+                    if (rel == null) continue;
+                    if (rel.optBoolean("draft", false)) continue;
+                    String t = rel.optString("tag_name", "");
+                    if (t.toLowerCase().endsWith("-rust")) { root = rel; break; }
+                }
+            } else {
+                root = new JSONObject(listBody);
+            }
+            if (root == null) { state = ST_FAILED; return; }
             String tag = root.optString("tag_name", "");
             String installed = installedVersion();
             if (tag.length() == 0) {
@@ -576,7 +593,7 @@ public final class UpdateBridge {
             File src = new File(activity.getCacheDir(), "controlatron-update.apk");
             if (!src.exists() || src.length() <= 0) { state = ST_FAILED; return; }
             String tag = version.length() > 0 ? version : "update";
-            String name = "Controlatron-Rust-" + tag.replaceAll("[^A-Za-z0-9._-]", "_") + ".apk";
+            String name = "R-Controlatron-" + tag.replaceAll("[^A-Za-z0-9._-]", "_") + ".apk";
             if (Build.VERSION.SDK_INT < 29) {
                 /* Android 9: write the APK directly to the public Downloads
                    folder (WRITE_EXTERNAL_STORAGE is granted at install). */

@@ -160,7 +160,7 @@ impl Splash {
         // Wordmark: always Latin, Roboto Black 0.150 * min(w, h), tracking -0.02.
         text.draw_face(
             pix,
-            "Controlatron",
+            "R-Controlatron",
             base * 0.150,
             0xFFFFFFFF & 0x00FFFFFF | ((text_alpha(fade_in * fade) as u32) << 24),
             w * 0.5,
