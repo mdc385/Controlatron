@@ -301,7 +301,6 @@ final class Strings {
         AR.put("Pair", "الاقتران");
         AR.put("Tap PAIR A PC, then add the pad in Windows, Android or Linux Bluetooth.", "المس «اربط حاسوباً»، ثم أضف اليد في بلوتوث ويندوز أو أندرويد أو لينكس.");
         AR.put("Make it yours", "اجعله لك");
-        AR.put("21 themes, a photo background, Arabic or English, and a grid to align the buttons.", "21 سمة، صورة خلفية، عربي أو إنجليزي، وشبكة لمحاذاة الأزرار.");
         AR.put("NEXT", "التالي");
         AR.put("SKIP", "تخطي");
         AR.put("START", "ابدأ");
@@ -452,7 +451,7 @@ final class Strings {
     AR.put("5.  Connect the pad first, then launch MK1.", "5.  صل اليد أولاً، ثم شغّل MK1.");
     AR.put("Why Silksong worked: it reads the pad itself (DirectInput), so it never needed Steam in the middle.", "لماذا نجح Silksong: يقرأ اليد بنفسه (DirectInput)، فلم يحتج Steam في الوسط.");
     AR.put("Could not use that picture", "تعذّر استخدام هذه الصورة");
-    AR.put("Controlatron 8.1  ·  report id 1  ·  7 bytes", "Controlatron 8.1  ·  تقرير رقم 1  ·  7 بايت");
+    AR.put("Controlatron 9.14  ·  report id 1  ·  7 bytes", "Controlatron 9.14  ·  تقرير رقم 1  ·  7 بايت");
     AR.put("7 bytes  ·  id 1", "7 بايت  ·  رقم 1");
     AR.put("WINDOWS", "ويندوز");
     AR.put("ANDROID", "أندرويد");
@@ -476,8 +475,8 @@ final class Strings {
     AR.put("CONTROL", "زر");
     AR.put("TAP A CONTROL FIRST", "المس زراً أولاً");
     AR.put("English", "الإنجليزية");
-    AR.put("5 gradient themes, a photo background, Arabic or English, and a grid to align the buttons.",
-            "خمس سمات متدرجة، صورة خلفية، عربي أو إنجليزي، وشبكة لمحاذاة الأزرار.");
+    AR.put("8 themes, a photo background, Arabic or English, and a grid to align the buttons.",
+            "ثماني سمات، صورة خلفية، عربي أو إنجليزي، وشبكة لمحاذاة الأزرار.");
     AR.put("Invert X", "اعكس المحور الأفقي");
     AR.put("Invert Y", "اعكس المحور الرأسي");
     AR.put("Stick curve", "منحنى العصا");
@@ -527,6 +526,24 @@ final class Strings {
             "يشكّل المنحنى سرعة وصول العصا إلى المدى الكامل. «دقيق» بطيء في البداية، و«تيربو» سريع.");
     AR.put("Pad scale changes the whole deck. Menu button size changes only the round MENU button.",
             "مقاس اليد يغيّر اللوحة كلها. حجم زر القائمة يغيّر الزر الدائري MENU فقط.");
+
+    /* ---- v9.14: 8 themes and diagnostics ----------------------------- */
+    AR.put("Grape", "العنب");
+    AR.put("Carbon", "الكربون");
+    AR.put("Diagnostics", "التشخيص");
+    AR.put("Link state", "حالة الاتصال");
+    AR.put("Link time", "مدة الاتصال");
+    AR.put("Latency", "زمن الاستجابة");
+    AR.put("Mode", "الوضع");
+    AR.put("Gamepad", "يد التحكم");
+    AR.put("Report rate", "معدل الإرسال");
+    AR.put("Reports sent", "التقارير المرسلة");
+    AR.put("Send failures", "فشل الإرسال");
+    AR.put("Reconnects", "إعادة الاتصال");
+    AR.put("SHARE DIAGNOSTICS", "شارك التشخيص");
+    AR.put("Share diagnostics", "مشاركة التشخيص");
+    AR.put("RESET COUNTERS", "صفّر العدادات");
+    AR.put("Counters reset", "صُفّرت العدادات");
 }
 
     /** Translate a status sentence, including the dynamic ones that embed a

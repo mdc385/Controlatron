@@ -285,3 +285,17 @@ them here. They are recorded only in `git log` and `CHANGELOG.md`.
 | **Why** | Owner asked to rename the Rust app to R-Controlatron, have two top-level folders `Controlatron` (normal Android/Java app) and `R-Controlatron` (Rust app), update the old Java app to the same features, and update GitHub. |
 | **Verification** | `cargo check --manifest-path R-Controlatron/controlatron/Cargo.toml --target aarch64-linux-android` exit 0; `R-Controlatron/build.ps1` exit 0, three APKs built; `aapt2 dump badging release/R-Controlatron-v9.14.apk` shows `versionCode='20' versionName='9.14-Rust'` label `R-Controlatron`; `Controlatron/build.ps1` exit 0 (`Controlatron-v8.1.apk`, pure Java, no `lib/` entries). Java feature parity NOT done. Not tested on a phone or PC. |
 | **Status** | `committed` (this entry's commit) |
+
+### E-017 — 2026-12-23 — Buffy (Freebuff/assistant)
+
+| Field | Value |
+|---|---|
+| **Edit** | E-017 |
+| **Date** | 2026-12-23 |
+| **Agent** | Buffy (Freebuff/assistant) |
+| **Type** | `feature` |
+| **Files** | `Controlatron/src/com/mouha/switchpad/MainActivity.java`, `Controlatron/src/com/mouha/switchpad/Strings.java`, `Controlatron/AndroidManifest.xml`, `Controlatron/build.ps1`, `Controlatron/README.md`, `CHANGELOG.md`, `WORKLOG.md` |
+| **What changed exactly** | Java app parity stage 1. Themes: `THEME_BG/BG2/PANEL/ACCENT/NAMES` now have 8 entries with the R-Controlatron colours (added Sunset, Grape, Carbon; Carbon is AMOLED black with a silver accent). Diagnostics: new `Diagnostics` section in Settings -> System with `diagRow()` rows (link state, PC, link time, latency, mode Gamepad, report rate, reports sent, send failures, reconnects), `SHARE DIAGNOSTICS` (`shareDiagnostics()` builds a plain-text report and opens `ACTION_SEND`, subject `Controlatron diagnostics`) and `RESET COUNTERS` (`resetCounters()` zeroes sent/failed/retried/reconnects/latency/peak). Added `reconnects` counter, incremented in `scheduleReconnect()` after the pending guard. Arabic entries for all new labels in `Strings.java`; tutorial text updated to 8 themes; version strings updated to 9.14-Java. Manifest versionCode 37, versionName `9.14-Java`; `Controlatron/build.ps1` `$VERSION='9.14'` (output `Controlatron-v9.14.apk`). `Controlatron/README.md` lists what is done and what is still missing. Not done in this stage: mouse mode, in-app updater, idle snooze, turbo, swaps, menu-left, haptic sliders, 11 languages, crash recovery card, Android 9 minSdk, per-PC profile binding. No Java release published yet. |
+| **Why** | Owner asked to continue bringing the normal Java app to the same features as R-Controlatron. |
+| **Verification** | `Controlatron/build.ps1` exit 0 (`Controlatron-v9.14.apk` built and signed); `aapt2 dump badging` shows `versionCode='37' versionName='9.14-Java'` label `Controlatron`. Not tested on a phone or a PC. |
+| **Status** | `committed` (this entry's commit) |

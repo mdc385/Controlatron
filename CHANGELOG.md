@@ -3,6 +3,21 @@
 All notable releases of Controlatron. Download the APKs from
 [GitHub Releases](../../releases).
 
+## v9.14-java (work in progress) - 2026-12-23
+
+Stage 1 of bringing the normal Java app (`Controlatron/`) up to the R-Controlatron feature set.
+
+### Added
+- 8 themes with the same colours as R-Controlatron: Midnight, Ocean, Sakura, Forest, Daylight, Sunset, Grape, Carbon (AMOLED black, silver accent).
+- Diagnostics card in Settings -> System: link state, connected PC, link time, latency, mode, report rate, reports sent, send failures and reconnects, with **SHARE DIAGNOSTICS** (text report through Android's share sheet) and **RESET COUNTERS**.
+- `reconnects` counter, raised on each link loss before the automatic reconnect.
+
+### Changed
+- Version 9.14-Java, versionCode 37. APK: `Controlatron-v9.14.apk`. Build script `Controlatron/build.ps1`.
+
+### Still missing (next stages)
+- Mouse mode, in-app updater, idle snooze, turbo auto-fire, swaps, menu-left, haptic sliders, 11 languages, crash recovery card, Android 9 support, per-PC profile binding.
+
 ## v9.14-rust - 2026-12-23
 
 Rust app renamed to R-Controlatron; repository split into Controlatron/ (Java) and R-Controlatron/ (Rust).

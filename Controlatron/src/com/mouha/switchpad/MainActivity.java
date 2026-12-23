@@ -157,23 +157,28 @@ public class MainActivity extends Activity {
             SCREEN_COLOR = 3, SCREEN_PROFILES = 4, SCREEN_LINK = 5, SCREEN_ABOUT = 6,
             SCREEN_DEVICES = 7;
 
-    /* Five themes. Every one is a vertical gradient: THEME_BG at the top,
-       THEME_BG2 at the bottom, THEME_PANEL for cards and THEME_ACCENT for the
-       one strong colour. Text and icons flip with the light themes. */
+    /* Eight themes, identical to R-Controlatron. Every one is a vertical
+       gradient: THEME_BG at the top, THEME_BG2 at the bottom, THEME_PANEL for
+       cards and THEME_ACCENT for the one strong colour. Text and icons flip
+       with the light themes. Carbon is AMOLED black. */
     private static final int[] THEME_BG = {
-        0xFF070B16, 0xFF04171B, 0xFF1B0A14, 0xFF06170F, 0xFFF4F7FC
+        0xFF070B16, 0xFF04171B, 0xFF1B0A14, 0xFF06170F, 0xFFF4F7FC,
+        0xFF1C1008, 0xFF140B24, 0xFF000000
     };
     private static final int[] THEME_BG2 = {
-        0xFF02040A, 0xFF01090E, 0xFF0B0409, 0xFF020A06, 0xFFE4EAF5
+        0xFF02040A, 0xFF01090E, 0xFF0B0409, 0xFF020A06, 0xFFE4EAF5,
+        0xFF0C0603, 0xFF090412, 0xFF000000
     };
     private static final int[] THEME_PANEL = {
-        0xFF111827, 0xFF0A2A2E, 0xFF2A1220, 0xFF0D2418, 0xFFFFFFFF
+        0xFF111827, 0xFF0A2A2E, 0xFF2A1220, 0xFF0D2418, 0xFFFFFFFF,
+        0xFF2A1A10, 0xFF221536, 0xFF0D0D0D
     };
     private static final int[] THEME_ACCENT = {
-        0xFF6EA8FF, 0xFF38E8C8, 0xFFFF7EB6, 0xFF62E08A, 0xFF2563EB
+        0xFF6EA8FF, 0xFF38E8C8, 0xFFFF7EB6, 0xFF62E08A, 0xFF2563EB,
+        0xFFFF9F43, 0xFFB388FF, 0xFFE6E9F0
     };
     private static final String[] THEME_NAMES = {
-        "Midnight", "Ocean", "Sakura", "Forest", "Daylight"
+        "Midnight", "Ocean", "Sakura", "Forest", "Daylight", "Sunset", "Grape", "Carbon"
     };
     private static final int THEME_RGB = -1, THEME_RGM = -1;
 
@@ -254,7 +259,7 @@ public class MainActivity extends Activity {
     private int hapticLevel = 1;
     private int screen = SCREEN_PAD, settingsPage = 0;
     private String status = "Starting...";
-    private volatile int reportsSent = 0, reportsFailed = 0, reportsRetried = 0;
+    private volatile int reportsSent = 0, reportsFailed = 0, reportsRetried = 0, reconnects = 0;
     private volatile int lastX, lastY, lastRx, lastRy, lastHat, lastButtons;
     private long connectedAt = 0;
 
@@ -2076,7 +2081,7 @@ public class MainActivity extends Activity {
             }
         }));
         divider(app);
-        app.addView(navRow("About Controlatron", "v8.1", new Runnable() {
+        app.addView(navRow("About Controlatron", "v9.14", new Runnable() {
             @Override public void run() { showPanel(SCREEN_ABOUT); }
         }));
         addRow(c, app, 10f);
@@ -2800,7 +2805,7 @@ public class MainActivity extends Activity {
         c.setOrientation(LinearLayout.VERTICAL);
         int pad = (int) dp(18f);
         c.setPadding(pad, (int) dp(12f), pad, (int) dp(20f));
-        c.addView(pageHead(tr("Settings"), "v8.1   /   " + tr("Theme") + ": "
+        c.addView(pageHead(tr("Settings"), "v9.14   /   " + tr("Theme") + ": "
                 + tr(THEME_NAMES[themeIndex]) + "   /   " + padName, true));
         addGap(c, 14f);
         c.addView(tabBar());
@@ -3153,6 +3158,42 @@ public class MainActivity extends Activity {
             }
         }));
 
+        section(c, tr("Diagnostics"));
+        LinearLayout diagBox = group();
+        boolean diagLinked = host != null;
+        long diagSecs = diagLinked && connectedAt > 0
+                ? Math.max(0, (System.currentTimeMillis() - connectedAt) / 1000) : 0;
+        diagBox.addView(diagRow(tr("Link state"), diagLinked ? tr("Connected") : tr("Disconnected")));
+        divider(diagBox);
+        diagBox.addView(diagRow(tr("PC"), diagLinked && lastHostName.length() > 0
+                ? lastHostName : tr("None yet")));
+        divider(diagBox);
+        diagBox.addView(diagRow(tr("Link time"), (diagSecs / 60) + tr("min") + " "
+                + (diagSecs % 60) + tr("sec")));
+        divider(diagBox);
+        diagBox.addView(diagRow(tr("Latency"), (latencyNs / 1_000_000L) + " ms"));
+        divider(diagBox);
+        diagBox.addView(diagRow(tr("Mode"), tr("Gamepad")));
+        divider(diagBox);
+        diagBox.addView(diagRow(tr("Report rate"), REPORT_RATE_NAMES[clampInt(reportRateIndex, 0,
+                REPORT_RATE_NAMES.length - 1)]));
+        divider(diagBox);
+        diagBox.addView(diagRow(tr("Reports sent"), String.valueOf(reportsSent)));
+        divider(diagBox);
+        diagBox.addView(diagRow(tr("Send failures"), String.valueOf(reportsFailed)));
+        divider(diagBox);
+        diagBox.addView(diagRow(tr("Reconnects"), String.valueOf(reconnects)));
+        addRow(c, diagBox, 6f);
+        c.addView(uiOutlineFull(tr("SHARE DIAGNOSTICS"), new View.OnClickListener() {
+            @Override public void onClick(View v) { shareDiagnostics(); }
+        }));
+        c.addView(uiOutlineFull(tr("RESET COUNTERS"), new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                resetCounters();
+                showPanel(SCREEN_SETTINGS);
+            }
+        }));
+
         section(c, "PC identity");
         LinearLayout idg = group();
         addToggle(idg, "Match the selected button style", identityFollowsPreset,
@@ -3234,7 +3275,7 @@ public class MainActivity extends Activity {
 
         section(c, "About");
         LinearLayout aboutBox = group();
-        aboutBox.addView(navRow(tr("About Controlatron"), "v8.1", new Runnable() {
+        aboutBox.addView(navRow(tr("About Controlatron"), "v9.14", new Runnable() {
             @Override public void run() { showPanel(SCREEN_ABOUT); }
         }));
         addRow(c, aboutBox, 0f);
@@ -3260,7 +3301,7 @@ public class MainActivity extends Activity {
             @Override public void onClick(View v) { hidePanels(); }
         }));
         addGap(c, 4f);
-        TextView foot = uiText("Controlatron 8.1  \u2022  report id 1  \u2022  7 bytes", dp(11f));
+        TextView foot = uiText("Controlatron 9.14  \u2022  report id 1  \u2022  7 bytes", dp(11f));
         foot.setTextColor(blend(textColor(), bg(), 0.50f));
         foot.setGravity(Gravity.CENTER);
         c.addView(foot);
@@ -3740,7 +3781,7 @@ public class MainActivity extends Activity {
         brand.setTypeface(uiFace("sans-serif-black", true));
         brand.setTextColor(textColor());
         texts.addView(brand);
-        TextView ver = uiText("8.1   \u00B7   build 36   \u00B7   xoventic", dp(12f));
+        TextView ver = uiText("9.14-Java   \u00B7   build 37   \u00B7   xoventic", dp(12f));
         ver.setTextColor(quietText());
         texts.addView(ver);
         hero.addView(texts);
@@ -3750,7 +3791,7 @@ public class MainActivity extends Activity {
         LinearLayout d = group();
         infoRow(d, tr("Developer"), "Xoventic");
         divider(d);
-        infoRow(d, tr("Version"), "8.1  (36)");
+        infoRow(d, tr("Version"), "9.14-Java  (37)");
         divider(d);
         infoRow(d, tr("Device"), Build.MANUFACTURER + " " + Build.MODEL);
         divider(d);
@@ -3907,7 +3948,7 @@ public class MainActivity extends Activity {
             { "Welcome", "This phone is now a gamepad." },
             { "Play", "The pad fills the screen. The round MENU button opens this drawer." },
             { "Pair", "Tap PAIR A PC, then add the pad in Windows, Android or Linux Bluetooth." },
-            { "Make it yours", "5 gradient themes, a photo background, Arabic or English, and a grid to align the buttons." }
+            { "Make it yours", "8 themes, a photo background, Arabic or English, and a grid to align the buttons." }
         };
         final int last = pages.length - 1;
 
@@ -5516,6 +5557,7 @@ public class MainActivity extends Activity {
 
     private void scheduleReconnect() {
         if (reconnectPending) return;
+        reconnects++;
         reconnectPending = true;
         final int delay = reconnectBackoffMs;
         reconnectBackoffMs = Math.min(3000, Math.max(300, reconnectBackoffMs * 2));
@@ -5734,6 +5776,65 @@ public class MainActivity extends Activity {
             i.putExtra(Intent.EXTRA_SUBJECT, "Controlatron crash log");
             i.putExtra(Intent.EXTRA_TEXT, lastCrashText);
             startActivity(Intent.createChooser(i, "Share crash log"));
+        } catch (Throwable ignored) { }
+    }
+
+    private LinearLayout diagRow(String label, String value) {
+        TextView v = uiValue(value);
+        v.setTypeface(uiFace("sans-serif-medium", true));
+        v.setGravity(isRtl() ? Gravity.START : Gravity.END);
+        v.setMaxWidth((int) dp(200f));
+        return uiRow(label, v);
+    }
+
+    private void resetCounters() {
+        reportsSent = 0;
+        reportsFailed = 0;
+        reportsRetried = 0;
+        reconnects = 0;
+        latencyNs = 0;
+        peakNs = 0;
+        try { Toast.makeText(this, tr("Counters reset"), Toast.LENGTH_SHORT).show(); }
+        catch (Throwable ignored) { }
+    }
+
+    private void shareDiagnostics() {
+        boolean linked = host != null;
+        long secs = linked && connectedAt > 0
+                ? Math.max(0, (System.currentTimeMillis() - connectedAt) / 1000) : 0;
+        String ver = "9.14-Java";
+        try {
+            android.content.pm.PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
+            ver = pi.versionName + " (" + pi.versionCode + ")";
+        } catch (Throwable ignored) { }
+        StringBuilder b = new StringBuilder();
+        b.append("Controlatron diagnostics\n");
+        b.append("App: Controlatron ").append(ver).append(" (Java)\n");
+        b.append("Device: ").append(Build.MANUFACTURER).append(" ").append(Build.MODEL)
+                .append(" - Android ").append(Build.VERSION.RELEASE)
+                .append(" (API ").append(Build.VERSION.SDK_INT).append(")\n");
+        b.append("Pad name: ").append(padName).append("\n");
+        b.append("Link: ").append(linked ? "Connected" : "Disconnected");
+        if (linked && lastHostName.length() > 0) b.append(" to ").append(lastHostName);
+        b.append("\n");
+        b.append("Link time: ").append(secs / 60).append("m ").append(secs % 60).append("s\n");
+        b.append("Latency: ").append(latencyNs / 1_000_000L).append(" ms (peak ")
+                .append(peakNs / 1_000_000L).append(" ms)\n");
+        b.append("Mode: Gamepad\n");
+        b.append("Report rate: ").append(REPORT_RATE_NAMES[clampInt(reportRateIndex, 0,
+                REPORT_RATE_NAMES.length - 1)]).append("\n");
+        b.append("Reports sent: ").append(reportsSent).append("\n");
+        b.append("Send failures: ").append(reportsFailed).append("\n");
+        b.append("Retries: ").append(reportsRetried).append("\n");
+        b.append("Reconnects: ").append(reconnects).append("\n");
+        b.append("Theme: ").append(THEME_NAMES[clampInt(themeIndex, 0, THEME_NAMES.length - 1)]).append("\n");
+        b.append("Language: ").append(Strings.arabic ? "ar" : "en").append("\n");
+        try {
+            Intent i = new Intent(Intent.ACTION_SEND);
+            i.setType("text/plain");
+            i.putExtra(Intent.EXTRA_SUBJECT, "Controlatron diagnostics");
+            i.putExtra(Intent.EXTRA_TEXT, b.toString());
+            startActivity(Intent.createChooser(i, tr("Share diagnostics")));
         } catch (Throwable ignored) { }
     }
 
