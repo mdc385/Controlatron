@@ -3,6 +3,22 @@
 All notable releases of Controlatron. Download the APKs from
 [GitHub Releases](../../releases).
 
+## v9.13-rust - 2026-12-23
+
+Three more themes, Italian and Dutch languages, connection diagnostics card, and screen-off in snooze.
+
+### Added
+- Themes: **Sunset** (warm amber), **Grape** (violet) and **Carbon** (AMOLED black with a silver accent). 8 themes in total, each with its swatch in Settings → Look. Theme names are translated in all 11 languages.
+- Languages: **Italian** and **Dutch** (11 languages in total). They use a new table in `i18n_extra.rs` keyed by the English text, plus theme names, the 4 tutorial pages and the profile toasts.
+- Diagnostics card in Settings → System: link state, connected PC, link time, latency, mode, report rate, reports sent, send failures and reconnects. **Share diagnostics** opens Android's share sheet with a plain-text report built in Rust; **Reset counters** zeroes the counters (and the reconnect counter in `HidBridge.resetStats()`).
+
+### Changed
+- Idle snooze now also saves screen power: while snoozed the app releases the keep-screen-on flag so Android can turn the screen off by its own timeout. A tap wakes the pad and turns the screen on again when Keep screen on is on. A second hint in Settings → System explains it.
+- `HidBridge.java`: added `reconnects()` counter (raised on each link loss before the automatic reconnect) and `shareText(subject, text)` for the share sheet.
+- `hid.rs`: tracks the connected-since time (`connected_secs()`), reads `reconnects()` and shares text through `HidBridge.shareText()`.
+- Tutorial text now says 8 themes and 11 languages in every language.
+- Version 9.13-Rust, versionCode 19.
+
 ## v9.12-rust - 2026-12-23
 
 Faster in-app update, update alert and spinner, vector icons, idle snooze, stronger and safer connection, vibration fix.

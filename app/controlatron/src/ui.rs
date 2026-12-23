@@ -56,6 +56,7 @@ pub enum Action {
     DeleteProfile(usize),
     ConnectBt(String),
     ShareCrash,
+    ShareDiag,
     ToggleTurbo(usize),
     ToggleMouseInvertScroll,
     ToggleIdleSnooze,
@@ -834,6 +835,9 @@ struct B<'a> {
     host: &'a str,
     conn_sent: i32,
     conn_failed: i32,
+    conn_latency: i32,
+    conn_link_secs: i64,
+    conn_reconnects: i32,
     upd: UpdateInfo,
     /// Spinner centre and radius in content coordinates (set by the update row).
     spinner: Option<(f32, f32, f32)>,
@@ -2024,7 +2028,7 @@ fn build_menu(b: &mut B) {
 
     b.y += b.dp(14.0);
     let foot_size = b.dp(11.0);
-    let foot = "Controlatron 9.12-Rust".to_string();
+    let foot = "Controlatron 9.13-Rust".to_string();
     b.text_at(
         b.x + b.cw / 2.0,
         b.y + foot_size,
@@ -2059,7 +2063,7 @@ fn build_settings(b: &mut B, tab: usize) {
             ));
         }
         1 => {
-            // Look tab: 5 themes, stick style and button style.
+            // Look tab: 8 themes, stick style and button style.
             b.section(&b.t("Theme", "السمة"));
             b.theme_rows();
             b.y += b.dp(6.0);
@@ -2326,6 +2330,80 @@ fn build_settings(b: &mut B, tab: usize) {
                 ));
             }
 
+            // Live link diagnostics: state, PC, link time, latency, counters.
+            // The report can be shared with the developer for support.
+            b.section(&b.t("Diagnostics", "التشخيص"));
+            let (start, top) = b.card_begin();
+            let link_txt = match b.conn_state {
+                4 => b.t("Connected", "متصل"),
+                3 => b.t("Ready", "جاهز"),
+                5 => b.t("Reconnecting", "إعادة المحاولة"),
+                6 => b.t("Bluetooth off", "البلوتوث مغلق"),
+                7 => b.t("Permission needed", "إذن مطلوب"),
+                0 | 1 | 2 => b.t("Starting", "جارٍ التشغيل"),
+                _ => b.t("Bluetooth error - retrying", "خطأ في البلوتوث - إعادة المحاولة"),
+            };
+            let link_lbl = b.t("Link", "الاتصال");
+            b.info_row(&link_lbl, &link_txt, true);
+            let pc_val = if b.conn_state == 4 && !b.host.is_empty() {
+                b.host.to_string()
+            } else {
+                b.t("No PC connected", "لا يوجد كمبيوتر متصل")
+            };
+            let pc_lbl = b.t("PC", "الكمبيوتر");
+            b.info_row(&pc_lbl, &pc_val, false);
+            let tsec = b.conn_link_secs.max(0);
+            let link_time = if b.conn_state == 4 && tsec > 0 {
+                if tsec >= 3600 {
+                    format!("{}:{:02}:{:02}", tsec / 3600, (tsec % 3600) / 60, tsec % 60)
+                } else {
+                    format!("{:02}:{:02}", tsec / 60, tsec % 60)
+                }
+            } else {
+                "—".to_string()
+            };
+            let lt_lbl = b.t("Link time", "مدة الاتصال");
+            b.info_row(&lt_lbl, &link_time, false);
+            let lat_val = format!("{} ms", b.conn_latency.max(0));
+            let lat_lbl = b.t("Latency", "زمن الاستجابة");
+            b.info_row(&lat_lbl, &lat_val, false);
+            let mode_val = if b.cfg.mouse_mode {
+                b.t("Mouse", "الماوس")
+            } else {
+                b.t("Gamepad", "يد اللعب")
+            };
+            let mode_lbl = b.t("Mode", "الوضع");
+            b.info_row(&mode_lbl, &mode_val, false);
+            let rate_hz = match b.cfg.report_rate {
+                0 => 125,
+                1 => 250,
+                _ => 500,
+            };
+            let rate_val = format!("{} Hz", rate_hz);
+            let rate_lbl = b.t("Report rate", "معدل الإرسال");
+            b.info_row(&rate_lbl, &rate_val, false);
+            let sent_val = b.conn_sent.to_string();
+            let sent_lbl = b.t("Reports sent", "التقارير المرسلة");
+            b.info_row(&sent_lbl, &sent_val, false);
+            let fail_val = b.conn_failed.to_string();
+            let fail_lbl = b.t("Send failures", "فشل الإرسال");
+            b.info_row(&fail_lbl, &fail_val, false);
+            let rec_val = b.conn_reconnects.to_string();
+            let rec_lbl = b.t("Reconnects", "إعادة الاتصال");
+            b.info_row(&rec_lbl, &rec_val, false);
+            b.card_end(start, top);
+            b.y += b.dp(6.0);
+            b.action_button(
+                &b.t("Share diagnostics", "مشاركة التشخيص"),
+                Action::ShareDiag,
+                false,
+            );
+            b.action_button(
+                &b.t("Reset counters", "تصفير العدادات"),
+                Action::ResetStats,
+                false,
+            );
+
             b.section(&b.t("Startup", "بدء التشغيل"));
             let (start, top) = b.card_begin();
             let sp = b.t("Show splash screen", "إظهار شاشة البداية");
@@ -2340,6 +2418,10 @@ fn build_settings(b: &mut B, tab: usize) {
             b.hint(&b.t(
                 "Snooze stops input reports when you do not touch the pad for a while, to save battery. Tap the screen to wake.",
                 "الوضع الخفيف يوقف إرسال تقارير الإدخال عند عدم لمس اللوحة لمدة، لتوفير البطارية. اضغط على الشاشة للإيقاظ.",
+            ));
+            b.hint(&b.t(
+                "Snooze also lets the screen turn off, to save battery.",
+                "الوضع الخفيف يسمح أيضاً بإطفاء الشاشة لتوفير البطارية.",
             ));
             b.y += b.dp(6.0);
             b.action_button(&b.t("Show tutorial again", "إظهار الشرح مرة أخرى"), Action::ShowTutorial, false);
@@ -2360,7 +2442,7 @@ fn build_settings(b: &mut B, tab: usize) {
             let pub_lbl = b.t("Publisher", "الناشر");
             b.info_row(&pub_lbl, "Xoventic", false);
             let ver = b.t("Version", "الإصدار");
-            b.info_row(&ver, "9.12-Rust", false);
+            b.info_row(&ver, "9.13-Rust", false);
             b.card_end(start, top);
 
             b.section(&b.t("Reset", "إعادة الضبط"));
@@ -2396,6 +2478,9 @@ struct ContentKey {
     conn_state: i32,
     conn_sent: i32,
     conn_failed: i32,
+    conn_latency: i32,
+    conn_link_secs: i64,
+    conn_reconnects: i32,
     upd_state: i32,
     upd_progress: i32,
     upd_version: String,
@@ -2455,6 +2540,9 @@ pub struct Ui {
     conn_host: String,
     conn_sent: i32,
     conn_failed: i32,
+    conn_latency: i32,
+    conn_link_secs: i64,
+    conn_reconnects: i32,
     upd: UpdateInfo,
     tutorial: Option<usize>,
     help: bool,
@@ -2504,6 +2592,9 @@ impl Ui {
             conn_host: String::new(),
             conn_sent: 0,
             conn_failed: 0,
+            conn_latency: 0,
+            conn_link_secs: 0,
+            conn_reconnects: 0,
             upd: UpdateInfo::default(),
             tutorial: None,
             help: false,
@@ -2567,16 +2658,31 @@ impl Ui {
         self.toast = Some((s, Instant::now()));
     }
 
-    pub fn set_connection(&mut self, state: i32, host: &str, sent: i32, failed: i32) -> bool {
+    pub fn set_connection(
+        &mut self,
+        state: i32,
+        host: &str,
+        sent: i32,
+        failed: i32,
+        latency_ms: i32,
+        link_secs: i64,
+        reconnects: i32,
+    ) -> bool {
         let changed = self.conn_state != state
             || self.conn_host != host
             || self.conn_sent != sent
-            || self.conn_failed != failed;
+            || self.conn_failed != failed
+            || self.conn_latency != latency_ms
+            || self.conn_link_secs != link_secs
+            || self.conn_reconnects != reconnects;
         self.conn_state = state;
         self.conn_host.clear();
         self.conn_host.push_str(host);
         self.conn_sent = sent;
         self.conn_failed = failed;
+        self.conn_latency = latency_ms;
+        self.conn_link_secs = link_secs;
+        self.conn_reconnects = reconnects;
         changed
     }
 
@@ -3985,6 +4091,9 @@ impl Ui {
             conn_state: self.conn_state,
             conn_sent: 0,
             conn_failed: 0,
+            conn_latency: 0,
+            conn_link_secs: 0,
+            conn_reconnects: 0,
             upd_state: self.upd.state,
             upd_progress: 0,
             upd_version: self.upd.version.clone(),
@@ -4095,6 +4204,9 @@ impl Ui {
             conn_state: self.conn_state,
             conn_sent: self.conn_sent,
             conn_failed: self.conn_failed,
+            conn_latency: self.conn_latency,
+            conn_link_secs: self.conn_link_secs,
+            conn_reconnects: self.conn_reconnects,
             upd_state: self.upd.state,
             upd_progress: self.upd.progress,
             upd_version: self.upd.version.clone(),
@@ -4111,6 +4223,9 @@ impl Ui {
                 self.conn_state,
                 self.conn_sent,
                 self.conn_failed,
+                self.conn_latency,
+                self.conn_link_secs,
+                self.conn_reconnects,
                 &self.upd,
                 &self.devices,
                 &self.names,
@@ -4221,6 +4336,9 @@ fn build_menu_cache(
         host,
         conn_sent: 0,
         conn_failed: 0,
+        conn_latency: 0,
+        conn_link_secs: 0,
+        conn_reconnects: 0,
         upd: UpdateInfo { state: upd_state, ..UpdateInfo::default() },
         spinner: None,
         y: 0.0,
@@ -4256,6 +4374,9 @@ fn build_settings_cache(
     conn_state: i32,
     conn_sent: i32,
     conn_failed: i32,
+    conn_latency: i32,
+    conn_link_secs: i64,
+    conn_reconnects: i32,
     upd: &UpdateInfo,
     devices: &[String; 5],
     names: &[String; 5],
@@ -4311,6 +4432,9 @@ fn build_settings_cache(
         host: "",
         conn_sent,
         conn_failed,
+        conn_latency,
+        conn_link_secs,
+        conn_reconnects,
         upd: upd.clone(),
         spinner: None,
         y: 14.0 * dp,
@@ -4611,6 +4735,7 @@ pub struct Applied {
     pub delete_profile: Option<usize>,
     pub connect_bt: Option<String>,
     pub share_crash: bool,
+    pub share_diag: bool,
 }
 
 pub fn apply_action(action: &Action, cfg: &mut Config, ui: &mut Ui) -> Applied {
@@ -4627,6 +4752,7 @@ pub fn apply_action(action: &Action, cfg: &mut Config, ui: &mut Ui) -> Applied {
     let mut delete_profile = None;
     let mut connect_bt = None;
     let mut share_crash = false;
+    let mut share_diag = false;
     match action {
         Action::CloseMenu => {
             ui.close();
@@ -4687,6 +4813,9 @@ pub fn apply_action(action: &Action, cfg: &mut Config, ui: &mut Ui) -> Applied {
             share_crash = true;
             ui.crash = false;
             ui.reset_drag();
+        }
+        Action::ShareDiag => {
+            share_diag = true;
         }
         Action::ToggleTurbo(bit) => {
             cfg.turbo_mask ^= 1 << (*bit).min(3);
@@ -4839,5 +4968,6 @@ pub fn apply_action(action: &Action, cfg: &mut Config, ui: &mut Ui) -> Applied {
         delete_profile,
         connect_bt,
         share_crash,
+        share_diag,
     }
 }

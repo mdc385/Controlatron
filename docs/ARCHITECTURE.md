@@ -1,6 +1,6 @@
 # Controlatron Architecture
 
-This document describes how Controlatron v9.12 (Rust) is organized and how the
+This document describes how Controlatron v9.13 (Rust) is organized and how the
 pieces talk to each other.
 
 ## Overview
@@ -19,9 +19,10 @@ NativeActivity (android-activity crate)
           ├── input.rs    touch ownership and hit tests
           ├── mouse.rs    touchpad, click buttons, wheel and cursor deltas
           ├── hid.rs      gamepad 7-byte report encoder + haptic JNI
-          ├── config.rs   settings, 5 themes, presets, idle snooze, cfg file
+          ├── config.rs   settings, 8 themes, presets, idle snooze, cfg file
           ├── update.rs   GitHub update state shown in Settings → System
-          └── i18n.rs     9-language string table
+          ├── i18n.rs     9-language core table + theme/tutorial helpers
+          └── i18n_extra.rs  Italian and Dutch strings
                  │ JNI (ClassLoader)
                  ▼
           HidBridge.java (classes.dex)
@@ -38,17 +39,18 @@ NativeActivity (android-activity crate)
 | File | Responsibility |
 | --- | --- |
 | `lib.rs` | NativeActivity entry, event loop, input routing, config load/save, redraw scheduling |
-| `config.rs` | `Config` struct, 5 themes, 8 game presets, idle snooze settings, layout, cfg file read/write |
+| `config.rs` | `Config` struct, 8 themes, 8 game presets, idle snooze settings, layout, cfg file read/write |
 | `geom.rs` | Pad geometry: control positions and sizes, same formulas as Java v8.1 `recompute()` |
 | `art.rs` | Embedded PNG artwork (button faces, sticks, backgrounds) decoded once |
 | `text.rs` | Text rendering: Roboto for Latin, Tajawal/Aref Ruqaa for Arabic, Noto Sans SC fallback for CJK, system fallback for Cyrillic |
 | `input.rs` | Hit testing, floating sticks, deadzone snap, one finger per control |
 | `pad.rs` | Static pad layer cached in a pixmap; per-frame redraw only for changed regions and pressed controls |
-| `ui.rs` | Menu drawer, settings pages (Pad / Look / Feel / System), vector icons, update badge and spinner, widgets, actions |
+| `ui.rs` | Menu drawer, settings pages (Pad / Look / Feel / System), vector icons, update badge and spinner, diagnostics card, widgets, actions |
 | `mouse.rs` | Mouse pad touch rules: one-finger cursor, clicks, two-finger scroll, wheel and report drain |
-| `hid.rs` | Encodes the frozen 7-byte gamepad report (buttons, hat, axes with deadzone + curve, swaps) and sends mouse reports and haptics |
+| `hid.rs` | Encodes the frozen 7-byte gamepad report (buttons, hat, axes with deadzone + curve, swaps), sends mouse reports and haptics, and tracks link time and reconnects for diagnostics |
 | `platform.rs` | Immersive fullscreen through JNI (WindowInsetsController, cutout mode, legacy fallback) |
-| `i18n.rs` | String table for Arabic, English, Chinese, Spanish, French, German, Portuguese, Russian, Turkish |
+| `i18n.rs` | String tables for Arabic, English, Chinese, Spanish, French, German, Portuguese, Russian, Turkish, plus theme names and tutorials |
+| `i18n_extra.rs` | Italian and Dutch strings keyed by the English UI text |
 | `update.rs` | JNI wrapper for `UpdateBridge`: update state, version, progress and APK type shown in Settings → System |
 
 ## Rendering pipeline
@@ -92,6 +94,21 @@ NativeActivity (android-activity crate)
   rumble -> phone vibration through the touch usage channel.
 - Rust maps pad state to report bits in `hid.rs` (same bit layout and axis
   math as the original Java v8.1 design).
+
+## Diagnostics and snooze
+
+- `Settings → System → Diagnostics` shows the link state, connected PC,
+  link time (measured in `hid.rs` from the moment the link comes up), latency
+  from `HidBridge.latencyMs()`, mode, report rate, reports sent, send
+  failures and reconnects (`HidBridge.reconnects()`, raised on each link
+  loss before the automatic reconnect).
+- **Share diagnostics** builds a plain-text report in `lib.rs` and opens
+  Android's share sheet through `HidBridge.shareText()`; **Reset counters**
+  calls `HidBridge.resetStats()`.
+- In idle snooze the app releases the keep-screen-on flag
+  (`platform.rs apply_keep_screen_on(false)`), so Android can turn the
+  screen off with its own timeout; touch wakes the pad and sets the flag
+  again when `Keep screen on` is enabled.
 
 ## In-app update
 

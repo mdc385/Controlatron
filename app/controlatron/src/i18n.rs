@@ -1,11 +1,12 @@
 //! UI languages: Arabic, English, Chinese, Spanish, French, German,
-//! Portuguese, Russian and Turkish.
+//! Portuguese, Russian, Turkish, Italian and Dutch.
 //!
 //! Every visible UI string goes through `tr(lang, en, ar)`. Arabic and English
-//! use the strings passed by the caller, Chinese uses the `zh_text` lookup and
-//! the other six languages use the table below keyed by the English text.
+//! use the strings passed by the caller, Chinese uses the `zh_text` lookup,
+//! the six languages below use the `other` table and Italian and Dutch use
+//! the `i18n_extra` table, both keyed by the English text.
 
-pub const LANG_COUNT: usize = 9;
+pub const LANG_COUNT: usize = 11;
 pub const LANG_AR: usize = 0;
 pub const LANG_EN: usize = 1;
 pub const LANG_ZH: usize = 2;
@@ -13,6 +14,7 @@ pub const LANG_ZH: usize = 2;
 /// Native names shown in the language picker.
 pub const LANG_NAMES: [&str; LANG_COUNT] = [
     "العربية", "English", "中文", "Español", "Français", "Deutsch", "Português", "Русский", "Türkçe",
+    "Italiano", "Nederlands",
 ];
 
 pub fn rtl(lang: usize) -> bool {
@@ -51,7 +53,9 @@ pub fn tr(lang: usize, en: &'static str, ar: &'static str) -> &'static str {
         LANG_AR => ar,
         LANG_EN => en,
         LANG_ZH => zh_text(en).unwrap_or(en),
-        _ => other(lang, en).unwrap_or(en),
+        _ => other(lang, en)
+            .or_else(|| crate::i18n_extra::lookup(lang, en))
+            .unwrap_or(en),
     }
 }
 
@@ -860,6 +864,50 @@ fn other(lang: usize, en: &str) -> Option<&'static str> {
             "Ячейка, сохранённая при подключённом ПК, запоминает его и загружается при подключении. Нажмите на имя, чтобы переименовать, или Удал., чтобы удалить ячейку.",
             "Bağlı bir bilgisayarla kaydedilen yuva o bilgisayarı hatırlar ve bağlandığında yüklenir. Yeniden adlandırmak için bir ada, kaldırmak için Sil’e dokunun.",
         ],
+        "PC" => ["PC", "PC", "PC", "PC", "ПК", "PC"],
+        "Diagnostics" => ["Diagnóstico", "Diagnostic", "Diagnose", "Diagnóstico", "Диагностика", "Tanılama"],
+        "Share diagnostics" => [
+            "Compartir diagnóstico",
+            "Partager le diagnostic",
+            "Diagnose teilen",
+            "Compartilhar diagnóstico",
+            "Отправить диагностику",
+            "Tanılamayı paylaş",
+        ],
+        "Link time" => [
+            "Tiempo de enlace",
+            "Durée de liaison",
+            "Verbindungszeit",
+            "Tempo de conexão",
+            "Время связи",
+            "Bağlantı süresi",
+        ],
+        "Latency" => ["Latencia", "Latence", "Latenz", "Latência", "Задержка", "Gecikme"],
+        "Reconnects" => [
+            "Reconexiones",
+            "Reconnexions",
+            "Neuverbindungen",
+            "Reconexões",
+            "Переподключения",
+            "Yeniden bağlanmalar",
+        ],
+        "Mode" => ["Modo", "Mode", "Modus", "Modo", "Режим", "Mod"],
+        "No PC connected" => [
+            "Ningún PC conectado",
+            "Aucun PC connecté",
+            "Kein PC verbunden",
+            "Nenhum PC conectado",
+            "Нет подключённого ПК",
+            "Bağlı bilgisayar yok",
+        ],
+        "Snooze also lets the screen turn off, to save battery." => [
+            "La suspensión también deja que la pantalla se apague, para ahorrar batería.",
+            "La veille laisse aussi l’écran s’éteindre, pour économiser la batterie.",
+            "Ruhe lässt auch den Bildschirm ausschalten, um Akku zu sparen.",
+            "A suspensão também deixa a tela desligar, para economizar bateria.",
+            "Сон также позволяет экрану выключиться, чтобы экономить батарею.",
+            "Uyku, pil tasarrufu için ekranın da kapanmasına izin verir.",
+        ],
         _ => return None,
     };
     Some(row[i])
@@ -1075,20 +1123,47 @@ pub fn zh_text(en: &str) -> Option<&'static str> {
         "When a new version is found, the app downloads it and opens the installer." => "发现新版本后，应用会自动下载并打开安装程序。",
         "MIDDLE CLICK" => "中键点击",
         "A slot saved while a PC is connected remembers that PC and loads when it connects. Tap a name to rename it, or Del to remove the slot." => "在连接电脑时保存的槽位会记住该电脑，并在它连接时自动加载。点按名称可重命名，点按“删除”可移除槽位。",
+        "PC" => "电脑",
+        "Diagnostics" => "诊断",
+        "Share diagnostics" => "分享诊断",
+        "Link time" => "连接时间",
+        "Latency" => "延迟",
+        "Reconnects" => "重连次数",
+        "Mode" => "模式",
+        "No PC connected" => "未连接电脑",
+        "Snooze also lets the screen turn off, to save battery." => "睡眠模式也会让屏幕自动关闭，以节省电量。",
         _ => return None,
     })
 }
 
 // ---- themes and button styles -----------------------------------------------
 
-pub const THEME_NAMES_ES: [&str; 5] = ["Medianoche", "Océano", "Sakura", "Bosque", "Luz de día"];
-pub const THEME_NAMES_FR: [&str; 5] = ["Minuit", "Océan", "Sakura", "Forêt", "Clair"];
-pub const THEME_NAMES_DE: [&str; 5] = ["Mitternacht", "Ozean", "Sakura", "Wald", "Tageslicht"];
-pub const THEME_NAMES_PT: [&str; 5] = ["Meia-noite", "Oceano", "Sakura", "Floresta", "Luz do dia"];
-pub const THEME_NAMES_RU: [&str; 5] = ["Полночь", "Океан", "Сакура", "Лес", "Дневной"];
-pub const THEME_NAMES_TR: [&str; 5] = ["Gece yarısı", "Okyanus", "Sakura", "Orman", "Gündüz"];
+pub const THEME_NAMES_ES: [&str; 8] = [
+    "Medianoche", "Océano", "Sakura", "Bosque", "Luz de día", "Atardecer", "Uva", "Carbón",
+];
+pub const THEME_NAMES_FR: [&str; 8] = [
+    "Minuit", "Océan", "Sakura", "Forêt", "Clair", "Coucher", "Raisin", "Carbone",
+];
+pub const THEME_NAMES_DE: [&str; 8] = [
+    "Mitternacht", "Ozean", "Sakura", "Wald", "Tageslicht", "Sonnenuntergang", "Traube", "Kohle",
+];
+pub const THEME_NAMES_PT: [&str; 8] = [
+    "Meia-noite", "Oceano", "Sakura", "Floresta", "Luz do dia", "Pôr do sol", "Uva", "Carvão",
+];
+pub const THEME_NAMES_RU: [&str; 8] = [
+    "Полночь", "Океан", "Сакура", "Лес", "Дневной", "Закат", "Виноград", "Уголь",
+];
+pub const THEME_NAMES_TR: [&str; 8] = [
+    "Gece yarısı", "Okyanus", "Sakura", "Orman", "Gündüz", "Gün batımı", "Üzüm", "Karbon",
+];
+pub const THEME_NAMES_IT: [&str; 8] = [
+    "Mezzanotte", "Oceano", "Sakura", "Foresta", "Luce del giorno", "Tramonto", "Uva", "Carbone",
+];
+pub const THEME_NAMES_NL: [&str; 8] = [
+    "Middernacht", "Oceaan", "Sakura", "Bos", "Daglicht", "Zonsondergang", "Druif", "Koolstof",
+];
 
-pub fn theme_names(lang: usize) -> &'static [&'static str; 5] {
+pub fn theme_names(lang: usize) -> &'static [&'static str; crate::config::THEME_COUNT] {
     match lang {
         0 => &crate::config::THEME_NAMES_AR,
         2 => &crate::config::THEME_NAMES_ZH,
@@ -1098,6 +1173,8 @@ pub fn theme_names(lang: usize) -> &'static [&'static str; 5] {
         6 => &THEME_NAMES_PT,
         7 => &THEME_NAMES_RU,
         8 => &THEME_NAMES_TR,
+        9 => &THEME_NAMES_IT,
+        10 => &THEME_NAMES_NL,
         _ => &crate::config::THEME_NAMES,
     }
 }
@@ -1121,7 +1198,7 @@ pub fn tutorial_pages(lang: usize) -> [(&'static str, &'static str); 4] {
             ("الاقتران", "المس «اربط حاسوباً»، ثم أضف اليد في بلوتوث ويندوز أو أندرويد أو لينكس."),
             (
                 "اجعله لك",
-                "5 سمات، 8 إعدادات لعب جاهزة، 3 ملفات محفوظة، 9 لغات، وتحكم كامل في الحجم والإحساس.",
+                "8 سمات، 8 إعدادات لعب جاهزة، 3 ملفات محفوظة، 11 لغة، وتحكم كامل في الحجم والإحساس.",
             ),
         ],
         2 => [
@@ -1130,7 +1207,7 @@ pub fn tutorial_pages(lang: usize) -> [(&'static str, &'static str); 4] {
             ("配对", "点击“配对电脑”，然后在 Windows、Android 或 Linux 的蓝牙中添加手柄。"),
             (
                 "个性化",
-                "5 款主题、8 种游戏预设、3 个已保存档案、9 种语言，以及完整的尺寸和手感控制。",
+                "8 款主题、8 种游戏预设、3 个已保存档案、11 种语言，以及完整的尺寸和手感控制。",
             ),
         ],
         3 => [
@@ -1142,7 +1219,7 @@ pub fn tutorial_pages(lang: usize) -> [(&'static str, &'static str); 4] {
             ),
             (
                 "Hazlo tuyo",
-                "5 temas, 8 ajustes de juego, 3 perfiles guardados, 9 idiomas y control total del tamaño y del tacto.",
+                "8 temas, 8 ajustes de juego, 3 perfiles guardados, 11 idiomas y control total del tamaño y del tacto.",
             ),
         ],
         4 => [
@@ -1154,7 +1231,7 @@ pub fn tutorial_pages(lang: usize) -> [(&'static str, &'static str); 4] {
             ),
             (
                 "À votre goût",
-                "5 thèmes, 8 préréglages de jeu, 3 profils enregistrés, 9 langues et un contrôle total de la taille et de la sensation.",
+                "8 thèmes, 8 préréglages de jeu, 3 profils enregistrés, 11 langues et un contrôle total de la taille et de la sensation.",
             ),
         ],
         5 => [
@@ -1166,7 +1243,7 @@ pub fn tutorial_pages(lang: usize) -> [(&'static str, &'static str); 4] {
             ),
             (
                 "Mach es zu deinem",
-                "5 Designs, 8 Spiel-Presets, 3 gespeicherte Profile, 9 Sprachen und volle Kontrolle über Größe und Gefühl.",
+                "8 Designs, 8 Spiel-Presets, 3 gespeicherte Profile, 11 Sprachen und volle Kontrolle über Größe und Gefühl.",
             ),
         ],
         6 => [
@@ -1178,7 +1255,7 @@ pub fn tutorial_pages(lang: usize) -> [(&'static str, &'static str); 4] {
             ),
             (
                 "Do seu jeito",
-                "5 temas, 8 predefinições de jogo, 3 perfis salvos, 9 idiomas e controle total do tamanho e do toque.",
+                "8 temas, 8 predefinições de jogo, 3 perfis salvos, 11 idiomas e controle total do tamanho e do toque.",
             ),
         ],
         7 => [
@@ -1193,7 +1270,7 @@ pub fn tutorial_pages(lang: usize) -> [(&'static str, &'static str); 4] {
             ),
             (
                 "Настройте под себя",
-                "5 тем, 8 игровых профилей, 3 сохранённых профиля, 9 языков и полный контроль размера и ощущений.",
+                "8 тем, 8 игровых профилей, 3 сохранённых профиля, 11 языков и полный контроль размера и ощущений.",
             ),
         ],
         8 => [
@@ -1205,7 +1282,37 @@ pub fn tutorial_pages(lang: usize) -> [(&'static str, &'static str); 4] {
             ),
             (
                 "Kendine göre yap",
-                "5 tema, 8 oyun ön ayarı, 3 kayıtlı profil, 9 dil ve boyut ile his üzerinde tam kontrol.",
+                "8 tema, 8 oyun ön ayarı, 3 kayıtlı profil, 11 dil ve boyut ile his üzerinde tam kontrol.",
+            ),
+        ],
+        9 => [
+            ("Benvenuto", "Questo telefono ora è un controller per giochi."),
+            (
+                "Gioca",
+                "Il controller riempie lo schermo. Il pulsante rotondo MENU apre questo pannello.",
+            ),
+            (
+                "Associa",
+                "Tocca ASSOCIA UN PC, poi aggiungi il controller nel Bluetooth di Windows, Android o Linux.",
+            ),
+            (
+                "Personalizzalo",
+                "8 temi, 8 preimpostazioni di gioco, 3 profili salvati, 11 lingue e controllo totale di dimensioni e sensazioni.",
+            ),
+        ],
+        10 => [
+            ("Welkom", "Deze telefoon is nu een gamecontroller."),
+            (
+                "Spelen",
+                "De controller vult het scherm. De ronde knop MENU opent dit paneel.",
+            ),
+            (
+                "Koppelen",
+                "Tik op PC KOPPELEN en voeg de controller toe in Bluetooth van Windows, Android of Linux.",
+            ),
+            (
+                "Maak het van jou",
+                "8 thema’s, 8 spelvoorinstellingen, 3 opgeslagen profielen, 11 talen en volledige controle over grootte en gevoel.",
             ),
         ],
         _ => [
@@ -1217,7 +1324,7 @@ pub fn tutorial_pages(lang: usize) -> [(&'static str, &'static str); 4] {
             ),
             (
                 "Make it yours",
-                "5 themes, 8 game presets, 3 saved profiles, 9 languages, and full control of size and feel.",
+                "8 themes, 8 game presets, 3 saved profiles, 11 languages, and full control of size and feel.",
             ),
         ],
     }
@@ -1235,6 +1342,8 @@ pub fn toast_saved(lang: usize, slot: usize) -> String {
         6 => format!("Perfil {slot} salvo"),
         7 => format!("Профиль {slot} сохранён"),
         8 => format!("Profil {slot} kaydedildi"),
+        9 => format!("Profilo {slot} salvato"),
+        10 => format!("Profiel {slot} opgeslagen"),
         _ => format!("Profile {slot} saved"),
     }
 }
@@ -1249,6 +1358,8 @@ pub fn toast_loaded(lang: usize, slot: usize) -> String {
         6 => format!("Perfil {slot} carregado"),
         7 => format!("Профиль {slot} загружен"),
         8 => format!("Profil {slot} yüklendi"),
+        9 => format!("Profilo {slot} caricato"),
+        10 => format!("Profiel {slot} geladen"),
         _ => format!("Profile {slot} loaded"),
     }
 }
@@ -1263,6 +1374,8 @@ pub fn toast_empty(lang: usize) -> &'static str {
         6 => "Nenhum perfil salvo neste espaço",
         7 => "В этой ячейке нет сохранённого профиля",
         8 => "Bu yuvada kayıtlı profil yok",
+        9 => "Nessun profilo salvato in questo slot",
+        10 => "Geen opgeslagen profiel in deze sleuf",
         _ => "No saved profile in this slot",
     }
 }

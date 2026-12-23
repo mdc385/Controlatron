@@ -257,3 +257,17 @@ them here. They are recorded only in `git log` and `CHANGELOG.md`.
 | **Why** | Owner asked to make the GitHub page and README texts better without changing the screenshots. |
 | **Verification** | Checked that both READMEs reference the same 7 screenshot files (`pad`, `menu`, `themes`, `feel`, `languages`, `system`, `update`); no image files changed. `git diff --stat` shows only the three doc files; pushed to `master`. No app build needed (docs only). |
 | **Status** | `committed` (this entry's commit) |
+
+### E-015 — 2026-12-23 — Buffy (Freebuff/assistant)
+
+| Field | Value |
+|---|---|
+| **Edit** | E-015 |
+| **Date** | 2026-12-23 |
+| **Agent** | Buffy (Freebuff/assistant) |
+| **Type** | `feature` |
+| **Files** | `app/controlatron/src/config.rs`, `i18n.rs`, `i18n_extra.rs` (new), `ui.rs`, `lib.rs`, `hid.rs`, `app/android/com/mouha/switchpad/rust/HidBridge.java`, `app/AndroidManifest.xml`, `app/build.ps1`, `CHANGELOG.md`, `README.md`, `README.ar.md`, `docs/ARCHITECTURE.md`, `WORKLOG.md` |
+| **What changed exactly** | Themes: `THEME_COUNT` 5 → 8 with Sunset (`0xFF1C1008` bg, `0xFFFF9F43` accent), Grape (`0xFF140B24` bg, `0xFFB388FF` accent) and Carbon (`0xFF000000` bg, `0xFF0D0D0D` panel, `0xFFE6E9F0` accent); names added in AR/ZH/ES/FR/DE/PT/RU/TR/IT/NL; `theme_names()` now returns `&[&str; THEME_COUNT]`. Languages: `LANG_COUNT` 9 → 11, `LANG_NAMES` adds Italiano and Nederlands; new `i18n_extra.rs` `lookup(lang, en)` with 186 Italian/Dutch rows (all 183 table keys plus the 3 split mouse-hint keys); `i18n::tr` falls back to `i18n_extra::lookup` for langs 9/10; tutorial pages added for IT/NL and counts updated to 8 themes / 11 languages everywhere; `toast_saved/loaded/empty` arms added. Diagnostics: `Settings → System → Diagnostics` card (Link, PC, Link time, Latency, Mode, Report rate, Reports sent, Send failures, Reconnects) plus `Share diagnostics` (`Action::ShareDiag` → `Applied.share_diag` → `diag_report()` in `lib.rs` → `HidBridge.shareText`) and `Reset counters` (`Action::ResetStats`); `Ui::set_connection` takes latency, link seconds and reconnects, `ContentKey`/`B`/`build_settings_cache` carry them; `hid.rs` adds `reconnects`, `connected_since`, `connected_secs()`, `share_text()` and JNI lookups for `reconnects()`/`shareText`; `HidBridge.java` adds `reconnects` counter (incremented on `STATE_DISCONNECTED` and `onVirtualCableUnplug` before reconnect), `reconnects()`, `resetStats()` zeroes it, and `shareText(subject, text)`. Snooze screen-off: keep-screen-on is now effective `cfg.keep_screen_on && !snoozed` in `lib.rs` (`want_keep` set when snooze starts, wakes or is turned off; cfg change and resume recompute it); second hint in Settings → System. Version 9.13-Rust, versionCode 19; README/README.ar/ARCHITECTURE/CHANGELOG updated (same 7 screenshots, unchanged); release v9.13-rust with 3 APKs. |
+| **Why** | Owner asked to implement items 6, 5, 4 and 3 from the suggestions list: more themes, snooze auto screen-off, Italian/Dutch languages, and connection diagnostics. |
+| **Verification** | `cargo check --manifest-path app/controlatron/Cargo.toml --target aarch64-linux-android` exit 0 (no new warnings); `app/build.ps1` exit 0, three APKs built in `release/`; `aapt2 dump badging` shows `versionCode='19' versionName='9.13-Rust'`, minSdk 28; script check confirms all 182 i18n keys exist in Italian/Dutch. Not tested on a phone or a PC. |
+| **Status** | `committed` (this entry's commit) |

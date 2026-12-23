@@ -18,6 +18,7 @@ mod config;
 mod geom;
 mod hid;
 mod i18n;
+mod i18n_extra;
 mod input;
 mod mouse;
 mod pad;
@@ -123,7 +124,15 @@ pub extern "C" fn android_main(app: AndroidApp) {
             hid_mouse = true;
             h.set_mode(1);
         }
-        ui.set_connection(h.state, &h.host, h.sent, h.failed);
+        ui.set_connection(
+            h.state,
+            &h.host,
+            h.sent,
+            h.failed,
+            h.latency_ms,
+            h.connected_secs(),
+            h.reconnects,
+        );
     }
     // Quiet GitHub update check; never opens a dialog by itself.
     let mut upd = Update::new(&app);
@@ -227,6 +236,7 @@ pub extern "C" fn android_main(app: AndroidApp) {
                                         mouse.reset();
                                         have_report = false;
                                         last_report = [0u8; 7];
+                                        want_keep = true;
                                         need_draw = true;
                                         log::info!("snooze off");
                                     }
@@ -324,6 +334,13 @@ pub extern "C" fn android_main(app: AndroidApp) {
                                         if applied.share_crash {
                                             if let Some(h) = hid.as_ref() {
                                                 h.share_crash();
+                                            }
+                                            need_draw = true;
+                                        }
+                                        if applied.share_diag {
+                                            if let Some(h) = hid.as_ref() {
+                                                let text = diag_report(&cfg, h);
+                                                h.share_text("Controlatron diagnostics", &text);
                                             }
                                             need_draw = true;
                                         }
@@ -476,6 +493,7 @@ pub extern "C" fn android_main(app: AndroidApp) {
         if snoozed && !cfg.idle_snooze {
             snoozed = false;
             have_report = false;
+            want_keep = true;
             need_draw = true;
         }
         if cfg.idle_snooze
@@ -497,6 +515,7 @@ pub extern "C" fn android_main(app: AndroidApp) {
                 }
             }
             have_report = false;
+            want_keep = true;
             need_draw = true;
             log::info!("snooze on after {} min", cfg.idle_minutes);
         }
@@ -516,8 +535,11 @@ pub extern "C" fn android_main(app: AndroidApp) {
             }
         }
         if want_keep {
-            apply_keep_screen_on(&app, cfg.keep_screen_on);
-            keep_applied = cfg.keep_screen_on;
+            // In snooze the app releases the keep-screen-on flag, so Android
+            // can turn the screen off by its own timeout and save battery.
+            let keep = cfg.keep_screen_on && !snoozed;
+            apply_keep_screen_on(&app, keep);
+            keep_applied = keep;
             want_keep = false;
         }
         if want_refresh {
@@ -558,9 +580,10 @@ pub extern "C" fn android_main(app: AndroidApp) {
                     h.set_mode(if hid_mouse { 1 } else { 0 });
                 }
             }
-            if cfg.keep_screen_on != keep_applied {
-                keep_applied = cfg.keep_screen_on;
-                apply_keep_screen_on(&app, cfg.keep_screen_on);
+            let keep = cfg.keep_screen_on && !snoozed;
+            if keep != keep_applied {
+                keep_applied = keep;
+                apply_keep_screen_on(&app, keep);
             }
             cfg_dirty_at = Instant::now();
             need_save = true;
@@ -589,7 +612,15 @@ pub extern "C" fn android_main(app: AndroidApp) {
             if last_poll.elapsed() >= Duration::from_millis(200) {
                 last_poll = Instant::now();
                 h.poll();
-                let changed_ui = ui.set_connection(h.state, &h.host, h.sent, h.failed);
+                                                let changed_ui = ui.set_connection(
+                                    h.state,
+                                    &h.host,
+                                    h.sent,
+                                    h.failed,
+                                    h.latency_ms,
+                                    h.connected_secs(),
+                                    h.reconnects,
+                                );
                 if changed_ui && ui.is_open() {
                     need_draw = true;
                 }
@@ -798,6 +829,41 @@ fn turbo_face_pressed(input: &Input, cfg: &Config) -> bool {
         }
     }
     false
+}
+
+/// Plain-text diagnostic report shared from the settings screen.
+fn diag_report(cfg: &Config, h: &Hid) -> String {
+    let link = match h.state {
+        ST_CONNECTED => "Connected",
+        3 => "Ready",
+        5 => "Reconnecting",
+        6 => "Bluetooth off",
+        7 => "Permission needed",
+        0 | 1 | 2 => "Starting",
+        _ => "Bluetooth error",
+    };
+    let secs = h.connected_secs().max(0);
+    let link_time = if secs >= 3600 {
+        format!("{}:{:02}:{:02}", secs / 3600, (secs % 3600) / 60, secs % 60)
+    } else {
+        format!("{:02}:{:02}", secs / 60, secs % 60)
+    };
+    let rate = match cfg.report_rate {
+        0 => 125,
+        1 => 250,
+        _ => 500,
+    };
+    format!(
+        "Controlatron 9.13-Rust diagnostics\nLink: {link}\nPC: {}\nLink time: {link_time}\nLatency: {} ms\nMode: {}\nReport rate: {rate} Hz\nReports sent: {}\nSend failures: {}\nReconnects: {}\nTheme: {}\nLanguage: {}\n",
+        if h.host.is_empty() { "-" } else { h.host.as_str() },
+        h.latency_ms.max(0),
+        if cfg.mouse_mode { "Mouse" } else { "Gamepad" },
+        h.sent,
+        h.failed,
+        h.reconnects,
+        config::THEME_NAMES[cfg.theme.min(config::THEME_COUNT - 1)],
+        i18n::LANG_NAMES[cfg.lang()],
+    )
 }
 
 fn toast_saved(cfg: &Config, slot: usize) -> String {

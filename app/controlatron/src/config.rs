@@ -8,25 +8,33 @@ use std::path::Path;
 
 use crate::i18n;
 
-pub const THEME_COUNT: usize = 5;
+pub const THEME_COUNT: usize = 8;
 pub const THEME_BG: [u32; THEME_COUNT] = [
     0xFF070B16, 0xFF04171B, 0xFF1B0A14, 0xFF06170F, 0xFFF4F7FC,
+    0xFF1C1008, 0xFF140B24, 0xFF000000,
 ];
 pub const THEME_BG2: [u32; THEME_COUNT] = [
     0xFF02040A, 0xFF01090E, 0xFF0B0409, 0xFF020A06, 0xFFE4EAF5,
+    0xFF0C0603, 0xFF090412, 0xFF000000,
 ];
 pub const THEME_PANEL: [u32; THEME_COUNT] = [
     0xFF111827, 0xFF0A2A2E, 0xFF2A1220, 0xFF0D2418, 0xFFFFFFFF,
+    0xFF2A1A10, 0xFF221536, 0xFF0D0D0D,
 ];
 pub const THEME_ACCENT: [u32; THEME_COUNT] = [
     0xFF6EA8FF, 0xFF38E8C8, 0xFFFF7EB6, 0xFF62E08A, 0xFF2563EB,
+    0xFFFF9F43, 0xFFB388FF, 0xFFE6E9F0,
 ];
 
-pub const THEME_NAMES: [&str; THEME_COUNT] = ["Midnight", "Ocean", "Sakura", "Forest", "Daylight"];
-pub const THEME_NAMES_AR: [&str; THEME_COUNT] = [
-    "منتصف الليل", "المحيط", "ساكورا", "الغابة", "ضوء النهار",
+pub const THEME_NAMES: [&str; THEME_COUNT] = [
+    "Midnight", "Ocean", "Sakura", "Forest", "Daylight", "Sunset", "Grape", "Carbon",
 ];
-pub const THEME_NAMES_ZH: [&str; THEME_COUNT] = ["午夜", "海洋", "樱花", "森林", "日光"];
+pub const THEME_NAMES_AR: [&str; THEME_COUNT] = [
+    "منتصف الليل", "المحيط", "ساكورا", "الغابة", "ضوء النهار", "الغروب", "العنب", "الكربون",
+];
+pub const THEME_NAMES_ZH: [&str; THEME_COUNT] = [
+    "午夜", "海洋", "樱花", "森林", "日光", "日落", "葡萄", "碳黑",
+];
 
 pub const BUTTON_STYLE_NAMES: [&str; 3] = ["Nintendo", "Xbox", "PlayStation"];
 pub const BUTTON_STYLE_AR: [&str; 3] = ["نينتندو", "إكس بوكس", "بلايستيشن"];

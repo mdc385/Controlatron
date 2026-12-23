@@ -126,6 +126,7 @@ public final class HidBridge {
     private static volatile int rateMs = 8;
     private static volatile int reportsSent = 0;
     private static volatile int reportsFailed = 0;
+    private static volatile int reconnects = 0;
     private static volatile long latencyNs = 0;
     private static volatile long lastSendNs = 0;
     private static volatile long lastRumbleMs = 0;
@@ -559,6 +560,26 @@ public final class HidBridge {
         });
     }
 
+    /** Opens Android's share sheet with a plain text report (diagnostics). */
+    public static void shareText(final String subject, final String text) {
+        Handler h = handler;
+        if (h == null) return;
+        h.post(new Runnable() {
+            @Override public void run() {
+                try {
+                    if (activity == null) return;
+                    Intent i = new Intent(Intent.ACTION_SEND);
+                    i.setType("text/plain");
+                    i.putExtra(Intent.EXTRA_SUBJECT, subject == null ? "" : subject);
+                    i.putExtra(Intent.EXTRA_TEXT, text == null ? "" : text);
+                    Intent c = Intent.createChooser(i, "Share report");
+                    c.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    activity.startActivity(c);
+                } catch (Throwable ignored) { }
+            }
+        });
+    }
+
     /** Opens a small text dialog (used to rename a saved profile). */
     public static void promptText(final String title, final String initial) {
         Handler h = handler;
@@ -687,11 +708,13 @@ public final class HidBridge {
     public static int sent() { return reportsSent; }
     public static int failed() { return reportsFailed; }
     public static int latencyMs() { return (int) (latencyNs / 1000000L); }
+    public static int reconnects() { return reconnects; }
 
     /** Zero the report counters shown in the Statistics card. */
     public static void resetStats() {
         reportsSent = 0;
         reportsFailed = 0;
+        reconnects = 0;
     }
 
     /* ---- main-thread Bluetooth flow -------------------------------------- */
@@ -899,6 +922,7 @@ public final class HidBridge {
                         }
                         lastSendNs = 0;
                         if (connectWatchdog != null) handler.removeCallbacks(connectWatchdog);
+                        reconnects++;
                         log("disconnected");
                         scheduleReconnect();
                     }
@@ -925,6 +949,7 @@ public final class HidBridge {
                     sendHid = null;
                     sendHost = null;
                     state = STATE_DISCONNECTED;
+                    reconnects++;
                     log("cable unplugged");
                     scheduleReconnect();
                 }

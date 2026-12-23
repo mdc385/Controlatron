@@ -6,12 +6,12 @@
 
 **Turn your Android phone into a fast, no-root Bluetooth HID gamepad and mouse — drawn in Rust, owned by you.**
 
-[![Latest release](https://img.shields.io/badge/release-v9.12--rust-6C5CE7?style=for-the-badge&logo=github)](https://github.com/mdc385/Controlatron/releases/tag/v9.12-rust)
+[![Latest release](https://img.shields.io/badge/release-v9.13--rust-6C5CE7?style=for-the-badge&logo=github)](https://github.com/mdc385/Controlatron/releases/tag/v9.13-rust)
 [![Platform](https://img.shields.io/badge/Android-9%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white)](#-download)
 [![Engine](https://img.shields.io/badge/engine-Rust%20%C2%B7%20tiny--skia%20%C2%B7%20rustybuzz-FF7043?style=for-the-badge&logo=rust&logoColor=white)](docs/ARCHITECTURE.md)
 [![No root](https://img.shields.io/badge/root-not%20needed-00B894?style=for-the-badge&logo=android&logoColor=white)](#-faq--troubleshooting)
 [![No PC app](https://img.shields.io/badge/PC%20app-not%20needed-0984E3?style=for-the-badge&logo=windows&logoColor=white)](#-bluetooth-hid-link)
-[![Languages](https://img.shields.io/badge/languages-9-00B894?style=for-the-badge&logo=googletranslate&logoColor=white)](#-languages)
+[![Languages](https://img.shields.io/badge/languages-11-00B894?style=for-the-badge&logo=googletranslate&logoColor=white)](#-languages)
 [![License](https://img.shields.io/badge/license-Source--Available%20%C2%B7%20No%20Resale-E17055?style=for-the-badge)](LICENSE)
 [![Owner](https://img.shields.io/badge/owner-Mouhamed%20Dhia%20Chemkhi%20%C2%B7%20Xoventic-2D3436?style=for-the-badge)](https://github.com/mdc385)
 
@@ -47,11 +47,11 @@
 <td align="center"><img src="docs/images/screenshots/menu.png" alt="Side menu" width="420" /><br/><b>📂 Menu</b><br/><sub>Link status, paired PCs and settings</sub></td>
 </tr>
 <tr>
-<td align="center"><img src="docs/images/screenshots/themes.png" alt="Themes" width="420" /><br/><b>🎨 Themes</b><br/><sub>5 gradient themes</sub></td>
+<td align="center"><img src="docs/images/screenshots/themes.png" alt="Themes" width="420" /><br/><b>🎨 Themes</b><br/><sub>8 gradient themes</sub></td>
 <td align="center"><img src="docs/images/screenshots/feel.png" alt="Feel settings" width="420" /><br/><b>🎛️ Feel</b><br/><sub>Deadzone, curves, swaps and report rate</sub></td>
 </tr>
 <tr>
-<td align="center"><img src="docs/images/screenshots/languages.png" alt="Language grid" width="420" /><br/><b>🌍 Languages</b><br/><sub>9 languages including full Arabic RTL</sub></td>
+<td align="center"><img src="docs/images/screenshots/languages.png" alt="Language grid" width="420" /><br/><b>🌍 Languages</b><br/><sub>11 languages including full Arabic RTL</sub></td>
 <td align="center"><img src="docs/images/screenshots/system.png" alt="System tab" width="420" /><br/><b>⚙️ System</b><br/><sub>Startup, snooze, profiles and about</sub></td>
 </tr>
 </table>
@@ -93,7 +93,7 @@ once, and mouse moves are merged and sent up to 200 times per second.
 <td width="33%" valign="top">
 
 ### 🎨 Made to look good
-5 gradient themes, Nintendo / Xbox / PlayStation button styles, matching
+8 gradient themes, Nintendo / Xbox / PlayStation button styles, matching
 sticks, vector icons and 3D buttons that tilt toward your finger.
 
 </td>
@@ -109,10 +109,10 @@ tap.
 </td>
 <td valign="top">
 
-### 🌍 9 languages
+### 🌍 11 languages
 العربية · English · 中文 · Español · Français · Deutsch · Português ·
-Русский · Türkçe. Arabic is fully right-to-left, with a calligraphic splash
-screen.
+Русский · Türkçe · Italiano · Nederlands. Arabic is fully right-to-left,
+with a calligraphic splash screen.
 
 </td>
 <td valign="top">
@@ -144,14 +144,14 @@ with a USB Bluetooth dongle (Windows has the driver built in).
 
 ## 📥 Download
 
-Get the latest APKs from the [**v9.12-rust release**](https://github.com/mdc385/Controlatron/releases/tag/v9.12-rust).
+Get the latest APKs from the [**v9.13-rust release**](https://github.com/mdc385/Controlatron/releases/tag/v9.13-rust).
 Every release ships **three signed APKs**:
 
 | APK | Native libraries | Use it on |
 | --- | --- | --- |
-| [**Controlatron-Rust-v9.12.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.12-rust/Controlatron-Rust-v9.12.apk) | `arm64-v8a` + `armeabi-v7a` + `x86_64` | Any phone or emulator — **recommended** |
-| [**Controlatron-Rust-v9.12-arm64.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.12-rust/Controlatron-Rust-v9.12-arm64.apk) | `arm64-v8a` | Modern 64-bit phones (smaller download) |
-| [**Controlatron-Rust-v9.12-armv7.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.12-rust/Controlatron-Rust-v9.12-armv7.apk) | `armeabi-v7a` | Older 32-bit phones |
+| [**Controlatron-Rust-v9.13.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.13-rust/Controlatron-Rust-v9.13.apk) | `arm64-v8a` + `armeabi-v7a` + `x86_64` | Any phone or emulator — **recommended** |
+| [**Controlatron-Rust-v9.13-arm64.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.13-rust/Controlatron-Rust-v9.13-arm64.apk) | `arm64-v8a` | Modern 64-bit phones (smaller download) |
+| [**Controlatron-Rust-v9.13-armv7.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.13-rust/Controlatron-Rust-v9.13-armv7.apk) | `armeabi-v7a` | Older 32-bit phones |
 
 Each APK is signed (v1 + v2 + v3) with the Controlatron release key and
 aligned with `zipalign -P 16`.
@@ -172,16 +172,13 @@ console-style device that accepts Bluetooth HID controllers.
 > the key ever changes again, the updater saves the new APK to Downloads and
 > offers to remove the old version.
 
-### New in v9.12
+### New in v9.13
 
-- **Faster in-app update**: the automatic background update option is removed. The in-app download uses a 128 KB buffer, buffered reading and a high-priority thread, so it is faster on a good connection.
-- **Update alert and loading ring**: a yellow `!` badge shows on the starting side of the Update row when a new release is ready, and an animated loading ring in the theme colour spins there while the app checks or downloads. The side menu Settings button also shows the yellow `!` badge.
-- **Icons**: settings tabs (Pad, Look, Feel, System), menu buttons (Settings, Pair, Help), the Update row and the Test vibration button now have small vector icons in the theme colour.
-- **Idle snooze**: after the time you choose (5 minutes by default, 1 to 30 minutes in Settings > System) with no touch and no held control, the app enters snooze: it sends a neutral report once, stops input reports, dims the screen and shows "Snooze - tap to wake". Tap to wake.
-- **Update security**: the check and download only allow HTTPS URLs on GitHub hosts (including GitHub's content CDN, also after redirects). The APK must have the Controlatron package name and a valid signer before install; a wrong file is rejected and deleted. Cleartext traffic is off in the manifest.
-- **Bluetooth security and strength**: connections are accepted only from paired (bonded) devices, the address and bond state are checked, report requests are size-limited and queues are cleared on disconnect. Reconnect and register retries are faster (250 ms reconnect, 2.5 s watchdogs).
-- **Vibration fix**: vibration uses the touch channel (works in silent mode and Do Not Disturb), handles motors without amplitude control, has a minimum length and falls back to a view haptic tick if the vibrator call fails. PC rumble uses the same path.
-- **Version 9.12-Rust, versionCode 18.**
+- **8 themes**: added **Sunset** (warm amber), **Grape** (violet) and **Carbon** (AMOLED black with a silver accent). Every theme is in the Look tab with its own colour swatch.
+- **Italian and Dutch**: the app now speaks **11 languages** — Italiano and Nederlands are in Settings → System → Language.
+- **Snooze saves screen power too**: while snoozed, the app releases the keep-screen-on flag so Android can turn the screen off by its own timeout. A tap wakes the pad and turns the screen on again.
+- **Connection diagnostics**: Settings → System → Diagnostics shows the link state, the connected PC, link time, latency, mode, report rate, reports sent, send failures and reconnects. **Share diagnostics** opens Android's share sheet with a plain-text report for support; **Reset counters** zeroes the counters.
+- **Version 9.13-Rust, versionCode 19.**
 
 Older changes are listed in [CHANGELOG.md](CHANGELOG.md).
 
@@ -214,7 +211,8 @@ Older changes are listed in [CHANGELOG.md](CHANGELOG.md).
   automatically — no need to remove and pair the phone again.
 
 ### 🎨 Look
-- 5 gradient themes with visible colour swatches.
+- 8 gradient themes with visible colour swatches: Midnight, Ocean, Sakura,
+  Forest, Daylight, Sunset, Grape and Carbon.
 - Nintendo, Xbox and PlayStation button faces and labels, with automatic or
   overridden stick style.
 - 3D menu and settings buttons with a press animation that tilts toward the
@@ -259,11 +257,15 @@ Older changes are listed in [CHANGELOG.md](CHANGELOG.md).
 </div>
 
 ### ⚙️ System
-- 9 languages with instant switching and full RTL for Arabic.
+- 11 languages with instant switching and full RTL for Arabic.
 - Keep screen on, menu side, show splash screen, replay tutorial.
 - **Snooze when idle**: off after 1–30 minutes without touch (5 minutes by
   default). The app sends a neutral report once, stops input reports, dims
-  the screen and wakes on a tap. Saves battery when you put the phone down.
+  the screen and wakes on a tap. While snoozed it also lets the screen turn
+  off by the phone's own timeout. Saves battery when you put the phone down.
+- **Diagnostics**: link state, connected PC, link time, latency, mode,
+  report rate, reports sent, send failures and reconnects, with **Share
+  diagnostics** (plain-text report for support) and **Reset counters**.
 - Device profiles: 5 slots; a slot saved while a PC is connected remembers
   that PC and loads by itself when that PC connects again. Tap a name to
   rename it, or Del to remove it.
@@ -305,7 +307,7 @@ Older changes are listed in [CHANGELOG.md](CHANGELOG.md).
 | --- | --- | --- | --- |
 | 🇸🇦 العربية (RTL) | 🇬🇧 English | 🇨🇳 中文 | 🇪🇸 Español |
 | 🇫🇷 Français | 🇩🇪 Deutsch | 🇵🇹 Português | 🇷🇺 Русский |
-| 🇹🇷 Türkçe | | | |
+| 🇹🇷 Türkçe | 🇮🇹 Italiano | 🇳🇱 Nederlands | |
 
 Arabic text is shaped and laid out right-to-left in Rust; Chinese uses
 bundled Noto Sans SC subsets, and Cyrillic uses a system font fallback.
@@ -338,7 +340,7 @@ tap the PC in the menu's **Paired PCs** list. Keep the phone and PC close.
 
 **Vibration does not work.**
 Check that **Touch haptics** is on and **Haptic strength** is high in
-Settings → Feel, then tap **Test vibration**. v9.12 uses the touch usage
+Settings → Feel, then tap **Test vibration**. v9.13 uses the touch usage
 channel and falls back to a view haptic tick on phones that block the
 vibrator call. PC rumble follows the same path.
 
@@ -358,6 +360,11 @@ apps** and **Display over other apps** for Controlatron when Android asks.
 **A button is not where I want it.**
 Open **Settings → Pad → Edit layout**, drag the control (it snaps to the
 grid), use − / + to resize it, or tap **Reset layout**.
+
+**The connection has a problem and I want to report it.**
+Open **Settings → System → Diagnostics**, tap **Share diagnostics** and send
+the text report to the developer. It lists the link state, PC name, link
+time, latency, mode, report rate and counters. No personal data is included.
 
 ---
 
@@ -398,7 +405,7 @@ grid), use − / + to resize it, or tap **Reset layout**.
 │  app/controlatron/src                                               │
 │                                                                      │
 │  lib.rs       NativeActivity loop, input routing, snooze, redraw     │
-│  config.rs    settings, 5 themes, 8 presets, cfg file                │
+│  config.rs    settings, 8 themes, 8 presets, cfg file                │
 │  geom.rs      pad geometry (Java v8.1 formulas)                      │
 │  art.rs       embedded PNG artwork                                   │
 │  text.rs      rustybuzz + fontdue: Arabic, CJK, Cyrillic, labels     │
@@ -409,7 +416,7 @@ grid), use − / + to resize it, or tap **Reset layout**.
 │  hid.rs       gamepad 7-byte report encoder + haptic JNI             │
 │  update.rs    update state shown in Settings → System                │
 │  platform.rs  fullscreen / keep screen on JNI calls                  │
-│  i18n.rs      9-language string table                                │
+│  i18n.rs      11-language string tables                              │
 └───────────────┬──────────────────────────────────────────────────────┘
                 │ JNI
 ┌───────────────▼──────────────────────────────────────────────────────┐
@@ -472,9 +479,9 @@ The script compiles the Rust crate for three ABIs, compiles the Java bridges
 with `javac` + `d8`, links resources with `aapt2`, then packs, aligns
 (`zipalign -P 16`), signs and verifies three APKs in `release/`:
 
-- `Controlatron-Rust-v9.12.apk` (universal)
-- `Controlatron-Rust-v9.12-arm64.apk`
-- `Controlatron-Rust-v9.12-armv7.apk`
+- `Controlatron-Rust-v9.13.apk` (universal)
+- `Controlatron-Rust-v9.13-arm64.apk`
+- `Controlatron-Rust-v9.13-armv7.apk`
 
 No Gradle is used.
 
@@ -488,14 +495,15 @@ These are ideas, not promises. The best next steps after phone testing:
   a compact on-phone keyboard layout.
 - **Per-game profiles** — load a preset for a game or window on the PC, not
   only for the connected PC.
-- **Connection diagnostics** — show link state, send failures and latency
-  in the menu, with a one-tap reconnect.
-- **More languages** — Italian and Dutch use the same Latin fonts and need
-  only new text rows.
-- **Battery polish** — optional auto screen-off while snoozed, and a lower
-  idle redraw rate while connected but untouched.
-- **More themes and stick caps** — the theme table is data-only; new
-  palettes are easy to add.
+- **One-tap reconnect** in the diagnostics card, and an option to keep the
+  link open while the screen is off.
+- **More stick caps and pad skins** — the artwork table is data-only; new
+  caps are easy to add.
+- **More languages** — the extra-language table only needs new text rows;
+  languages with a Latin alphabet use the same fonts.
+
+Done in recent releases: connection diagnostics, Italian and Dutch, auto
+screen-off in snooze, and three more themes (v9.13).
 
 Have a fix or an idea? Open an issue on GitHub.
 
@@ -536,5 +544,5 @@ this project belong to Mouhamed Dhia Chemkhi (Xoventic).
 ---
 
 <div align="center">
-<sub>Controlatron v9.12-rust · Made with Rust · <a href="README.ar.md">اقرأ بالعربية</a></sub>
+<sub>Controlatron v9.13-rust · Made with Rust · <a href="README.ar.md">اقرأ بالعربية</a></sub>
 </div>
