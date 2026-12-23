@@ -1,6 +1,6 @@
 # Controlatron Architecture
 
-This document describes how Controlatron v9.0 (Rust) is organized and how the
+This document describes how Controlatron v9.12 (Rust) is organized and how the
 pieces talk to each other.
 
 ## Overview
@@ -17,17 +17,20 @@ NativeActivity (android-activity crate)
           ├── ui.rs       menu drawer + 4 settings tabs
           ├── text.rs     rustybuzz shaping + fontdue rasterization
           ├── input.rs    touch ownership and hit tests
-          ├── hid.rs      7-byte report encoder
-            ├── config.rs   settings, themes, presets, cfg file
-  ├── update.rs   GitHub update state (check, download, install)
-  └── i18n.rs     9-language string table
+          ├── mouse.rs    touchpad, click buttons, wheel and cursor deltas
+          ├── hid.rs      gamepad 7-byte report encoder + haptic JNI
+          ├── config.rs   settings, 5 themes, presets, idle snooze, cfg file
+          ├── update.rs   GitHub update state shown in Settings → System
+          └── i18n.rs     9-language string table
                  │ JNI (ClassLoader)
                  ▼
           HidBridge.java (classes.dex)
              ├── BluetoothHidDevice: registerApp, connect, sendReport, rumble
+             ├── composite descriptor: gamepad ID 1 + mouse ID 2
+             └── haptic with VibrationAttributes.USAGE_TOUCH
           UpdateBridge.java (classes.dex)
-             ├── GET releases/latest, pick APK by installed ABI, download
-             └── PackageInstaller session -> UpdateActivity -> relaunch
+             ├── HTTPS GitHub check, pick APK by installed ABI, fast download
+             └── APK package + signer check -> PackageInstaller -> UpdateActivity
 ```
 
 ## Source modules (`app/controlatron/src`)
@@ -35,14 +38,15 @@ NativeActivity (android-activity crate)
 | File | Responsibility |
 | --- | --- |
 | `lib.rs` | NativeActivity entry, event loop, input routing, config load/save, redraw scheduling |
-| `config.rs` | `Config` struct, 14 themes, 16 accent presets, 8 game presets, cfg file read/write |
+| `config.rs` | `Config` struct, 5 themes, 8 game presets, idle snooze settings, layout, cfg file read/write |
 | `geom.rs` | Pad geometry: control positions and sizes, same formulas as Java v8.1 `recompute()` |
 | `art.rs` | Embedded PNG artwork (button faces, sticks, backgrounds) decoded once |
 | `text.rs` | Text rendering: Roboto for Latin, Tajawal/Aref Ruqaa for Arabic, Noto Sans SC fallback for CJK, system fallback for Cyrillic |
 | `input.rs` | Hit testing, floating sticks, deadzone snap, one finger per control |
 | `pad.rs` | Static pad layer cached in a pixmap; per-frame redraw only for changed regions and pressed controls |
-| `ui.rs` | Menu drawer, settings pages (Pad / Look / Feel / System), widgets (rows, switches, sliders, swatches, preset grid), actions |
-| `hid.rs` | Encodes the frozen 7-byte report: buttons, hat, axes with deadzone + curve, swaps |
+| `ui.rs` | Menu drawer, settings pages (Pad / Look / Feel / System), vector icons, update badge and spinner, widgets, actions |
+| `mouse.rs` | Mouse pad touch rules: one-finger cursor, clicks, two-finger scroll, wheel and report drain |
+| `hid.rs` | Encodes the frozen 7-byte gamepad report (buttons, hat, axes with deadzone + curve, swaps) and sends mouse reports and haptics |
 | `platform.rs` | Immersive fullscreen through JNI (WindowInsetsController, cutout mode, legacy fallback) |
 | `i18n.rs` | String table for Arabic, English, Chinese, Spanish, French, German, Portuguese, Russian, Turkish |
 | `update.rs` | JNI wrapper for `UpdateBridge`: update state, version, progress and APK type shown in Settings → System |
@@ -56,8 +60,8 @@ NativeActivity (android-activity crate)
 3. `ui.rs` draws the menu scrim and drawer above the pad when open; settings
    pages are drawn into the same pixmap.
 4. The pixmap is pushed to the `ANativeWindow` buffer.
-5. Frame pacing is 8 ms; redraws are requested on input, animation or config
-   change.
+5. Frame pacing is 16 ms while something moves (about 60 fps) and slower when
+   snoozed; redraws are requested on input, animation or config change.
 
 ## Text pipeline
 
@@ -75,14 +79,17 @@ NativeActivity (android-activity crate)
 
 - `app/android/com/mouha/switchpad/rust/HidBridge.java` is loaded with the
   activity's class loader (not the boot class loader).
-- It registers an SDP record for a generic gamepad:
-  - input report ID 1 (7 bytes: buttons/hat + 4 axis bytes + padding)
-  - output report ID 2 (rumble: left/right motor + duration)
-  - feature report ID 3 (device identity used by the Windows shim)
-- A sender thread enforces the chosen rate (125/250/500 Hz); urgent reports
-  (button changes) bypass the rate limit. A 1 s heartbeat keeps the link alive.
+- It registers an SDP record with one composite descriptor:
+  - gamepad input report ID 1 (7 bytes: buttons/hat + 4 axis bytes + padding)
+  - mouse input report ID 2 (4 bytes: buttons + dx + dy + wheel)
+  - output report ID 2 in the gamepad collection (rumble: left/right motor)
+  - feature report ID 3 (16-byte identity used by the Windows shim)
+- A sender thread enforces the chosen rate (125/250/500 Hz) for the gamepad;
+  mouse moves merge in the pending slot and go out at up to about 200 Hz.
+  A 1 s heartbeat keeps the link alive.
 - The bridge handles runtime permissions, discoverable mode, auto-connect to
-  bonded devices, reconnect backoff and PC rumble -> phone vibration.
+  bonded devices only, fast reconnect (250 ms retry, 2.5 s watchdogs) and PC
+  rumble -> phone vibration through the touch usage channel.
 - Rust maps pad state to report bits in `hid.rs` (same bit layout and axis
   math as the original Java v8.1 design).
 

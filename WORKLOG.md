@@ -243,3 +243,17 @@ them here. They are recorded only in `git log` and `CHANGELOG.md`.
 | **Verification** | `cargo check --manifest-path app/controlatron/Cargo.toml --target aarch64-linux-android` exit 0; `app/build.ps1` exit 0; `aapt2 dump badging release/Controlatron-Rust-v9.12.apk` shows `versionCode='18' versionName='9.12-Rust' application-label:'Controlatron' minSdkVersion:'28'`. Not tested on a phone or a PC. |
 | **Status** | `committed` (this entry's commit) |
 
+
+### E-014 — 2026-12-23 — Buffy (Freebuff/assistant)
+
+| Field | Value |
+|---|---|
+| **Edit** | E-014 |
+| **Date** | 2026-12-23 |
+| **Agent** | Buffy (Freebuff/assistant) |
+| **Type** | `docs` |
+| **Files** | `README.md`, `README.ar.md`, `docs/ARCHITECTURE.md`, `WORKLOG.md` |
+| **What changed exactly** | Rewrote both READMEs with the same 7 screenshot files and unchanged image paths, adding a contents list, updated badges (Android 9+, no root, no PC app), quick start, accurate mouse mode text (Settings > Feel, middle click, scroll speed), idle snooze, update badge/spinner/security, FAQ and troubleshooting, expanded privacy/security, updated architecture and repository layout, an ideas section, and a link to CHANGELOG for older releases. Updated `docs/ARCHITECTURE.md` to v9.12: composite gamepad+mouse HID descriptor, mouse.rs/update.rs rows, bonded-only reconnect and 16 ms frame pacing. No app code changed. GitHub repo description and topics were updated through `gh repo edit`. |
+| **Why** | Owner asked to make the GitHub page and README texts better without changing the screenshots. |
+| **Verification** | Checked that both READMEs reference the same 7 screenshot files (`pad`, `menu`, `themes`, `feel`, `languages`, `system`, `update`); no image files changed. `git diff --stat` shows only the three doc files; pushed to `master`. No app build needed (docs only). |
+| **Status** | `committed` (this entry's commit) |

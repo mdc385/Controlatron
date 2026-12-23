@@ -4,11 +4,13 @@
 
 # Controlatron
 
-**Your Android phone becomes a low-latency Bluetooth HID gamepad — drawn in Rust, owned by you.**
+**Turn your Android phone into a fast, no-root Bluetooth HID gamepad and mouse — drawn in Rust, owned by you.**
 
 [![Latest release](https://img.shields.io/badge/release-v9.12--rust-6C5CE7?style=for-the-badge&logo=github)](https://github.com/mdc385/Controlatron/releases/tag/v9.12-rust)
-[![Platform](https://img.shields.io/badge/Android-10%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white)](#-download)
+[![Platform](https://img.shields.io/badge/Android-9%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white)](#-download)
 [![Engine](https://img.shields.io/badge/engine-Rust%20%C2%B7%20tiny--skia%20%C2%B7%20rustybuzz-FF7043?style=for-the-badge&logo=rust&logoColor=white)](docs/ARCHITECTURE.md)
+[![No root](https://img.shields.io/badge/root-not%20needed-00B894?style=for-the-badge&logo=android&logoColor=white)](#-faq--troubleshooting)
+[![No PC app](https://img.shields.io/badge/PC%20app-not%20needed-0984E3?style=for-the-badge&logo=windows&logoColor=white)](#-bluetooth-hid-link)
 [![Languages](https://img.shields.io/badge/languages-9-00B894?style=for-the-badge&logo=googletranslate&logoColor=white)](#-languages)
 [![License](https://img.shields.io/badge/license-Source--Available%20%C2%B7%20No%20Resale-E17055?style=for-the-badge)](LICENSE)
 [![Owner](https://img.shields.io/badge/owner-Mouhamed%20Dhia%20Chemkhi%20%C2%B7%20Xoventic-2D3436?style=for-the-badge)](https://github.com/mdc385)
@@ -19,13 +21,30 @@
 
 ---
 
+## 📑 Contents
+
+- [Preview](#-preview)
+- [What is Controlatron?](#-what-is-controlatron)
+- [Quick start](#-quick-start)
+- [Download](#-download)
+- [Features](#-features)
+- [FAQ & troubleshooting](#-faq--troubleshooting)
+- [Privacy & security](#-privacy--security)
+- [Architecture](#-architecture)
+- [Build from source](#-build-from-source)
+- [Ideas for future releases](#-ideas-for-future-releases)
+- [License](#-license)
+- [Owner](#-owner)
+
+---
+
 ## 📸 Preview
 
 <div align="center">
 <table>
 <tr>
 <td align="center"><img src="docs/images/screenshots/pad.png" alt="Pad screen" width="420" /><br/><b>🎮 Pad</b><br/><sub>Console-style gamepad, pixel-matched to Java v8.1</sub></td>
-<td align="center"><img src="docs/images/screenshots/menu.png" alt="Side menu" width="420" /><br/><b>📂 Menu</b><br/><sub>Link status, presets and shortcuts</sub></td>
+<td align="center"><img src="docs/images/screenshots/menu.png" alt="Side menu" width="420" /><br/><b>📂 Menu</b><br/><sub>Link status, paired PCs and settings</sub></td>
 </tr>
 <tr>
 <td align="center"><img src="docs/images/screenshots/themes.png" alt="Themes" width="420" /><br/><b>🎨 Themes</b><br/><sub>5 gradient themes</sub></td>
@@ -33,7 +52,7 @@
 </tr>
 <tr>
 <td align="center"><img src="docs/images/screenshots/languages.png" alt="Language grid" width="420" /><br/><b>🌍 Languages</b><br/><sub>9 languages including full Arabic RTL</sub></td>
-<td align="center"><img src="docs/images/screenshots/system.png" alt="System tab" width="420" /><br/><b>⚙️ System</b><br/><sub>Startup, profiles, about and ownership</sub></td>
+<td align="center"><img src="docs/images/screenshots/system.png" alt="System tab" width="420" /><br/><b>⚙️ System</b><br/><sub>Startup, snooze, profiles and about</sub></td>
 </tr>
 </table>
 </div>
@@ -44,36 +63,38 @@
 
 ## ✨ What is Controlatron?
 
-Controlatron turns an Android phone into a wireless **Bluetooth HID gamepad**
-that any PC, console-style game or emulator sees as a normal controller.
-The whole interface — pad, menus, settings, text — is drawn in Rust with
-`tiny-skia` and shaped with `rustybuzz`, so there is no Java UI framework,
-no WebView and no ads. The pad is a line-for-line port of the original Java
-v8.1 design, verified against it pixel by pixel.
+Controlatron turns an Android phone into a wireless **Bluetooth HID controller
+and mouse** that a PC, laptop, Android TV or emulator sees as a normal device.
+There is **no PC program, no driver and no root** on the phone.
+
+The whole interface — pad, mouse, menus, settings and text — is drawn in Rust
+with `tiny-skia` and shaped with `rustybuzz`. There is no Java UI framework, no
+WebView, no ads, no accounts and no trackers. The pad is a line-for-line port
+of the original Java v8.1 design, checked against it pixel by pixel.
 
 <table>
 <tr>
 <td width="33%" valign="top">
 
-### 🎮 True HID gamepad
-Standard Bluetooth HID device role with report ID 1, rumble output report
-and feature report 3. 7-byte frozen layout gives the PC a real gamepad —
-no PC driver or app needed.
+### 🎮 Real HID gamepad + mouse
+One Bluetooth HID device with two collections: a gamepad (report ID 1, 7-byte
+frozen layout, rumble output, feature report 3) and a mouse (report ID 2).
+Windows, Linux, macOS and Android TV use it with no extra software.
 
 </td>
 <td width="33%" valign="top">
 
 ### ⚡ Low latency
-125 / 250 / 500 Hz report rate, 8 ms frame pacing, cached static pad layer
-and dirty-rect redraws. Stick movement is sent on change, buttons go out
-immediately.
+125 / 250 / 500 Hz report rate, 2–8 ms report pacing, cached pad layer and
+dirty-region redraws. Stick movement is sent on change, buttons go out at
+once, and mouse moves are merged and sent up to 200 times per second.
 
 </td>
 <td width="33%" valign="top">
 
 ### 🎨 Made to look good
-5 gradient themes, Nintendo / Xbox /
-PlayStation button styles, matching sticks and optional 3D button caps.
+5 gradient themes, Nintendo / Xbox / PlayStation button styles, matching
+sticks, vector icons and 3D buttons that tilt toward your finger.
 
 </td>
 </tr>
@@ -81,26 +102,25 @@ PlayStation button styles, matching sticks and optional 3D button caps.
 <td valign="top">
 
 ### 🕹️ Tuned for every game
-8 presets — Default, FPS, Racing, Casual, Fighting, Retro, MOBA,
-Platformer — change stick feel, deadzone, curve, swaps and report rate in
-one tap.
+8 presets — Default, FPS, Racing, Casual, Fighting, Retro, MOBA and
+Platformer — change stick feel, deadzone, curve, swaps and report rate in one
+tap.
 
 </td>
 <td valign="top">
 
 ### 🌍 9 languages
 العربية · English · 中文 · Español · Français · Deutsch · Português ·
-Русский · Türkçe. Arabic is fully right-to-left, with a calligraphic
-splash screen.
+Русский · Türkçe. Arabic is fully right-to-left, with a calligraphic splash
+screen.
 
 </td>
 <td valign="top">
 
-### 🔄 Automatic updates
-When a new version is published on GitHub Releases, an **Update** row
-appears in Settings → System — no pop-up interrupts play. One tap
-downloads the APK that matches the installed build (universal, arm64 or
-armv7), opens the Android installer and reopens the app after the update.
+### 🔄 Updates inside the app
+A yellow `!` badge appears when a new release is ready. One tap downloads the
+APK that matches the installed build (universal, arm64 or armv7), then opens
+the Android installer and reopens the app.
 
 </td>
 </tr>
@@ -108,51 +128,24 @@ armv7), opens the Android installer and reopens the app after the update.
 
 ---
 
+## 🚀 Quick start
+
+1. **Install** the APK for your phone from [Download](#-download).
+2. Open Controlatron and allow **Nearby devices / Bluetooth**.
+3. Tap **PAIR A PC** in the side menu.
+4. On the PC open **Bluetooth & devices → Add device** and pick **Controlatron**.
+5. That is it — the gamepad is ready. Next time it reconnects by itself.
+
+**You need:** an Android 9 (API 28) or newer phone with Bluetooth, and a PC or
+host that accepts Bluetooth HID devices. A desktop PC without Bluetooth works
+with a USB Bluetooth dongle (Windows has the driver built in).
+
+---
+
 ## 📥 Download
 
-### New in v9.12
-- **Faster in-app update**: the automatic background update option is removed. The in-app download uses a 128 KB buffer, buffered reading and a high-priority thread, so it is faster on a good connection.
-- **Update alert and loading ring**: a yellow `!` badge shows on the starting side of the Update row when a new release is ready, and an animated loading ring in the theme colour spins there while the app checks or downloads. The side menu Settings button also shows the yellow `!` badge.
-- **Icons**: settings tabs (Pad, Look, Feel, System), menu buttons (Settings, Pair, Help), the Update row and the Test vibration button now have small vector icons in the theme colour.
-- **Idle snooze**: after the time you choose (5 minutes by default, 1 to 30 minutes in Settings > System) with no touch and no held control, the app enters snooze: it sends a neutral report once, stops input reports, dims the screen and shows "Snooze - tap to wake". Tap to wake.
-- **Update security**: the check and download only allow HTTPS URLs on GitHub hosts (including GitHub's content CDN, also after redirects). The APK must have the Controlatron package name and a valid signer before install; a wrong file is rejected and deleted. Cleartext traffic is off in the manifest.
-- **Bluetooth security and strength**: connections are accepted only from paired (bonded) devices, the address and bond state are checked, report requests are size-limited and queues are cleared on disconnect. Reconnect and register retries are faster (250 ms reconnect, 2.5 s watchdogs).
-- **Vibration fix**: vibration uses the touch channel (works in silent mode and Do Not Disturb), handles motors without amplitude control, has a minimum length and falls back to a view haptic tick if the vibrator call fails. PC rumble uses the same path.
-- **Version 9.12-Rust, versionCode 18.**
-
-### New in v9.11
-- **Mouse fix**: the PC no longer moves the cursor by itself in controller mode. The HID device now has one descriptor with a gamepad collection and a mouse collection; switching modes reconnects the link without changing the descriptor. Mouse reports are coalesced and sent at up to 200 per second, with no old moves in a queue, and the cursor moves faster.
-- **Mouse mode connects as a mouse**: entering Mouse mode disconnects the controller link and reconnects it as a mouse; returning disconnects and reconnects as a controller.
-- **Cleaner side menu**: the quick settings rows are removed. Use the single Settings button for controller settings and app settings.
-- **Theme swatches are visible**: each theme row shows a bright accent ring, a theme gradient and a centre dot.
-- **Real 3D press**: 3D pad buttons and 3D UI buttons tilt toward the finger instead of always moving straight down.
-- **Aligned layout editor**: a 5 % grid is drawn, and dragged buttons snap to the grid, so controls line up cleanly.
-
-### New in v9.10
-- **Old orange icon is back**: the launcher icon is again the old white gamepad on the orange gradient plate (#FF9600 to #FF2E00). All launcher sizes, round icons and the adaptive icon are rebuilt from it.
-- **App name is now just "Controlatron"** in the launcher and app info.
-
-### New in v9.9
-- **Mouse mode fixed**: cursor moves with no extra delay (reports sent at once in order), smoother slow drags (no +-1 px jitter), and speed that matches the physical screen size.
-- **Scroll is usable again**: one wheel step per ~7 % of the screen side (was far too fast and jumped many steps per move). Scroll speed slider and Invert scroll still apply.
-- **No more phone-side lag while scrolling**: scrolling no longer redraws the whole screen on every finger move.
-
-### New in v9.8
-- **Better button press animation**: the button sinks with a fast, smooth curve and pops back with a small bounce. A soft glow ring and a thin highlight show the press clearly.
-- **Fixed the press animation background**: pressing a button no longer copies or smears the pixels behind it, so cards, gradients and dividers stay clean. The animation also uses no memory per frame now.
-
-### New in v9.7
-- **Paired PCs list** in the menu: tap a paired computer to connect at once.
-- **Send log** button on the crash card: shares the crash log with Android's share sheet.
-- **Gamepad identity**: changing the button style re-registers the pad so the PC shows the new name (Xbox, PlayStation, Switch style).
-- **Turbo buttons** for A/B/X/Y with adjustable speed.
-- **Mouse upgrades**: middle click button, scroll speed slider and invert scroll.
-- **Five profile slots**: rename a slot by tapping its name, delete it with Del.
-- **Auto update in background** toggle in Update, plus the release notes shown in the Update card.
-- Config: new keys `mouse_scroll_pct`, `mouse_invert_scroll`, `turbo_mask`, `turbo_hz`, `auto_update`.
-
 Get the latest APKs from the [**v9.12-rust release**](https://github.com/mdc385/Controlatron/releases/tag/v9.12-rust).
-Every release ships **three APKs**:
+Every release ships **three signed APKs**:
 
 | APK | Native libraries | Use it on |
 | --- | --- | --- |
@@ -171,13 +164,26 @@ console-style device that accepts Bluetooth HID controllers.
 1. Download the APK for your phone (or the universal one if unsure).
 2. Open it on the phone and allow installing from this source.
 3. Launch **Controlatron**, allow the Nearby devices / Bluetooth permission.
-4. Press **PAIR A PC**, then pair "Controlatron" from the PC's Bluetooth
+4. Press **PAIR A PC**, then pair **"Controlatron"** from the PC's Bluetooth
    settings. It reconnects automatically next time.
 
-> **Coming from v9.2 or older:** v9.12 uses a new signing key. Remove the old
-> app once, then install the new APK. Later updates work normally; if the key
-> ever changes again, the updater saves the new APK to Downloads and offers
-> to remove the old version.
+> **Coming from v9.2 or older:** v9.3 and newer use a new signing key. Remove
+> the old app once, then install the new APK. Later updates work normally; if
+> the key ever changes again, the updater saves the new APK to Downloads and
+> offers to remove the old version.
+
+### New in v9.12
+
+- **Faster in-app update**: the automatic background update option is removed. The in-app download uses a 128 KB buffer, buffered reading and a high-priority thread, so it is faster on a good connection.
+- **Update alert and loading ring**: a yellow `!` badge shows on the starting side of the Update row when a new release is ready, and an animated loading ring in the theme colour spins there while the app checks or downloads. The side menu Settings button also shows the yellow `!` badge.
+- **Icons**: settings tabs (Pad, Look, Feel, System), menu buttons (Settings, Pair, Help), the Update row and the Test vibration button now have small vector icons in the theme colour.
+- **Idle snooze**: after the time you choose (5 minutes by default, 1 to 30 minutes in Settings > System) with no touch and no held control, the app enters snooze: it sends a neutral report once, stops input reports, dims the screen and shows "Snooze - tap to wake". Tap to wake.
+- **Update security**: the check and download only allow HTTPS URLs on GitHub hosts (including GitHub's content CDN, also after redirects). The APK must have the Controlatron package name and a valid signer before install; a wrong file is rejected and deleted. Cleartext traffic is off in the manifest.
+- **Bluetooth security and strength**: connections are accepted only from paired (bonded) devices, the address and bond state are checked, report requests are size-limited and queues are cleared on disconnect. Reconnect and register retries are faster (250 ms reconnect, 2.5 s watchdogs).
+- **Vibration fix**: vibration uses the touch channel (works in silent mode and Do Not Disturb), handles motors without amplitude control, has a minimum length and falls back to a view haptic tick if the vibrator call fails. PC rumble uses the same path.
+- **Version 9.12-Rust, versionCode 18.**
+
+Older changes are listed in [CHANGELOG.md](CHANGELOG.md).
 
 ---
 
@@ -188,31 +194,31 @@ console-style device that accepts Bluetooth HID controllers.
   CAPTURE and MENU, with two analog sticks.
 - Multi-touch with one finger per control — a second finger cannot steal a
   stick or button.
-- Mobile sticks (base follows the finger inside a clamp circle) or fixed
-  sticks; adjustable travel, knob travel and deadzone snap.
-- Focus mode hides non-essential controls for a clean screen.
-- MENU button can sit on the left for right-handed or left-handed use.
+- Mobile sticks (base follows the finger inside a limit circle) or fixed
+  sticks; adjustable travel, knob travel and deadzone.
+- MENU button can sit on the left for left-handed or right-handed use.
 - Pad, stick, button and menu button sizes are adjustable.
-- **Edit layout**: drag any button on the pad to move it, select it and use
-  - / + to resize it on its own. Reset layout in one tap.
+- **Edit layout**: drag any button to move it; controls snap to a 5 % grid so
+  they line up cleanly. Select a control and use − / + to resize it alone.
+  Reset the layout in one tap.
+- Focus mode hides non-essential controls for a clean screen.
 
 ### 🖱️ Mouse mode
-- Use the phone as a standard Bluetooth HID mouse: same link, no app or
-  driver on the PC. Switch it from the side menu (**Mouse mode**) or
-  Settings → Feel.
-- One-finger drag moves the cursor, tap is left click, two-finger drag
-  scrolls, two-finger tap is right click. The big **LEFT CLICK** and
-  **RIGHT CLICK** buttons hold the buttons down.
-- Mouse speed slider 40–200 %.
-- Switching mode re-registers the Bluetooth HID link by itself; pair or
-  reconnect from the PC once.
+- Use the phone as a standard Bluetooth HID mouse on the same link, with no
+  app or driver on the PC. Turn it on in **Settings → Feel → Mouse mode**.
+- One-finger drag moves the cursor; tap is left click; two-finger drag
+  scrolls; two-finger tap is right click. Big **LEFT CLICK**, **MIDDLE CLICK**
+  and **RIGHT CLICK** buttons hold the mouse buttons down.
+- Mouse speed 40–200 %, scroll speed 20–300 %, and invert scroll.
+- Switching between mouse and controller mode reconnects the HID link
+  automatically — no need to remove and pair the phone again.
 
 ### 🎨 Look
-- 5 gradient themes.
+- 5 gradient themes with visible colour swatches.
 - Nintendo, Xbox and PlayStation button faces and labels, with automatic or
   overridden stick style.
-- 3D buttons with a pressed-down animation in the menu and settings;
-  optional 3D pad buttons (experimental).
+- 3D menu and settings buttons with a press animation that tilts toward the
+  finger; optional 3D pad buttons (experimental).
 - Adjustable button size, pad scale and UI scale.
 
 ### 🎛️ Feel
@@ -220,36 +226,25 @@ console-style device that accepts Bluetooth HID controllers.
   Turbo.
 - Invert X / Invert Y, swap A/B and X/Y, swap L/R and ZL/ZR, swap sticks.
 - Report rate: 125 Hz, 250 Hz or 500 Hz.
-- Touch haptics with strength and length, PC rumble to phone vibration, and
-  a **Test vibration** button.
+- Touch haptics with strength (20–100 %) and length (5–60 ms), PC rumble to
+  phone vibration, and a **Test vibration** button.
+- Turbo (auto-fire) for A/B/X/Y with adjustable speed.
 - 8 game presets: Default, FPS, Racing, Casual, Fighting, Retro, MOBA,
   Platformer.
 
-### 🩹 Stability
-- Crash handler: an error writes a log file, and the next start shows a
-  short card that says the app recovered and where the log is. Java errors
-  are logged the same way.
-- Bluetooth link keeps trying to reconnect after many failures (slow retry
-  every 5 s), and recovers by itself when Bluetooth is turned off and on.
-- Report sender reuses its buffers, so no memory is allocated per report.
-- Frame pacing is 60 fps for menus (was about 120 fps), so old phones run
-  cooler and the battery lasts longer.
-
 ### 🔄 Updates
-- Quiet check on each app start against the latest GitHub release; a
-  failed check never interrupts.
-- Works on Android 9 (API 28): old phones get the universal or armv7 APK,
-  and a signing-key change saves the APK to Downloads with the legacy
-  storage path on Android 9.
-- Settings → System shows **Update available** with the new version and
-  the APK type (`universal`, `arm64` or `armv7`).
-- The app detects which APK is installed now (universal, arm64-only or
-  armv7-only) and downloads the same type for the new version.
-- Download progress is shown in the row. When the file is ready, Android
-  asks you to confirm the install. After the install the app reopens by
-  itself.
-- **Check for updates** re-checks at any time; **Up to date** means you
-  have the newest release.
+- Quiet check on each app start against the latest GitHub release; a failed
+  check never interrupts play. There is no background download.
+- **Update available** shows the new version and APK type (`universal`,
+  `arm64` or `armv7`), with a yellow `!` badge and the release notes. While
+  checking or downloading, a loading ring in the theme colour spins in the
+  row.
+- The app detects which APK is installed now and downloads the same type for
+  the new version. Progress is shown in the row.
+- When the file is ready, Android asks you to confirm the install. After the
+  install the app reopens by itself.
+- **Check for updates** re-checks at any time; **Up to date** means you have
+  the newest release.
 - Before the first update the row may ask for **Install unknown apps** and
   **Display over other apps**. Android needs both: the first to start the
   install, the second to let Controlatron reopen itself after the update.
@@ -266,29 +261,44 @@ console-style device that accepts Bluetooth HID controllers.
 ### ⚙️ System
 - 9 languages with instant switching and full RTL for Arabic.
 - Keep screen on, menu side, show splash screen, replay tutorial.
-- Device profiles: a slot saved while a PC is connected remembers that PC
-  and loads by itself when that PC connects again.
-- Live statistics: reports sent, send failures, link state.
-- About: developer **Mouhamed Dhia Chemkhi**, publisher **Xoventic**,
-  version, engine and design source.
+- **Snooze when idle**: off after 1–30 minutes without touch (5 minutes by
+  default). The app sends a neutral report once, stops input reports, dims
+  the screen and wakes on a tap. Saves battery when you put the phone down.
+- Device profiles: 5 slots; a slot saved while a PC is connected remembers
+  that PC and loads by itself when that PC connects again. Tap a name to
+  rename it, or Del to remove it.
+- About: developer **Mouhamed Dhia Chemkhi**, publisher **Xoventic** and
+  version.
 
 ### 🔗 Bluetooth HID link
-- Registers as a Bluetooth HID device, becomes discoverable for pairing
-  and reconnects to the bonded PC.
-- Sends the frozen 7-byte report (same axis math, deadzone and curve as
-  the legacy native core) at the chosen rate, with a 1 s heartbeat.
+- Registers as a Bluetooth HID device, becomes discoverable for pairing and
+  reconnects to the paired PC automatically.
+- **Only paired (bonded) devices** are accepted. A non-bonded device is
+  disconnected at once, and manual connect requests are checked for a valid
+  address and bond state.
+- Sends the frozen 7-byte gamepad report (same axis math, deadzone and curve
+  as the legacy native core) at the chosen rate, with a 1 s heartbeat; mouse
+  reports use the 4-byte mouse collection.
 - Push buttons bypass the rate limit.
 - PC rumble output report drives the phone vibration motor.
 - Clear link states in the menu: starting, ready, connected, disconnected,
   Bluetooth off, permission needed, retrying.
-- **Allow Bluetooth permission** button in the side menu when Android
-  blocks the Nearby devices prompt; after two denials it opens the app
-  settings page.
+- Fast reconnect: 250 ms retry after a drop and 2.5 s watchdogs; the app also
+  recovers by itself when Bluetooth is turned off and on.
+- **Allow Bluetooth permission** button in the side menu when Android blocks
+  the Nearby devices prompt; after two denials it opens the app settings page.
 - **PC has no Bluetooth?** button in the side menu opens a help card: use a
-  cheap USB Bluetooth dongle (Windows has the driver built in, no software
-  needed), then pair Controlatron from Windows Bluetooth settings.
-- No app or driver on the PC: Windows, Android TV, phones and consoles see
-  Controlatron as a standard Bluetooth HID gamepad.
+  USB Bluetooth dongle (Windows has the driver built in, no software needed),
+  then pair Controlatron from Windows Bluetooth settings.
+
+### 🩹 Stability and performance
+- Crash handler: an error writes a log file, and the next start shows a
+  short card that says the app recovered and where the log is. Java errors
+  are logged the same way; the card can share the log with Android's share
+  sheet.
+- Report sender reuses its buffers, so no memory is allocated per report.
+- Frame pacing is 60 fps for menus (about 120 fps before) and slower when
+  snoozed, so old phones run cooler and the battery lasts longer.
 
 ### 🌍 Languages
 | | | | |
@@ -302,6 +312,84 @@ bundled Noto Sans SC subsets, and Cyrillic uses a system font fallback.
 
 ---
 
+## ❓ FAQ & troubleshooting
+
+**The PC does not see "Controlatron".**
+Tap **PAIR A PC** on the phone so it becomes discoverable. On Windows open
+**Settings → Bluetooth & devices → Add device → Bluetooth** and choose
+**Controlatron**. For a desktop without Bluetooth, plug in a USB Bluetooth
+dongle first.
+
+**The cursor moves by itself on the PC.**
+This was fixed in v9.11 with one composite HID descriptor. If an old pairing
+still shows the problem, remove **Controlatron** from the PC's Bluetooth
+settings and pair it again (Windows keeps the old descriptor for a device
+that is already paired).
+
+**The mouse is not smooth or feels slow.**
+Raise **Mouse speed** or **Scroll speed** in Settings → Feel. Keep the phone
+within a few metres of the PC and avoid USB 3 hubs near the dongle, which can
+add Bluetooth noise.
+
+**The connection drops or does not come back.**
+The app retries automatically every 250 ms and re-registers the HID device
+after repeated failures. Turn Bluetooth off and on if the link is stuck, or
+tap the PC in the menu's **Paired PCs** list. Keep the phone and PC close.
+
+**Vibration does not work.**
+Check that **Touch haptics** is on and **Haptic strength** is high in
+Settings → Feel, then tap **Test vibration**. v9.12 uses the touch usage
+channel and falls back to a view haptic tick on phones that block the
+vibrator call. PC rumble follows the same path.
+
+**The app looks frozen after a while.**
+That is **Idle snooze**. Tap the screen to wake it. Change the time or turn
+it off in Settings → System.
+
+**"Update needs a fresh install".**
+The new release uses a different signing key. The APK is in Downloads; tap
+the row, confirm the removal of the old app, then install the new APK from
+Downloads.
+
+**The update fails or stays at 0 %.**
+Check the internet connection and tap the row again. Allow **Install unknown
+apps** and **Display over other apps** for Controlatron when Android asks.
+
+**A button is not where I want it.**
+Open **Settings → Pad → Edit layout**, drag the control (it snaps to the
+grid), use − / + to resize it, or tap **Reset layout**.
+
+---
+
+## 🔐 Privacy & security
+
+- **Network only for updates.** The app contacts `api.github.com` over HTTPS
+  to read the latest release and downloads the APK from GitHub over HTTPS.
+  There is no other network code. Cleartext traffic is disabled in the
+  manifest.
+- **Strict update URLs.** The check and download accept only HTTPS URLs on
+  GitHub hosts (`github.com`, `api.github.com` and GitHub's content CDN),
+  checked before the request and again after every redirect.
+- **APK verification.** The downloaded file must have the Controlatron
+  package name and a valid signer before it is handed to Android's
+  `PackageInstaller`. A wrong package or a file without a valid signer is
+  rejected and deleted. Android also verifies the signature at install time.
+- **Safe Bluetooth link.** The HID device accepts only paired (bonded)
+  devices and disconnects anything else at once. Report requests from the PC
+  are limited in size and only the identity feature report is answered.
+- **No accounts, ads, analytics or trackers.**
+- **Local settings.** Settings are saved in the app's private data folder
+  (`controlatron-rust.cfg`).
+- **Installer and reopen permissions.** `REQUEST_INSTALL_PACKAGES` is used
+  only to hand the downloaded official update to Android's installer (Android
+  always asks you to confirm). `SYSTEM_ALERT_WINDOW` ("Display over other
+  apps") is used only so Android allows Controlatron to reopen itself after
+  the update; the app does not draw overlays.
+- **No secrets in the repository.** Keystores, passwords and personal paths
+  are excluded; see [SECURITY.md](SECURITY.md).
+
+---
+
 ## 🏗️ Architecture
 
 ```text
@@ -309,24 +397,28 @@ bundled Noto Sans SC subsets, and Cyrillic uses a system font fallback.
 │                      Controlatron app (Rust)                         │
 │  app/controlatron/src                                               │
 │                                                                      │
-│  lib.rs       NativeActivity loop, input routing, redraw             │
-│  config.rs    settings, 5 themes, presets, cfg file                 │
+│  lib.rs       NativeActivity loop, input routing, snooze, redraw     │
+│  config.rs    settings, 5 themes, 8 presets, cfg file                │
 │  geom.rs      pad geometry (Java v8.1 formulas)                      │
 │  art.rs       embedded PNG artwork                                   │
 │  text.rs      rustybuzz + fontdue: Arabic, CJK, Cyrillic, labels     │
-│  input.rs     hit tests, sticks, finger ownership                    │
+│  input.rs     hit tests, sticks, finger ownership, press offset      │
 │  pad.rs       cached static pad layer + dynamic overlay              │
-│  ui.rs        side menu, 4 settings tabs, widgets                     │
-│  hid.rs       7-byte HID report encoder (deadzone, curve)            │
-│  platform.rs  fullscreen / immersive JNI calls                       │
+│  mouse.rs     touchpad, buttons, wheel and cursor deltas             │
+│  ui.rs        side menu, 4 settings tabs, vector icons, spinner      │
+│  hid.rs       gamepad 7-byte report encoder + haptic JNI             │
+│  update.rs    update state shown in Settings → System                │
+│  platform.rs  fullscreen / keep screen on JNI calls                  │
 │  i18n.rs      9-language string table                                │
 └───────────────┬──────────────────────────────────────────────────────┘
                 │ JNI
 ┌───────────────▼──────────────────────────────────────────────────────┐
-│  HidBridge.java  (compiled to classes.dex)                           │
-│  BluetoothHidDevice registration · sender thread · rumble · pairing  │
+│  HidBridge.java   BluetoothHidDevice · sender thread · rumble        │
+│                   composite descriptor: gamepad ID 1 + mouse ID 2    │
+│  UpdateBridge.java  GitHub check/download · APK check · installer    │
+│  UpdateActivity.java  install result receiver · relaunch             │
 └───────────────┬──────────────────────────────────────────────────────┘
-                │ Bluetooth HID (report ID 1, 7 bytes)
+                │ Bluetooth HID (report 1: 7 bytes, report 2: 4 bytes)
              PC / game
 ```
 
@@ -337,7 +429,7 @@ Controlatron/
 ├── app/                       Android app (Rust)
 │   ├── AndroidManifest.xml
 │   ├── build.ps1              builds universal + arm64 + armv7 APKs
-│   ├── android/…/HidBridge.java   Bluetooth HID JNI bridge
+│   ├── android/…/             HidBridge.java, UpdateBridge.java, UpdateActivity.java
 │   └── controlatron/          Rust crate (src/, Cargo.toml)
 ├── res/                       shared Android resources (icons, fonts, sounds)
 ├── assets/                    shared assets (Roboto, Aref Ruqaa, icon art)
@@ -376,10 +468,9 @@ $env:SWITCHPAD_KS_PASS = '<keystore password>'
 powershell -NoProfile -ExecutionPolicy Bypass -File app\build.ps1
 ```
 
-The script compiles the Rust crate for three ABIs, compiles
-`HidBridge.java` with `javac` + `d8`, links resources with `aapt2`, then
-packs, aligns (`zipalign -P 16`), signs and verifies three APKs in
-`release/`:
+The script compiles the Rust crate for three ABIs, compiles the Java bridges
+with `javac` + `d8`, links resources with `aapt2`, then packs, aligns
+(`zipalign -P 16`), signs and verifies three APKs in `release/`:
 
 - `Controlatron-Rust-v9.12.apk` (universal)
 - `Controlatron-Rust-v9.12-arm64.apk`
@@ -389,21 +480,24 @@ No Gradle is used.
 
 ---
 
-## 🔐 Privacy and security
+## 🗺️ Ideas for future releases
 
-- **Network only for updates.** The app contacts `api.github.com` to read
-  the latest release and downloads the official APK from `github.com`.
-  It has no other network code.
-- **No accounts, ads, analytics or trackers.**
-- **Local settings.** Settings are saved in the app's private data folder
-  (`controlatron-rust.cfg`).
-- **Android installer and reopen permissions.** `REQUEST_INSTALL_PACKAGES` is
-  used only to hand the downloaded official update to Android's installer
-  (Android always asks you to confirm). `SYSTEM_ALERT_WINDOW` ("Display over
-  other apps") is used only so Android allows Controlatron to reopen itself
-  after the update; the app does not draw overlays.
-- **No secrets in the repository.** Keystores, passwords and personal paths
-  are excluded; see [SECURITY.md](SECURITY.md).
+These are ideas, not promises. The best next steps after phone testing:
+
+- **Keyboard mode** — a third HID collection for typing and media keys, with
+  a compact on-phone keyboard layout.
+- **Per-game profiles** — load a preset for a game or window on the PC, not
+  only for the connected PC.
+- **Connection diagnostics** — show link state, send failures and latency
+  in the menu, with a one-tap reconnect.
+- **More languages** — Italian and Dutch use the same Latin fonts and need
+  only new text rows.
+- **Battery polish** — optional auto screen-off while snoozed, and a lower
+  idle redraw rate while connected but untouched.
+- **More themes and stick caps** — the theme table is data-only; new
+  palettes are easy to add.
+
+Have a fix or an idea? Open an issue on GitHub.
 
 ---
 
