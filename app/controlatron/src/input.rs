@@ -17,6 +17,9 @@ pub struct Input {
     pub st_base_y: [f32; 2],
     pub st_knob_x: [f32; 2],
     pub st_knob_y: [f32; 2],
+    /// Where the finger touched each button, relative to its centre
+    /// (-1..1 on each axis). Used by the directional 3D press.
+    pub press_off: [[f32; 2]; N_CTL],
 }
 
 fn stick_id(s: usize) -> i32 {
@@ -37,6 +40,7 @@ impl Input {
             st_base_y: [0.0; 2],
             st_knob_x: [0.0; 2],
             st_knob_y: [0.0; 2],
+            press_off: [[0.0; 2]; N_CTL],
         }
     }
 
@@ -55,6 +59,7 @@ impl Input {
     pub fn release_all(&mut self, g: &Geometry) {
         self.clear_pointers(g);
         self.pressed = [false; N_CTL];
+        self.press_off = [[0.0; 2]; N_CTL];
         self.lx = 0.0;
         self.ly = 0.0;
         self.rx = 0.0;
@@ -83,6 +88,7 @@ impl Input {
             }
         } else if ctl > 0 && (ctl as usize) < N_CTL {
             self.pressed[ctl as usize] = false;
+            self.press_off[ctl as usize] = [0.0, 0.0];
         }
     }
 
@@ -258,6 +264,16 @@ pub fn handle_motion(
             input.pointer_control[pid_u] = control;
             if control > 0 && (control as usize) < N_CTL {
                 input.pressed[control as usize] = true;
+                let p = g.pc[control as usize];
+                let r = p[2].max(1.0);
+                let mut ox = (x - p[0]) / r;
+                let mut oy = (y - p[1]) / r;
+                let l = (ox * ox + oy * oy).sqrt();
+                if l > 1.0 {
+                    ox /= l;
+                    oy /= l;
+                }
+                input.press_off[control as usize] = [ox, oy];
             }
             (true, false)
         }
@@ -290,6 +306,7 @@ pub fn handle_motion(
                 }
             } else if ctl > 0 && (ctl as usize) < N_CTL {
                 input.pressed[ctl as usize] = false;
+                input.press_off[ctl as usize] = [0.0, 0.0];
             }
             (true, false)
         }

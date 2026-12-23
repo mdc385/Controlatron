@@ -423,9 +423,9 @@ impl Mouse {
                     self.last_y = y;
                     self.moved += (dx * dx + dy * dy).sqrt();
                     // Cursor speed relative to the physical screen size:
-                    // about 1.6 px per touch px on a 1080 px screen, slower
+                    // about 2.4 px per touch px on a 1080 px screen, slower
                     // on small phones and faster on big ones.
-                    let sens = mm * 0.0015 * cfg.mouse_sens_pct as f32 / 100.0;
+                    let sens = mm * 0.0022 * cfg.mouse_sens_pct as f32 / 100.0;
                     self.ax += dx * sens;
                     self.ay += dy * sens;
                     return (false, false);

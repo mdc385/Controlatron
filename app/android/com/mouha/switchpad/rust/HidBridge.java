@@ -50,6 +50,7 @@ public final class HidBridge {
     private static final int STATE_ERROR = 9;
 
     private static final int REPORT_ID = 1;
+    private static final int REPORT_ID_MOUSE = 2;
     private static final int OUTPUT_REPORT_ID = 2;
     private static final int FEATURE_REPORT_ID = 3;
     private static final String FEATURE_MAGIC = "CTRLTRONv1RUMBLE";
@@ -84,12 +85,14 @@ public final class HidBridge {
         0x75, 0x08,
         (byte) 0x95, 0x10,
         (byte) 0xB1, 0x02,
-        (byte) 0xC0
-    };
-
-    /* Report ID 1, 4 bytes: buttons, X, Y, wheel. */
-    private static final byte[] MOUSE_DESCRIPTOR = new byte[] {
-        0x05, 0x01, 0x09, 0x02, (byte) 0xA1, 0x01, (byte) 0x85, 0x01,
+        (byte) 0xC0,
+        /* Mouse collection, input report 2: buttons, X, Y, wheel.
+           Both collections live in one descriptor, so the PC never has to
+           read a different HID descriptor when the app switches between
+           gamepad and mouse. That stops Windows from keeping the mouse
+           driver on a gamepad link (cursor moving by itself). */
+        0x05, 0x01, 0x09, 0x02, (byte) 0xA1, 0x01,
+        (byte) 0x85, REPORT_ID_MOUSE,
         0x09, 0x01, (byte) 0xA1, 0x00,
         0x05, 0x09, 0x19, 0x01, 0x29, 0x03, 0x15, 0x00, 0x25, 0x01,
         0x75, 0x01, (byte) 0x95, 0x03, (byte) 0x81, 0x02,
@@ -101,6 +104,7 @@ public final class HidBridge {
         (byte) 0xC0,
         (byte) 0xC0
     };
+
 
     private static Activity activity;
     private static Handler handler;
@@ -346,7 +350,38 @@ public final class HidBridge {
         int len = Math.min(MAX_REPORT, data.length);
         if (len < 1) return;
         synchronized (sendLock) {
-            if (urgent) {
+            if (len == 4) {
+                /* Mouse report: keep only the newest one. Motion deltas and
+                   wheel steps of a waiting report are added together, so
+                   the PC never gets a queue of old mouse moves (lag). */
+                if (pendingReady && pendingLen == 4) {
+                    if (pending[0] == data[0]) {
+                        int dx = (byte) pending[1] + (byte) data[1];
+                        int dy = (byte) pending[2] + (byte) data[2];
+                        int wh = (byte) pending[3] + (byte) data[3];
+                        pending[1] = (byte) Math.max(-127, Math.min(127, dx));
+                        pending[2] = (byte) Math.max(-127, Math.min(127, dy));
+                        pending[3] = (byte) Math.max(-127, Math.min(127, wh));
+                    } else {
+                        /* Button change: keep the older state first so a
+                           click (down then up) is never merged away. */
+                        if (qCount == QCAP) {
+                            qHead = (qHead + 1) % QCAP;
+                        } else {
+                            qCount++;
+                        }
+                        int qi = (qHead + qCount - 1) % QCAP;
+                        System.arraycopy(pending, 0, eventQ[qi], 0, 4);
+                        eventLen[qi] = 4;
+                        System.arraycopy(data, 0, pending, 0, 4);
+                    }
+                } else {
+                    System.arraycopy(data, 0, pending, 0, 4);
+                    pendingLen = 4;
+                    pendingReady = true;
+                }
+                pendingUrgent = true;
+            } else if (urgent) {
                 if (qCount == QCAP) {
                     qHead = (qHead + 1) % QCAP;
                 } else {
@@ -365,7 +400,10 @@ public final class HidBridge {
         }
     }
 
-    /** 0 = gamepad, 1 = mouse. Re-registers the Bluetooth HID device. */
+    /** 0 = gamepad, 1 = mouse. The descriptor has both collections, so the
+        PC keeps the same HID device. The link is disconnected and connected
+        again: the PC leaves the controller session and starts a mouse one
+        (or the reverse) with no descriptor change. */
     public static void setMode(int mode) {
         final int m = mode == 1 ? 1 : 0;
         Handler h = handler;
@@ -374,21 +412,28 @@ public final class HidBridge {
             @Override public void run() {
                 if (destroyed || m == hidMode) return;
                 hidMode = m;
+                synchronized (sendLock) {
+                    qHead = 0;
+                    qCount = 0;
+                    pendingReady = false;
+                    pendingLen = 0;
+                    pendingUrgent = false;
+                }
+                lastSendNs = 0;
+                autoConnectEnabled = true;
+                skipSavedHost = false;
+                connectFails = 0;
                 BluetoothHidDevice hd = hid;
-                host = null;
-                hostName = "";
-                sendHid = null;
-                sendHost = null;
-                registered = false;
-                initStarted = false;
-                if (hd != null) {
-                    try { hd.unregisterApp(); } catch (Throwable ignored) { }
+                BluetoothDevice cur = host;
+                if (cur != null && hd != null) {
+                    try {
+                        if (prefs != null) prefs.edit().putString("host", cur.getAddress()).apply();
+                    } catch (Throwable ignored) { }
+                    try { hd.disconnect(cur); } catch (Throwable ignored) { }
+                    /* The DISCONNECTED callback reconnects to the saved PC. */
+                } else if (registered && host == null) {
+                    autoConnect();
                 }
-                if (state != STATE_BT_OFF && state != STATE_PERMISSION
-                        && state != STATE_NO_ADAPTER) {
-                    state = STATE_REGISTERING;
-                }
-                scheduleReRegister();
             }
         });
     }
@@ -727,7 +772,6 @@ public final class HidBridge {
     }
 
     private static String productName() {
-        if (hidMode == 1) return "Controlatron Mouse";
         if (buttonStyle == 1) return "Xbox Wireless Controller";
         if (buttonStyle == 2) return "DualSense Wireless Controller";
         return "Nintendo Switch Pro Controller";
@@ -737,12 +781,10 @@ public final class HidBridge {
         final BluetoothHidDevice h = hid;
         if (h == null || destroyed) return;
         try {
-            boolean mouse = hidMode == 1;
             BluetoothHidDeviceAppSdpSettings sdp = new BluetoothHidDeviceAppSdpSettings(
                 padName, productName(), "xoventic",
-                mouse ? BluetoothHidDevice.SUBCLASS1_MOUSE
-                        : BluetoothHidDevice.SUBCLASS2_GAMEPAD,
-                mouse ? MOUSE_DESCRIPTOR : DESCRIPTOR);
+                BluetoothHidDevice.SUBCLASS2_GAMEPAD,
+                DESCRIPTOR);
             Executor executor = new Executor() {
                 @Override public void execute(Runnable command) { handler.post(command); }
             };
@@ -1062,9 +1104,16 @@ public final class HidBridge {
                             continue;
                         }
                         boolean urgent;
-                        synchronized (sendLock) { urgent = pendingUrgent || qCount > 0; }
-                        long minNs = rateMs * 1000000L;
-                        long waitNs = urgent ? 0 : minNs - (System.nanoTime() - lastSendNs);
+                        boolean mouseNext;
+                        synchronized (sendLock) {
+                            mouseNext = qCount == 0 && pendingReady && pendingLen == 4;
+                            urgent = pendingUrgent || qCount > 0;
+                        }
+                        /* Mouse moves: at most about 200 reports per second;
+                           newer moves wait in the pending slot and merge. */
+                        long minNs = mouseNext ? 5000000L : rateMs * 1000000L;
+                        long waitNs = (urgent && !mouseNext)
+                                ? 0 : minNs - (System.nanoTime() - lastSendNs);
                         if (waitNs > 0) {
                             LockSupport.parkNanos(waitNs);
                             if (!senderRunning) return;
@@ -1087,20 +1136,26 @@ public final class HidBridge {
                             }
                         }
                         if (!have) continue;
+                        /* Never send a report for the other mode. */
+                        if ((sendLen == 4 && hidMode != 1) || (sendLen == 7 && hidMode != 0)) {
+                            continue;
+                        }
                         boolean ok;
                         try {
                             byte[] out;
+                            int rid = REPORT_ID;
                             if (sendLen == 7) {
                                 System.arraycopy(sending, 0, out7, 0, 7);
                                 out = out7;
                             } else if (sendLen == 4) {
                                 System.arraycopy(sending, 0, out4, 0, 4);
                                 out = out4;
+                                rid = REPORT_ID_MOUSE;
                             } else {
                                 out = new byte[sendLen];
                                 System.arraycopy(sending, 0, out, 0, sendLen);
                             }
-                            ok = h.sendReport(d, REPORT_ID, out);
+                            ok = h.sendReport(d, rid, out);
                         } catch (Throwable t) { ok = false; }
                         if (ok) {
                             consecFail = 0;

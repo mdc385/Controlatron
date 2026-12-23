@@ -214,3 +214,17 @@ them here. They are recorded only in `git log` and `CHANGELOG.md`.
 | **Why** | Owner asked to remove the current icon, put back the old orange icon and show only the name Controlatron. |
 | **Verification** | `python tools/make-icons.py` exit 0; previews of legacy, adaptive round and round mipmap checked by eye; `app/build.ps1` exit 0; `aapt2 dump badging release/Controlatron-Rust-v9.10.apk` shows `application-label:'Controlatron'`, `versionCode='16'`, `versionName='9.10-Rust'`, `minSdkVersion:'28'`. Not tested on a device. |
 | **Status** | `committed` (this entry's commit) |
+
+### E-012 — 2026-12-23 — Buffy (Freebuff/assistant)
+
+| Field | Value |
+|---|---|
+| **Edit** | E-012 |
+| **Date** | 2026-12-23 |
+| **Agent** | Buffy (Freebuff/assistant) |
+| **Type** | `fix` |
+| **Files** | `app/android/com/mouha/switchpad/rust/HidBridge.java`, `app/controlatron/src/mouse.rs`, `input.rs`, `pad.rs`, `ui.rs`, `lib.rs`, `AndroidManifest.xml` (9.11-Rust, versionCode 17), `app/build.ps1`, `CHANGELOG.md`, `README.md`, `README.ar.md`, `SECURITY.md`, `WORKLOG.md` |
+| **What changed exactly** | HID descriptor now has both gamepad collection (report 1, unchanged 7-byte layout) and mouse collection (report 2, 4 bytes) so the PC never sees a different descriptor; `setMode` no longer unregisters, it clears queues, saves the host, disconnects and reconnects in the new mode; sender drops 4-byte reports in gamepad mode and 7-byte reports in mouse mode, merges waiting mouse reports (deltas and wheel summed, button changes queued in order) and limits mouse reports to 5 ms spacing. Mouse sensitivity 0.0015 -> 0.0022. Side menu quick rows (Pad, App) removed. Theme rows draw accent ring 3 dp, brighter gradient and centre dot. Input stores `press_off` per button; pad 3D buttons and UI `PressAnim` tilt toward the finger. Layout editor draws a 5 % grid and snaps dragged control centres to it, offsets clamp +/-1000. |
+| **Why** | Owner reported: cursor moves by itself on the PC in controller mode, mouse lag, requested disconnect/reconnect when switching to mouse and back, simpler side menu, visible theme colours, realistic 3D press, aligned layout editor. |
+| **Verification** | `cargo check --manifest-path app/controlatron/Cargo.toml --target aarch64-linux-android` exit 0; `app/build.ps1` exit 0; `aapt2 dump badging release/Controlatron-Rust-v9.11.apk` shows `versionCode='17' versionName='9.11-Rust' application-label:'Controlatron' minSdkVersion:'28'`. Not tested on a device or a PC. |
+| **Status** | `committed` (this entry's commit) |

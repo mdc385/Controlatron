@@ -186,6 +186,8 @@ struct PressAnim {
     dur: Duration,
     /// Pop-up easing: goes a little past the resting point and settles back.
     overshoot: bool,
+    /// Press direction on each axis (-1..1): the face tilts toward the finger.
+    dir: [f32; 2],
 }
 
 impl PressAnim {
@@ -1152,14 +1154,23 @@ impl<'a> B<'a> {
             let cy = ty + row_h / 2.0;
             let name = self.theme_name(i);
             let name_size = self.dp(14.5);
+            // Visible theme swatch: bright accent ring, diagonal theme
+            // gradient and a centre dot in the accent colour.
             self.ws.push(W::GradCircle {
                 cx,
                 cy,
                 r,
-                c1: THEME_BG[i],
-                c2: THEME_BG2[i],
-                ring: THEME_ACCENT[i],
-                ring_w: 0.0,
+                c1: blend(THEME_BG[i], THEME_ACCENT[i], 0.18),
+                c2: THEME_ACCENT[i],
+                ring: blend(THEME_ACCENT[i], 0xFFFFFFFF, 0.35),
+                ring_w: self.dp(3.0),
+            });
+            self.ws.push(W::Circle {
+                cx,
+                cy,
+                r: r * 0.30,
+                fill: Some(if light_surface(THEME_BG[i]) { THEME_BG[i] } else { 0xFFFFFFFF }),
+                border: None,
             });
             let color = blend(text_col, self.pal.bg, if on { 0.0 } else { 0.12 });
             let check_color = self.pal.accent;
@@ -1660,35 +1671,9 @@ fn build_menu(b: &mut B) {
         b.y += b.dp(10.0);
     }
 
-    // Pad section.
-    b.section(&b.t("Pad", "اليد"));
-    let (start, card_top) = b.card_begin();
-    let mode_lbl = b.t("Mouse mode", "وضع الماوس");
-    let mode_val = if b.cfg.mouse_mode { b.t("Mouse", "الماوس") } else { b.t("Gamepad", "يد التحكم") };
-    b.nav_row(&mode_lbl, &mode_val, Action::ToggleMouse, true, false);
-    let theme_val = b.theme_name(b.cfg.theme);
-    b.nav_row(&b.t("Theme", "السمة"), &theme_val, Action::OpenSettings(1), false, true);
-    let style_val = b.button_style_name(b.cfg.button_style);
-    b.nav_row(&b.t("Button style", "شكل الأزرار"), &style_val, Action::OpenSettings(1), false, true);
-    let stick_val = b.t("Stick mode", "نمط العصا");
-    let mode_val = if b.cfg.floating_stick { b.t("Mobile", "متحرك") } else { b.t("Fixed", "ثابت") };
-    b.nav_row(&stick_val, &mode_val, Action::OpenSettings(2), false, true);
-    b.card_end(start, card_top);
-
-    // App section.
-    b.section(&b.t("App", "التطبيق"));
-    let (start, card_top) = b.card_begin();
-    let lang_val = i18n::LANG_NAMES[b.cfg.lang()].to_string();
-    b.nav_row(&b.t("Language", "اللغة"), &lang_val, Action::OpenSettings(3), true, true);
-    let dev_count = b.devices.iter().filter(|d| !d.trim().is_empty()).count();
-    let dp_val = format!("{} / 3", dev_count);
-    let dp_lbl = b.t("Device profiles", "ملفات الأجهزة");
-    b.nav_row(&dp_lbl, &dp_val, Action::OpenSettings(3), false, true);
-    b.card_end(start, card_top);
-
     b.y += b.dp(14.0);
     let foot_size = b.dp(11.0);
-    let foot = "Controlatron 9.10-Rust".to_string();
+    let foot = "Controlatron 9.11-Rust".to_string();
     b.text_at(
         b.x + b.cw / 2.0,
         b.y + foot_size,
@@ -2007,7 +1992,7 @@ fn build_settings(b: &mut B, tab: usize) {
             let pub_lbl = b.t("Publisher", "الناشر");
             b.info_row(&pub_lbl, "Xoventic", false);
             let ver = b.t("Version", "الإصدار");
-            b.info_row(&ver, "9.10-Rust", false);
+            b.info_row(&ver, "9.11-Rust", false);
             b.card_end(start, top);
 
             b.section(&b.t("Reset", "إعادة الضبط"));
@@ -2488,15 +2473,28 @@ impl Ui {
                 MotionAction::Move => {
                     if let Some((dpid, id, lx, ly)) = self.layout_drag {
                         if dpid == pid {
-                            let mm = self.w.min(self.h) * (cfg.ui_scale_pct as f32 / 100.0);
+                            let screen_mm = self.w.min(self.h);
+                            let mm = screen_mm * (cfg.ui_scale_pct as f32 / 100.0);
                             if mm > 1.0 {
+                                // Aligned grid: snap the control centre to
+                                // the nearest grid point (5 % of the screen)
+                                // so controls line up cleanly, never randomly.
+                                let step = (screen_mm * 0.05).max(1.0);
                                 let cur = cfg.layout[id as usize - 1];
-                                let ndx = (cur[0] as f32 + (x - lx) / mm * 1000.0)
+                                let mut base_cfg = *cfg;
+                                base_cfg.layout = [[0, 0, 100]; 20];
+                                let gb = Geometry::new(self.w, self.h, &base_cfg);
+                                let base = gb.pc[id as usize];
+                                let want_x = base[0] + cur[0] as f32 / 1000.0 * mm + (x - lx);
+                                let want_y = base[1] + cur[1] as f32 / 1000.0 * mm + (y - ly);
+                                let snap_x = (want_x / step).round() * step;
+                                let snap_y = (want_y / step).round() * step;
+                                let ndx = ((snap_x - base[0]) / mm * 1000.0)
                                     .round()
-                                    .clamp(-450.0, 450.0) as i16;
-                                let ndy = (cur[1] as f32 + (y - ly) / mm * 1000.0)
+                                    .clamp(-1000.0, 1000.0) as i16;
+                                let ndy = ((snap_y - base[1]) / mm * 1000.0)
                                     .round()
-                                    .clamp(-450.0, 450.0) as i16;
+                                    .clamp(-1000.0, 1000.0) as i16;
                                 if ndx != cur[0] || ndy != cur[1] {
                                     cfg.layout[id as usize - 1][0] = ndx;
                                     cfg.layout[id as usize - 1][1] = ndy;
@@ -2541,7 +2539,7 @@ impl Ui {
                     Some((hidx, Hot { rect, hit: Hit::Click(a), .. })) => {
                         let btn = self.hit_btns.get(hidx).copied().flatten();
                         if let Some(bi) = btn {
-                            self.begin_press(bi);
+                            self.begin_press(bi, x, y);
                         }
                         self.down_hit = Some((rect, a, pid, btn));
                         if let Some(area) = self.content_area {
@@ -2663,9 +2661,14 @@ impl Ui {
         None
     }
 
-    /// Starts the slide-down animation of the 3D button under the finger.
-    fn begin_press(&mut self, btn: usize) {
+    /// Starts the press animation of the 3D button under the finger.
+    /// The face tilts toward the touch point, like a real 3D button.
+    fn begin_press(&mut self, btn: usize, x: f32, y: f32) {
         let rect = self.btn_rect(btn);
+        let cx = rect.x + rect.w * 0.5;
+        let cy = rect.y + rect.h * 0.5;
+        let dx = ((x - cx) / (rect.w * 0.5).max(1.0)).clamp(-1.0, 1.0);
+        let dy = ((y - cy) / (rect.h * 0.5).max(1.0)).clamp(-1.0, 1.0);
         self.press = Some(PressAnim {
             btn,
             rect,
@@ -2674,6 +2677,7 @@ impl Ui {
             to: 1.0,
             dur: Duration::from_millis(90),
             overshoot: false,
+            dir: [dx, dy],
         });
     }
 
@@ -2689,6 +2693,7 @@ impl Ui {
                     to: 0.0,
                     dur: Duration::from_millis(150),
                     overshoot: true,
+                    dir: p.dir,
                 });
             }
         }
@@ -2742,7 +2747,11 @@ impl Ui {
         };
         let r = RectF::new(btn.rect.x + ox, btn.rect.y + oy, btn.rect.w, btn.rect.h);
         let rad = btn.radius.min(r.w.min(r.h) / 2.0);
-        let off = btn.depth * v;
+        // Tilt toward the finger on both axes; a centre touch sinks down a
+        // little so every press still shows clear feedback.
+        let vv = v.clamp(-0.18, 1.15);
+        let off_x = btn.depth * p.dir[0] * 0.70 * vv;
+        let off_y = btn.depth * (p.dir[1] * 0.70 + 0.22) * vv;
 
         let Some(mask) = clip_mask(frame, clip) else { return };
 
@@ -2782,7 +2791,7 @@ impl Ui {
             frame.fill_path(&path, &lp, tiny_skia::FillRule::Winding, Transform::identity(), Some(&mask));
         }
         let face = blend(btn.face, 0xFF000000, 0.10 * v.max(0.0));
-        let face_rect = RectF::new(r.x, r.y + off, r.w, r.h);
+        let face_rect = RectF::new(r.x + off_x, r.y + off_y, r.w, r.h);
         draw_btn_face(frame, face_rect, [rad; 4], face, Some(&mask));
         // Thin top highlight so the sunk face still reads as a button.
         if v.max(0.0) > 0.05 {
@@ -2795,7 +2804,7 @@ impl Ui {
             fill_round(frame, hl, [0.7; 4], 0x26FFFFFF);
         }
         for part in &btn.parts {
-            if let Some(moved) = shift_part(part, ox, oy + off) {
+            if let Some(moved) = shift_part(part, ox + off_x, oy + off_y) {
                 draw_widget(frame, &moved, text, rtl);
             }
         }
@@ -3318,6 +3327,27 @@ impl Ui {
         sc.set_color(Color::from_rgba8(0, 0, 0, 0x4A));
         if let Some(r) = Rect::from_xywh(0.0, 0.0, w, h) {
             frame.fill_rect(r, &sc, Transform::identity(), None);
+        }
+
+        // Aligned grid (same step as the drag snap).
+        let step = (mm * 0.05).max(1.0);
+        let mut gp = Paint::default();
+        gp.anti_alias = false;
+        gp.set_color(Color::from_rgba8(255, 255, 255, 0x26));
+        let lw = (1.0 * dp).max(1.0);
+        let mut gx = step;
+        while gx < w {
+            if let Some(r) = Rect::from_xywh(gx - lw * 0.5, 0.0, lw, h) {
+                frame.fill_rect(r, &gp, Transform::identity(), None);
+            }
+            gx += step;
+        }
+        let mut gy = step;
+        while gy < h {
+            if let Some(r) = Rect::from_xywh(0.0, gy - lw * 0.5, w, lw) {
+                frame.fill_rect(r, &gp, Transform::identity(), None);
+            }
+            gy += step;
         }
 
         // Control rings.

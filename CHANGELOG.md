@@ -3,6 +3,19 @@
 All notable releases of Controlatron. Download the APKs from
 [GitHub Releases](../../releases).
 
+## v9.11-rust - 2026-12-23
+
+Mouse reliability and speed, mouse/controller HID reconnect, cleaner menu, visible theme swatches, directional 3D press, grid layout editor.
+
+### Changed
+- HID: one descriptor with gamepad report 1 and mouse report 2 (composite). Mode changes no longer re-register a different descriptor; `setMode` disconnects and reconnects the link, and the sender drops reports of the other mode. Fixes the cursor moving by itself on the PC while the app is a controller.
+- Mouse: reports merged in Java (latest state, deltas and wheel summed) and capped at about 200 Hz so old moves never queue up (lag). Cursor sensitivity raised from 0.0015 to 0.0022 of the small screen side per touch pixel.
+- Side menu: removed Pad and App quick-setting rows; Settings button remains.
+- Theme picker: swatches get a 3 px accent ring, brighter gradient and centre dot.
+- 3D press: pad 3D buttons tilt toward the touch point (input stores press offset per control); UI 3D buttons also tilt toward the finger.
+- Layout editor: 5 % grid drawn and dragging snaps the control centre to grid points; offsets can reach +/-1000 per mille.
+- Version 9.11-Rust, versionCode 17.
+
 ## v9.10-rust - 2026-12-22
 
 Old orange icon restored and shorter app name.

@@ -496,6 +496,10 @@ pub extern "C" fn android_main(app: AndroidApp) {
                 if cfg.mouse_mode != hid_mouse {
                     hid_mouse = cfg.mouse_mode;
                     mouse.reset();
+                    have_report = false;
+                    last_report = [0u8; 7];
+                    // Java disconnects the current HID link, sets the new
+                    // mode (report ID 1 gamepad or 2 mouse) and reconnects.
                     h.set_mode(if hid_mouse { 1 } else { 0 });
                 }
             }
