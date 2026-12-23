@@ -138,13 +138,14 @@ pub extern "C" fn android_main(app: AndroidApp) {
     let mut last_bt_list = Instant::now();
     let mut last_prompt = Instant::now();
     let mut rename_slot: Option<usize> = None;
-    let mut auto_dl_seen = String::new();
     let mut turbo_on = false;
     let mut turbo_t = Instant::now();
     let mut last_report = [0u8; 7];
     let mut have_report = false;
     let mut last_auto_host = String::new();
     let mut last_send = Instant::now();
+    let mut last_activity = Instant::now();
+    let mut snoozed = false;
     let mut conn_snapshot = (ui_conn_state(&ui), String::new(), 0, 0);
 
     while running {
@@ -161,6 +162,8 @@ pub extern "C" fn android_main(app: AndroidApp) {
             Duration::from_millis(10)
         } else if need_save {
             Duration::from_millis(80)
+        } else if snoozed {
+            Duration::from_millis(900)
         } else {
             Duration::from_millis(250)
         };
@@ -207,6 +210,28 @@ pub extern "C" fn android_main(app: AndroidApp) {
                         let more = iter.next(|ev| {
                             match ev {
                             InputEvent::MotionEvent(m) => {
+                                last_activity = Instant::now();
+                                if snoozed {
+                                    let action = m.action();
+                                    if matches!(
+                                        action,
+                                        android_activity::input::MotionAction::Down
+                                            | android_activity::input::MotionAction::PointerDown
+                                            | android_activity::input::MotionAction::Move
+                                    ) {
+                                        snoozed = false;
+                                        last_activity = Instant::now();
+                                        if let Some(g) = geometry.as_ref() {
+                                            input.release_all(g);
+                                        }
+                                        mouse.reset();
+                                        have_report = false;
+                                        last_report = [0u8; 7];
+                                        need_draw = true;
+                                        log::info!("snooze off");
+                                    }
+                                    return InputStatus::Handled;
+                                }
                                 if ui.is_open() {
                                     // The pad must never receive touches while the
                                     // overlay is visible, and must not keep a
@@ -421,6 +446,7 @@ pub extern "C" fn android_main(app: AndroidApp) {
                                 }
                             }
                             InputEvent::KeyEvent(k) => {
+                                last_activity = Instant::now();
                                 if k.action() == KeyAction::Down && k.key_code() == Keycode::Back {
                                     if ui.handle_back(&mut cfg) {
                                         cfg_dirty = true;
@@ -445,6 +471,35 @@ pub extern "C" fn android_main(app: AndroidApp) {
             }
             _ => {}
         });
+
+        // Idle snooze: no touch and no held control for the chosen time.
+        if snoozed && !cfg.idle_snooze {
+            snoozed = false;
+            have_report = false;
+            need_draw = true;
+        }
+        if cfg.idle_snooze
+            && !snoozed
+            && !ui.is_open()
+            && !splash.active()
+            && !input.pressed.iter().any(|&p| p)
+            && last_activity.elapsed()
+                >= Duration::from_secs((cfg.idle_minutes.clamp(1, 60) as u64) * 60)
+        {
+            snoozed = true;
+            if let Some(g) = geometry.as_ref() {
+                input.release_all(g);
+            }
+            mouse.reset();
+            if let Some(h) = hid.as_ref() {
+                if h.state == ST_CONNECTED && !cfg.mouse_mode {
+                    h.send([0u8; 7], true);
+                }
+            }
+            have_report = false;
+            need_draw = true;
+            log::info!("snooze on after {} min", cfg.idle_minutes);
+        }
 
         if want_immersive {
             if let Some(window) = app.native_window() {
@@ -523,11 +578,6 @@ pub extern "C" fn android_main(app: AndroidApp) {
             last_upd_poll = Instant::now();
             if let Some(u) = upd.as_mut() {
                 u.poll();
-                if cfg.auto_update && u.state == ui::UPD_AVAILABLE && !auto_dl_seen.eq(&u.version) {
-                    auto_dl_seen = u.version.clone();
-                    u.install();
-                    log::info!("auto update started: {}", u.version);
-                }
                 if ui.set_update(u.state, &u.version, u.progress, &u.asset, &u.notes) && ui.is_open() {
                     need_draw = true;
                 }
@@ -594,12 +644,12 @@ pub extern "C" fn android_main(app: AndroidApp) {
                     }
                 }
             }
-            if h.state == ST_CONNECTED && cfg.mouse_mode {
+            if h.state == ST_CONNECTED && cfg.mouse_mode && !snoozed {
                 for (rep, _urgent) in mouse.drain_reports() {
                     h.send_mouse(rep, true);
                 }
                 have_report = false;
-            } else if h.state == ST_CONNECTED {
+            } else if h.state == ST_CONNECTED && !snoozed {
                 if turbo_any {
                     let half = (500 / cfg.turbo_hz.clamp(2, 20)) as u64;
                     if turbo_t.elapsed() >= Duration::from_millis(half) {
@@ -677,6 +727,13 @@ pub extern "C" fn android_main(app: AndroidApp) {
                     let Renderer { frame, text, .. } = &mut renderer;
                     if let Some(frame) = frame.as_mut() {
                         splash.draw(frame, &pal, text, cfg.rtl());
+                    }
+                }
+                if snoozed && !ui.is_open() && !splash.active() {
+                    let pal = cfg.palette();
+                    let Renderer { frame, text, .. } = &mut renderer;
+                    if let Some(frame) = frame.as_mut() {
+                        ui.draw_snooze(frame, &cfg, &pal, text);
                     }
                 }
                 renderer.present(&app);

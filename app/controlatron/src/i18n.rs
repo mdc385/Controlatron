@@ -36,6 +36,16 @@ pub fn ms_suffix(lang: usize) -> &'static str {
     }
 }
 
+/// Minute unit shown after the idle snooze value.
+pub fn min_suffix(lang: usize) -> &'static str {
+    match lang {
+        LANG_AR => " دقيقة",
+        LANG_ZH => " 分钟",
+        7 => " мин",
+        _ => " min",
+    }
+}
+
 pub fn tr(lang: usize, en: &'static str, ar: &'static str) -> &'static str {
     match lang {
         LANG_AR => ar,
@@ -436,6 +446,38 @@ fn other(lang: usize, en: &str) -> Option<&'static str> {
             "Manter a tela ligada",
             "Не гасить экран",
             "Ekranı açık tut",
+        ],
+        "Snooze when idle" => [
+            "Suspensión en reposo",
+            "Veille si inactif",
+            "Ruhe bei Inaktivität",
+            "Suspensão em repouso",
+            "Сон при бездействии",
+            "Boştayken uyku",
+        ],
+        "Snooze after" => [
+            "Suspender tras",
+            "Veille après",
+            "Ruhe nach",
+            "Suspender após",
+            "Сон через",
+            "Uyku süresi",
+        ],
+        "Snooze - tap to wake" => [
+            "Reposo: toca para activar",
+            "Veille : touchez pour réveiller",
+            "Ruhe – zum Aufwachen tippen",
+            "Repouso — toque para acordar",
+            "Сон — нажмите, чтобы проснуться",
+            "Uyku — uyandırmak için dokun",
+        ],
+        "Snooze stops input reports when you do not touch the pad for a while, to save battery. Tap the screen to wake." => [
+            "La suspensión detiene los informes de entrada cuando no tocas el mando durante un tiempo, para ahorrar batería. Toca la pantalla para activar.",
+            "La veille arrête les rapports d’entrée quand vous ne touchez pas la manette pendant un moment, pour économiser la batterie. Touchez l’écran pour réveiller.",
+            "Ruhe stoppt Eingabemeldungen, wenn Sie das Gamepad eine Weile nicht berühren, um Akku zu sparen. Tippen Sie auf den Bildschirm, um aufzuwachen.",
+            "A suspensão para os relatórios de entrada quando você não toca no controle por um tempo, para economizar bateria. Toque na tela para acordar.",
+            "Сон останавливает отправку отчётов, когда вы не трогаете панель некоторое время, чтобы экономить батарею. Нажмите на экран, чтобы проснуться.",
+            "Uyku, pil tasarrufu için bir süre panele dokunmadığınızda giriş raporlarını durdurur. Uyandırmak için ekrana dokunun.",
         ],
         "Statistics" => ["Estadísticas", "Statistiques", "Statistiken", "Estatísticas", "Статистика", "İstatistikler"],
         "Reports sent" => [
@@ -897,6 +939,10 @@ pub fn zh_text(en: &str) -> Option<&'static str> {
         "Startup" => "启动",
         "Show splash screen" => "显示启动画面",
         "Keep screen on" => "保持屏幕常亮",
+        "Snooze when idle" => "空闲时休眠",
+        "Snooze after" => "休眠时间",
+        "Snooze - tap to wake" => "休眠中 - 点击唤醒",
+        "Snooze stops input reports when you do not touch the pad for a while, to save battery. Tap the screen to wake." => "休眠会在一段时间未触摸手柄后停止发送输入报告，以节省电量。点击屏幕即可唤醒。",
         "Statistics" => "统计",
         "Reports sent" => "已发送报告",
         "Send failures" => "发送失败",

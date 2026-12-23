@@ -186,7 +186,9 @@ pub struct Config {
     /// Turbo (auto-fire) for face buttons: bit 0 A, bit 1 B, bit 2 X, bit 3 Y.
     pub turbo_mask: i32,
     pub turbo_hz: i32,
-    pub auto_update: bool,
+    /// Snooze mode: stop input reports after no touch for idle_minutes.
+    pub idle_snooze: bool,
+    pub idle_minutes: i32,
     /// Per-button layout: control id 1..=20 -> [dx per mille of mm, dy per
     /// mille of mm, size %]. [0, 0, 100] is the default position and size.
     pub layout: [[i16; 3]; 20],
@@ -230,7 +232,8 @@ impl Default for Config {
             mouse_invert_scroll: false,
             turbo_mask: 0,
             turbo_hz: 8,
-            auto_update: false,
+            idle_snooze: true,
+            idle_minutes: 5,
             layout: [[0, 0, 100]; 20],
         }
     }
@@ -295,6 +298,8 @@ impl Config {
         self.mouse_invert_scroll = other.mouse_invert_scroll;
         self.turbo_mask = other.turbo_mask;
         self.turbo_hz = other.turbo_hz;
+        self.idle_snooze = other.idle_snooze;
+        self.idle_minutes = other.idle_minutes;
         self.layout = other.layout;
     }
 
@@ -380,7 +385,8 @@ impl Config {
                 "mouse_invert_scroll" => cfg.mouse_invert_scroll = v != 0,
                 "turbo_mask" => cfg.turbo_mask = (v.clamp(0, 15)) as i32,
                 "turbo_hz" => cfg.turbo_hz = v.clamp(2, 20) as i32,
-                "auto_update" => cfg.auto_update = v != 0,
+                "idle_snooze" => cfg.idle_snooze = v != 0,
+                "idle_minutes" => cfg.idle_minutes = v.clamp(1, 60) as i32,
                 _ => {}
             }
         }
@@ -405,7 +411,7 @@ impl Config {
              stick_free_pct={}\nstick_range_pct={}\ninvert_x={}\ninvert_y={}\n\
              deadzone_pct={}\ncurve={}\nreport_rate={}\nhaptics={}\nhaptic_pct={}\nhaptic_ms={}\n\
              swap_face={}\nswap_sticks={}\nswap_triggers={}\nkeep_screen_on={}\nmenu_left={}\nshow_splash={}\nseen_intro={}\n\
-             ui_scale_pct={}\nstick_scale_pct={}\nbutton_pct={}\nmenu_scale_pct={}\nmouse_mode={}\nmouse_sens_pct={}\nmouse_scroll_pct={}\nmouse_invert_scroll={}\nturbo_mask={}\nturbo_hz={}\nauto_update={}\n",
+             ui_scale_pct={}\nstick_scale_pct={}\nbutton_pct={}\nmenu_scale_pct={}\nmouse_mode={}\nmouse_sens_pct={}\nmouse_scroll_pct={}\nmouse_invert_scroll={}\nturbo_mask={}\nturbo_hz={}\nidle_snooze={}\nidle_minutes={}\n",
             self.theme,
             self.button_style,
             b(self.buttons3d),
@@ -443,7 +449,8 @@ impl Config {
             b(self.mouse_invert_scroll),
             self.turbo_mask,
             self.turbo_hz,
-            b(self.auto_update),
+            b(self.idle_snooze),
+            self.idle_minutes,
         );
         let mut body = body;
         for (i, l) in self.layout.iter().enumerate() {

@@ -3,6 +3,20 @@
 All notable releases of Controlatron. Download the APKs from
 [GitHub Releases](../../releases).
 
+## v9.12-rust - 2026-12-23
+
+Faster in-app update, update alert and spinner, vector icons, idle snooze, stronger and safer connection, vibration fix.
+
+### Changed
+- Update: removed the automatic background update option. The in-app download uses a 128 KB buffer with buffered reading and a high-priority thread, so it runs faster on a good connection.
+- Update row: a yellow `!` badge appears on the starting side when a new release is ready. While the app checks or downloads, an animated loading ring in the theme accent colour spins in the same place. The side menu Settings button also shows the yellow `!` badge.
+- Icons: settings tabs (Pad, Look, Feel, System), menu buttons (Settings, Pair, Help), the update row and the Test vibration button now have small vector icons drawn with the theme colour.
+- Idle snooze: after the chosen time (5 minutes by default, 1-30 minutes in Settings > System) with no touch and no held control, the app enters snooze: it sends neutral reports once, stops sending input reports, dims the screen and shows "Snooze - tap to wake". Tap to wake.
+- Security: update check and download only allow HTTPS URLs on GitHub hosts (including GitHub's content CDN, also after redirects). The downloaded APK must have the Controlatron package name and a valid signer before it can be installed; a wrong package is rejected and removed. Cleartext traffic is disabled in the manifest.
+- Bluetooth security and stability: HID connections are accepted only from bonded (paired) devices, `connectAddress` validates the address and bond state, host report requests are size-limited, and disconnect clears the send queues. Reconnect and register retries are faster (250 ms reconnect, 2.5 s watchdogs).
+- Vibration fix: vibration now uses the touch usage channel (works with silent mode and Do Not Disturb), handles motors without amplitude control, uses a minimum length and falls back to a view haptic tick if the vibrator call fails. PC rumble uses the same fixed path.
+- Version 9.12-Rust, versionCode 18.
+
 ## v9.11-rust - 2026-12-23
 
 Mouse reliability and speed, mouse/controller HID reconnect, cleaner menu, visible theme swatches, directional 3D press, grid layout editor.

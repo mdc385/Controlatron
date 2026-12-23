@@ -17,6 +17,7 @@ import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
+import android.os.VibrationAttributes;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.os.VibratorManager;
@@ -206,7 +207,7 @@ public final class HidBridge {
             @Override public void run() {
                 if (destroyed || host != null) return;
                 if (registered) {
-                    if (!autoConnect()) handler.postDelayed(this, 1500);
+                    if (!autoConnect()) handler.postDelayed(this, 1000);
                 } else {
                     scheduleReRegister();
                 }
@@ -494,6 +495,7 @@ public final class HidBridge {
         h.post(new Runnable() {
             @Override public void run() {
                 if (destroyed || addr == null || addr.length() == 0) return;
+                if (!addr.matches("^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$")) return;
                 if (!registered || hid == null) {
                     pendingAddr = addr;
                     initStarted = false;
@@ -504,6 +506,12 @@ public final class HidBridge {
                     BluetoothAdapter a = BluetoothAdapter.getDefaultAdapter();
                     if (a == null) return;
                     BluetoothDevice d = a.getRemoteDevice(addr);
+                    try {
+                        if (d.getBondState() != BluetoothDevice.BOND_BONDED) {
+                            log("connect refused: device is not paired");
+                            return;
+                        }
+                    } catch (Throwable ignored) { return; }
                     if (host != null && !host.equals(d)) {
                         try { hid.disconnect(host); } catch (Throwable ignored) { }
                     }
@@ -607,7 +615,18 @@ public final class HidBridge {
 
     /** Short haptic tick for a pad button press (same feel as Java buzz()). */
     public static void haptic(int ms, int amp) {
+        vibrate(ms, amp);
+    }
+
+    /** Robust vibration: uses the touch usage channel so silent mode and
+        "do not disturb" do not block it, ignores amplitude on motors that
+        have no amplitude control, and falls back to a view haptic tick when
+        the vibrator call fails. */
+    private static void vibrate(int ms, int amp) {
         if (activity == null) return;
+        int dur = Math.max(8, Math.min(80, ms));
+        int a = Math.max(1, Math.min(255, amp));
+        boolean done = false;
         try {
             Vibrator v = null;
             if (Build.VERSION.SDK_INT >= 31) {
@@ -616,11 +635,29 @@ public final class HidBridge {
             } else {
                 v = (Vibrator) activity.getSystemService(Context.VIBRATOR_SERVICE);
             }
-            if (v == null || !v.hasVibrator()) return;
-            int dur = Math.max(1, Math.min(60, ms));
-            int a = Math.max(1, Math.min(255, amp));
-            v.vibrate(VibrationEffect.createOneShot(dur, a));
-        } catch (Throwable ignored) { }
+            if (v != null && v.hasVibrator()) {
+                int ea = v.hasAmplitudeControl() ? a : VibrationEffect.DEFAULT_AMPLITUDE;
+                VibrationEffect effect = VibrationEffect.createOneShot(dur, ea);
+                if (Build.VERSION.SDK_INT >= 30) {
+                    VibrationAttributes attrs = new VibrationAttributes.Builder()
+                            .setUsage(VibrationAttributes.USAGE_TOUCH)
+                            .build();
+                    v.vibrate(effect, attrs);
+                } else {
+                    v.vibrate(effect);
+                }
+                done = true;
+            }
+        } catch (Throwable t) {
+            log("vibrate failed: " + t);
+        }
+        if (!done) {
+            try {
+                activity.getWindow().getDecorView().performHapticFeedback(
+                        android.view.HapticFeedbackConstants.VIRTUAL_KEY,
+                        android.view.HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
+            } catch (Throwable ignored) { }
+        }
     }
 
     public static void shutdown() {
@@ -812,6 +849,18 @@ public final class HidBridge {
                 @Override public void onConnectionStateChanged(BluetoothDevice device, int newState) {
                     if (destroyed) return;
                     if (newState == BluetoothProfile.STATE_CONNECTED) {
+                        boolean bonded = false;
+                        try {
+                            bonded = device != null
+                                    && device.getBondState() == BluetoothDevice.BOND_BONDED;
+                        } catch (Throwable ignored) { }
+                        if (!bonded) {
+                            log("rejected unbonded device");
+                            try {
+                                if (hid != null && device != null) hid.disconnect(device);
+                            } catch (Throwable ignored) { }
+                            return;
+                        }
                         host = device;
                         hostName = safeName(device);
                         sendHid = hid;
@@ -840,6 +889,15 @@ public final class HidBridge {
                         sendHid = null;
                         sendHost = null;
                         state = STATE_DISCONNECTED;
+                        autoConnectEnabled = true;
+                        synchronized (sendLock) {
+                            qHead = 0;
+                            qCount = 0;
+                            pendingReady = false;
+                            pendingLen = 0;
+                            pendingUrgent = false;
+                        }
+                        lastSendNs = 0;
                         if (connectWatchdog != null) handler.removeCallbacks(connectWatchdog);
                         log("disconnected");
                         scheduleReconnect();
@@ -849,7 +907,7 @@ public final class HidBridge {
                     try {
                         BluetoothHidDevice hh = hid;
                         if (hh == null) return;
-                        byte[] out = new byte[Math.max(0, bufferSize)];
+                        byte[] out = new byte[Math.max(1, Math.min(64, bufferSize))];
                         if (type == BluetoothHidDevice.REPORT_TYPE_FEATURE
                                 && id == FEATURE_REPORT_ID) {
                             byte[] magic = FEATURE_MAGIC.getBytes("US-ASCII");
@@ -882,7 +940,7 @@ public final class HidBridge {
                         scheduleReRegister();
                     }
                 };
-                handler.postDelayed(registerWatchdog, 4000);
+                handler.postDelayed(registerWatchdog, 2500);
             }
         } catch (Throwable t) {
             state = STATE_ERROR;
@@ -897,14 +955,14 @@ public final class HidBridge {
             return;
         }
         h.removeCallbacks(reRegisterRunnable);
-        h.postDelayed(reRegisterRunnable, 800);
+        h.postDelayed(reRegisterRunnable, 600);
     }
 
     private static void scheduleReconnect() {
         Handler h = handler;
         if (h == null || destroyed) return;
         h.removeCallbacks(reconnectRunnable);
-        h.postDelayed(reconnectRunnable, 500);
+        h.postDelayed(reconnectRunnable, 250);
     }
 
     private static void armConnectWatchdog() {
@@ -917,20 +975,20 @@ public final class HidBridge {
                     skipSavedHost = true;
                     try { prefs.edit().remove("host").apply(); } catch (Throwable ignored) { }
                     autoConnect();
-                    handler.postDelayed(this, 3000);
+                    handler.postDelayed(this, 2000);
                 } else if (connectFails == 4) {
                     reRegisterNow();
                 } else if (connectFails > 4) {
                     /* Keep trying slowly; the user can still use PAIR A PC. */
                     autoConnect();
-                    handler.postDelayed(this, 5000);
+                    handler.postDelayed(this, 4000);
                 } else {
                     autoConnect();
-                    handler.postDelayed(this, 3000);
+                    handler.postDelayed(this, 2000);
                 }
             }
         };
-        handler.postDelayed(connectWatchdog, 3500);
+        handler.postDelayed(connectWatchdog, 2500);
     }
 
     private static void reRegisterNow() {
@@ -1230,15 +1288,7 @@ public final class HidBridge {
             if (now - lastRumbleMs < 55) return;
             lastRumbleMs = now;
             int duration = 55 + (amp * 55 / 255);
-            Vibrator v = null;
-            if (Build.VERSION.SDK_INT >= 31) {
-                VibratorManager vm = (VibratorManager) activity.getSystemService(Context.VIBRATOR_MANAGER_SERVICE);
-                if (vm != null) v = vm.getDefaultVibrator();
-            } else {
-                v = (Vibrator) activity.getSystemService(Context.VIBRATOR_SERVICE);
-            }
-            if (v == null || !v.hasVibrator()) return;
-            v.vibrate(VibrationEffect.createOneShot(duration, Math.max(1, Math.min(255, amp))));
+            vibrate(duration, amp);
         } catch (Throwable ignored) { }
     }
 

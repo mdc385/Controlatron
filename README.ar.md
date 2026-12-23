@@ -6,7 +6,7 @@
 
 **حوّل هاتف أندرويد إلى يد تحكم ألعاب Bluetooth HID سريعة الاستجابة — مكتوبة بلغة Rust ومملوكة لك.**
 
-[![آخر إصدار](https://img.shields.io/badge/release-v9.11--rust-6C5CE7?style=for-the-badge&logo=github)](https://github.com/mdc385/Controlatron/releases/tag/v9.11-rust)
+[![آخر إصدار](https://img.shields.io/badge/release-v9.12--rust-6C5CE7?style=for-the-badge&logo=github)](https://github.com/mdc385/Controlatron/releases/tag/v9.12-rust)
 [![المنصة](https://img.shields.io/badge/Android-10%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white)](#-التحميل)
 [![المحرك](https://img.shields.io/badge/engine-Rust%20%C2%B7%20tiny--skia%20%C2%B7%20rustybuzz-FF7043?style=for-the-badge&logo=rust&logoColor=white)](docs/ARCHITECTURE.md)
 [![اللغات](https://img.shields.io/badge/languages-9-00B894?style=for-the-badge&logo=googletranslate&logoColor=white)](#-اللغات)
@@ -110,6 +110,16 @@
 
 ## 📥 التحميل
 
+### الجديد في v9.12
+- **تحديث أسرع داخل التطبيق**: أُزيل خيار التحديث التلقائي في الخلفية. التنزيل داخل التطبيق أسرع: ذاكرة مؤقتة 128 كيلوبايت وقراءة مخزّنة وخيط بأولوية عالية.
+- **تنبيه التحديث ودائرة التحميل**: تظهر علامة `!` صفراء على يسار صف التحديث عند توفر إصدار جديد، وأثناء التحقق أو التنزيل تدور حلقة تحميل بلون السمة. وزر الإعدادات في القائمة الجانبية يعرض العلامة الصفراء أيضاً.
+- **أيقونات**: تبويبات الإعدادات (اليد، المظهر، الإحساس، النظام) وأزرار القائمة (الإعدادات، الاقتران، المساعدة) وصف التحديث وزر اختبار الاهتزاز صارت بأيقونات صغيرة مرسومة بلون السمة.
+- **وضع الخفوت عند الخمول**: بعد المدة التي تختارها (5 دقائق افتراضياً، من 1 إلى 30 دقيقة في الإعدادات ← النظام) دون لمس أو زر مضغوط، يدخل التطبيق وضع الخفوت: يرسل تقريراً محايداً مرة واحدة، يتوقف عن إرسال تقارير الإدخال، تخفت الشاشة وتظهر رسالة "الوضع الخفيف - اضغط للإيقاظ". اضغط للإيقاظ.
+- **أمان التحديث**: التحقق والتنزيل يقبلان فقط روابط HTTPS على خوادم GitHub (بما فيها خادم المحتوى، وحتى بعد التحويل). يجب أن يحمل ملف APK اسم حزمة Controlatron وتوقيعاً صالحاً قبل التثبيت؛ يُرفض الملف الخاطئ ويُحذف. وأُغلق الاتصال غير المشفر في البيان.
+- **أمان البلوتوث وقوته**: لا يُقبل الاتصال إلا من أجهزة مقترنة (مربوطة)، ويتحقق التطبيق من صيغة العنوان وحالة الاقتران، ويحدّ حجم طلبات التقارير، وينظف الطوابير عند الانقطاع. إعادة الاتصال والتسجيل أسرع (إعادة اتصال 250 ملي ثانية ومراقب 2.5 ثانية).
+- **إصلاح الاهتزاز**: الاهتزاز صار يستعمل قناة اللمس (يعمل مع الوضع الصامت وعدم الإزعاج)، ويتعامل مع المحركات بدون تحكم بالشدة، بحد أدنى للطول، ومع بديل اهتزاز من الواجهة إن فشل استدعاء المحرك. اهتزاز الكمبيوتر يستعمل المسار نفسه.
+- **الإصدار 9.12-Rust، versionCode 18.**
+
 ### الجديد في v9.11
 - **إصلاح الماوس**: مؤشر الكمبيوتر لم يعد يتحرك وحده في وضع اليد. صار لجهاز HID وصف واحد يحتوي مجموعة يد تحكم ومجموعة ماوس؛ وعند تغيير الوضع يعيد التطبيق الاتصال دون تغيير الوصف. تُجمع تقارير الماوس وتُرسل حتى 200 مرة في الثانية دون طابور حركات قديمة، والمؤشر أسرع.
 - **وضع الماوس يتصل كماوس**: عند الدخول لوضع الماوس ينقطع اتصال اليد ويعيد الاتصال كماوس؛ وعند الرجوع ينقطع ويعيد الاتصال كيد تحكم.
@@ -140,14 +150,14 @@
 - **خمس خانات للملفات الشخصية**: أعد التسمية بالضغط على الاسم، واحذف بـ Del.
 - **التحديث التلقائي في الخلفية** في قسم التحديث، مع عرض ملاحظات الإصدار الجديد داخل بطاقة التحديث.
 
-احصل على أحدث ملفات APK من [**إصدار v9.11-rust**](https://github.com/mdc385/Controlatron/releases/tag/v9.11-rust).
+احصل على أحدث ملفات APK من [**إصدار v9.12-rust**](https://github.com/mdc385/Controlatron/releases/tag/v9.12-rust).
 كل إصدار يتضمّن **ثلاثة ملفات APK**:
 
 | الملف | المكتبات الأصلية | يُستخدم على |
 | --- | --- | --- |
-| [**Controlatron-Rust-v9.11.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.11-rust/Controlatron-Rust-v9.11.apk) | `arm64-v8a` + `armeabi-v7a` + `x86_64` | كل الهواتف والمحاكيات — **موصى به** |
-| [**Controlatron-Rust-v9.11-arm64.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.11-rust/Controlatron-Rust-v9.11-arm64.apk) | `arm64-v8a` | الهواتف الحديثة 64-بت (حجم أصغر) |
-| [**Controlatron-Rust-v9.11-armv7.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.11-rust/Controlatron-Rust-v9.11-armv7.apk) | `armeabi-v7a` | الهواتف القديمة 32-بت |
+| [**Controlatron-Rust-v9.12.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.12-rust/Controlatron-Rust-v9.12.apk) | `arm64-v8a` + `armeabi-v7a` + `x86_64` | كل الهواتف والمحاكيات — **موصى به** |
+| [**Controlatron-Rust-v9.12-arm64.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.12-rust/Controlatron-Rust-v9.12-arm64.apk) | `arm64-v8a` | الهواتف الحديثة 64-بت (حجم أصغر) |
+| [**Controlatron-Rust-v9.12-armv7.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.12-rust/Controlatron-Rust-v9.12-armv7.apk) | `armeabi-v7a` | الهواتف القديمة 32-بت |
 
 كل ملف موقّع (v1 + v2 + v3) بمفتاح إصدار Controlatron ومُحاذى بـ
 `zipalign -P 16`.
@@ -163,7 +173,7 @@
 4. اضغط **اقترن بجهاز كمبيوتر** ثم اقترن بـ "Controlatron" من إعدادات
    البلوتوث في الكمبيوتر. سيعيد الاتصال تلقائيًا في المرة القادمة.
 
-> **إذا كنت على v9.2 أو أقدم:** الإصدار v9.11 يستخدم مفتاح توقيع جديدًا.
+> **إذا كنت على v9.2 أو أقدم:** الإصدار v9.12 يستخدم مفتاح توقيع جديدًا.
 > احذف التطبيق القديم مرة واحدة ثم ثبّت ملف APK الجديد. التحديثات القادمة
 > تعمل عاديًا؛ وإذا تغيّر المفتاح مرة أخرى، يحفظ التطبيق ملف APK الجديد في
 > التنزيلات ويعرض إزالة النسخة القديمة.
@@ -347,9 +357,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File app\build.ps1
 `javac` + `d8`، ويربط الموارد عبر `aapt2`، ثم يحزم ويحاذي (`zipalign -P 16`)
 ويوقّع ويتحقق من ثلاثة ملفات APK في مجلد `release/`:
 
-- `Controlatron-Rust-v9.11.apk` (شامل)
-- `Controlatron-Rust-v9.11-arm64.apk`
-- `Controlatron-Rust-v9.11-armv7.apk`
+- `Controlatron-Rust-v9.12.apk` (شامل)
+- `Controlatron-Rust-v9.12-arm64.apk`
+- `Controlatron-Rust-v9.12-armv7.apk`
 
 بدون Gradle.
 
@@ -407,7 +417,7 @@ Chemkhi (Xoventic). جميع الحقوق محفوظة.
 ---
 
 <div align="center">
-<sub>Controlatron v9.11-rust · صُنع بلغة Rust · <a href="README.md">Read in English</a></sub>
+<sub>Controlatron v9.12-rust · صُنع بلغة Rust · <a href="README.md">Read in English</a></sub>
 </div>
 
 </div>

@@ -64,6 +64,23 @@ public final class UpdateBridge {
     private static final String RELEASE_API =
             "https://api.github.com/repos/mdc385/Controlatron/releases/latest";
     private static final String USER_AGENT = "Controlatron-Updater";
+    private static final int NET_BUF = 128 * 1024;
+
+    /** Update data may only come from GitHub over HTTPS. */
+    private static boolean allowedUrl(String url) {
+        try {
+            if (url == null) return false;
+            URL u = new URL(url);
+            if (!"https".equalsIgnoreCase(u.getProtocol())) return false;
+            String h = u.getHost();
+            if (h == null) return false;
+            h = h.toLowerCase();
+            return h.equals("github.com") || h.equals("api.github.com")
+                    || h.endsWith(".githubusercontent.com");
+        } catch (Throwable t) {
+            return false;
+        }
+    }
 
     private static Activity activity;
     private static Handler handler;
@@ -172,13 +189,21 @@ public final class UpdateBridge {
     private static void checkOnNet() {
         HttpURLConnection c = null;
         try {
+            if (!allowedUrl(RELEASE_API)) { state = ST_FAILED; return; }
             URL u = new URL(RELEASE_API);
             c = (HttpURLConnection) u.openConnection();
+            c.setUseCaches(false);
             c.setConnectTimeout(15000);
             c.setReadTimeout(20000);
             c.setRequestProperty("User-Agent", USER_AGENT);
             c.setRequestProperty("Accept", "application/vnd.github+json");
+            c.setRequestProperty("Accept-Encoding", "identity");
             if (c.getResponseCode() != 200) {
+                state = ST_FAILED;
+                return;
+            }
+            if (!allowedUrl(c.getURL().toString())) {
+                log("blocked update check redirect");
                 state = ST_FAILED;
                 return;
             }
@@ -387,7 +412,7 @@ public final class UpdateBridge {
         state = ST_DOWNLOADING;
         final String url = assetUrl;
         final long size = assetSize;
-        new Thread(new Runnable() {
+        Thread t = new Thread(new Runnable() {
             @Override public void run() {
                 try {
                     boolean handedOff = downloadAndInstall(url, size);
@@ -398,27 +423,39 @@ public final class UpdateBridge {
                     working = false;
                 }
             }
-        }, "controlatron-update-download").start();
+        }, "controlatron-update-download");
+        t.setPriority(Thread.MAX_PRIORITY);
+        t.start();
     }
 
     private static boolean downloadAndInstall(String url, long expected) {
+        if (!allowedUrl(url)) {
+            log("blocked download url");
+            return false;
+        }
         File file = new File(activity.getCacheDir(), "controlatron-update.apk");
         HttpURLConnection c = null;
         try {
             if (file.exists()) file.delete();
             c = (HttpURLConnection) new URL(url).openConnection();
             c.setInstanceFollowRedirects(true);
+            c.setUseCaches(false);
             c.setConnectTimeout(20000);
-            c.setReadTimeout(60000);
+            c.setReadTimeout(30000);
             c.setRequestProperty("User-Agent", USER_AGENT);
             c.setRequestProperty("Accept", "application/octet-stream");
+            c.setRequestProperty("Accept-Encoding", "identity");
             if (c.getResponseCode() != 200) return false;
+            if (!allowedUrl(c.getURL().toString())) {
+                log("blocked download redirect");
+                return false;
+            }
             long total = expected > 0 ? expected : c.getContentLength();
-            InputStream in = c.getInputStream();
+            InputStream in = new java.io.BufferedInputStream(c.getInputStream(), NET_BUF);
             try {
                 FileOutputStream out = new FileOutputStream(file);
                 try {
-                    byte[] buf = new byte[16384];
+                    byte[] buf = new byte[NET_BUF];
                     long done = 0;
                     int n;
                     while ((n = in.read(buf)) > 0) {
@@ -434,9 +471,18 @@ public final class UpdateBridge {
                 } finally { try { out.close(); } catch (Throwable ignored) { } }
             } finally { try { in.close(); } catch (Throwable ignored) { } }
             long len = file.length();
-            if (len <= 0 || (expected > 0 && len != expected)) return false;
+            if (len <= 0 || (expected > 0 && len != expected)) {
+                try { file.delete(); } catch (Throwable ignored) { }
+                return false;
+            }
             progress = 100;
-            if (!sameSignature(file)) {
+            int check = checkApk(file);
+            if (check == 0) {
+                log("downloaded APK failed verification");
+                try { file.delete(); } catch (Throwable ignored) { }
+                return false;
+            }
+            if (check == 2) {
                 /* The release key changed. Android cannot update over the old
                    version, so keep the APK in Downloads and offer removal. */
                 log("new signing key in update; saving APK to Downloads");
@@ -468,7 +514,7 @@ public final class UpdateBridge {
                 try {
                     FileInputStream in = new FileInputStream(file);
                     try {
-                        byte[] buf = new byte[16384];
+                        byte[] buf = new byte[NET_BUF];
                         int n;
                         while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
                         out.flush();
@@ -502,21 +548,23 @@ public final class UpdateBridge {
         }
     }
 
-    /** True when the downloaded APK is signed with the same key as this app. */
-    private static boolean sameSignature(File apk) {
+    /** 0 = bad APK (wrong package or no valid signer), 1 = same signer as
+        this app, 2 = valid Controlatron APK signed with a different key. */
+    private static int checkApk(File apk) {
         try {
             String mine = activity.getPackageName();
             PackageManager pm = activity.getPackageManager();
             PackageInfo a = pm.getPackageInfo(mine, PackageManager.GET_SIGNING_CERTIFICATES);
             PackageInfo b = pm.getPackageArchiveInfo(apk.getAbsolutePath(),
                     PackageManager.GET_SIGNING_CERTIFICATES);
-            if (b == null || a.signingInfo == null || b.signingInfo == null) return true;
+            if (b == null || !mine.equals(b.packageName)) return 0;
+            if (a.signingInfo == null || b.signingInfo == null) return 0;
             android.content.pm.Signature[] x = a.signingInfo.getApkContentsSigners();
             android.content.pm.Signature[] y = b.signingInfo.getApkContentsSigners();
-            if (x == null || y == null || x.length == 0 || y.length == 0) return true;
-            return x[0].equals(y[0]);
+            if (x == null || y == null || x.length == 0 || y.length == 0) return 0;
+            return x[0].equals(y[0]) ? 1 : 2;
         } catch (Throwable t) {
-            return true; /* let Android's installer decide */
+            return 0;
         }
     }
 

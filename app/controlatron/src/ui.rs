@@ -35,6 +35,7 @@ enum SliderField {
     MouseSpeed,
     MouseScroll,
     TurboHz,
+    IdleMinutes,
 }
 
 #[derive(Clone, PartialEq, Debug)]
@@ -57,7 +58,7 @@ pub enum Action {
     ShareCrash,
     ToggleTurbo(usize),
     ToggleMouseInvertScroll,
-    ToggleAutoUpdate,
+    ToggleIdleSnooze,
     ShowTutorial,
     ResetStats,
     TestHaptic,
@@ -160,6 +161,30 @@ enum W {
     Switch { x: f32, y: f32, w: f32, h: f32, on: bool, accent: u32, panel: u32, text: u32 },
     Slider { track: RectF, ratio: f32, accent: u32, panel: u32 },
     Check { cx: f32, cy: f32, size: f32, color: u32 },
+    Icon { kind: IconKind, cx: f32, cy: f32, size: f32, color: u32, width: f32 },
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum IconKind {
+    Pad,
+    Look,
+    Feel,
+    System,
+    Settings,
+    Pair,
+    Update,
+    Vibrate,
+    Moon,
+    Help,
+}
+
+/// Optional leading mark on a settings row: a yellow alert badge, a live
+/// spinner ring or a vector icon.
+#[derive(Clone, Copy)]
+enum Lead {
+    Badge,
+    Spinner,
+    Icon(IconKind),
 }
 
 /// A 3D button from the cached content: its face geometry plus the label or
@@ -298,6 +323,182 @@ fn stroke_circle_color(pix: &mut Pixmap, cx: f32, cy: f32, r: f32, color: u32, w
     stroke_circle(pix, cx, cy, r, &p, width);
 }
 
+/// Strokes an arc around (cx, cy) from angle a0 (radians) through sweep.
+fn stroke_arc(
+    pix: &mut Pixmap,
+    cx: f32,
+    cy: f32,
+    r: f32,
+    a0: f32,
+    sweep: f32,
+    color: u32,
+    width: f32,
+) {
+    let steps = ((sweep.abs() / std::f32::consts::TAU) * 40.0).ceil().max(6.0) as usize;
+    let mut pb = PathBuilder::new();
+    for i in 0..=steps {
+        let a = a0 + sweep * i as f32 / steps as f32;
+        let x = cx + r * a.cos();
+        let y = cy + r * a.sin();
+        if i == 0 {
+            pb.move_to(x, y);
+        } else {
+            pb.line_to(x, y);
+        }
+    }
+    if let Some(path) = pb.finish() {
+        let mut p = Paint::default();
+        p.anti_alias = true;
+        p.set_color(argb(color));
+        let stroke = Stroke {
+            width,
+            line_cap: LineCap::Round,
+            line_join: tiny_skia::LineJoin::Round,
+            ..Default::default()
+        };
+        pix.stroke_path(&path, &p, &stroke, Transform::identity(), None);
+    }
+}
+
+/// Small vector icons drawn with the theme colour (gear, download, vibration,
+/// moon, gamepad, bluetooth and so on). No images are loaded.
+fn draw_icon(pix: &mut Pixmap, kind: IconKind, cx: f32, cy: f32, size: f32, color: u32, width: f32) {
+    let s = size * 0.5;
+    let stroke = |pix: &mut Pixmap, pb: PathBuilder| {
+        if let Some(path) = pb.finish() {
+            let mut p = Paint::default();
+            p.anti_alias = true;
+            p.set_color(argb(color));
+            let st = Stroke {
+                width,
+                line_cap: LineCap::Round,
+                line_join: tiny_skia::LineJoin::Round,
+                ..Default::default()
+            };
+            pix.stroke_path(&path, &p, &st, Transform::identity(), None);
+        }
+    };
+    match kind {
+        IconKind::Pad => {
+            let body = RectF::new(cx - s, cy - s * 0.66, s * 2.0, s * 1.34);
+            if let Some(path) = round_rect_path(body.x, body.y, body.w, body.h, [s * 0.55; 4]) {
+                let mut p = Paint::default();
+                p.anti_alias = true;
+                p.set_color(argb(color));
+                let st = Stroke { width, line_cap: LineCap::Round, ..Default::default() };
+                pix.stroke_path(&path, &p, &st, Transform::identity(), None);
+            }
+            let mut pb = PathBuilder::new();
+            pb.move_to(cx - s * 0.46, cy);
+            pb.line_to(cx - s * 0.14, cy);
+            pb.move_to(cx - s * 0.30, cy - s * 0.16);
+            pb.line_to(cx - s * 0.30, cy + s * 0.16);
+            stroke(pix, pb);
+            fill_circle_color(pix, cx + s * 0.24, cy - s * 0.10, width * 0.85, color);
+            fill_circle_color(pix, cx + s * 0.44, cy + s * 0.10, width * 0.85, color);
+        }
+        IconKind::Look => {
+            stroke_circle_color(pix, cx, cy, s * 0.82, color, width);
+            fill_circle_color(pix, cx, cy, s * 0.26, color);
+            fill_circle_color(pix, cx - s * 0.36, cy - s * 0.36, width * 0.8, color);
+            fill_circle_color(pix, cx + s * 0.42, cy - s * 0.30, width * 0.8, color);
+        }
+        IconKind::Feel => {
+            let mut pb = PathBuilder::new();
+            for (k, xo) in [(-0.36f32, -0.22f32), (0.0, 0.28), (0.36, -0.06)] {
+                pb.move_to(cx - s * 0.78, cy + s * k);
+                pb.line_to(cx + s * 0.78, cy + s * k);
+                let _ = xo;
+            }
+            stroke(pix, pb);
+            for (k, xo) in [(-0.36f32, -0.22f32), (0.0, 0.28), (0.36, -0.06)] {
+                fill_circle_color(pix, cx + s * xo, cy + s * k, s * 0.16, color);
+            }
+        }
+        IconKind::System | IconKind::Settings => {
+            let mut pb = PathBuilder::new();
+            for i in 0..8 {
+                let a = i as f32 * std::f32::consts::FRAC_PI_4;
+                pb.move_to(cx + a.cos() * s * 0.42, cy + a.sin() * s * 0.42);
+                pb.line_to(cx + a.cos() * s * 0.80, cy + a.sin() * s * 0.80);
+            }
+            stroke(pix, pb);
+            stroke_circle_color(pix, cx, cy, s * 0.34, color, width);
+            fill_circle_color(pix, cx, cy, s * 0.12, color);
+        }
+        IconKind::Pair => {
+            let mut pb = PathBuilder::new();
+            pb.move_to(cx, cy - s * 0.86);
+            pb.line_to(cx, cy + s * 0.86);
+            pb.move_to(cx, cy - s * 0.86);
+            pb.line_to(cx + s * 0.50, cy - s * 0.42);
+            pb.line_to(cx - s * 0.34, cy);
+            pb.line_to(cx + s * 0.50, cy + s * 0.42);
+            pb.line_to(cx, cy + s * 0.86);
+            stroke(pix, pb);
+        }
+        IconKind::Update => {
+            let mut pb = PathBuilder::new();
+            pb.move_to(cx, cy - s * 0.86);
+            pb.line_to(cx, cy + s * 0.34);
+            pb.move_to(cx - s * 0.42, cy - s * 0.10);
+            pb.line_to(cx, cy + s * 0.34);
+            pb.line_to(cx + s * 0.42, cy - s * 0.10);
+            pb.move_to(cx - s * 0.78, cy + s * 0.72);
+            pb.line_to(cx + s * 0.78, cy + s * 0.72);
+            stroke(pix, pb);
+        }
+        IconKind::Vibrate => {
+            let body = RectF::new(cx - s * 0.26, cy - s * 0.62, s * 0.52, s * 1.24);
+            if let Some(path) = round_rect_path(body.x, body.y, body.w, body.h, [s * 0.16; 4]) {
+                let mut p = Paint::default();
+                p.anti_alias = true;
+                p.set_color(argb(color));
+                let st = Stroke { width, line_cap: LineCap::Round, ..Default::default() };
+                pix.stroke_path(&path, &p, &st, Transform::identity(), None);
+            }
+            stroke_arc(pix, cx, cy, s * 0.58, -0.9, 1.8, color, width);
+            stroke_arc(pix, cx, cy, s * 0.58, std::f32::consts::PI - 0.9, 1.8, color, width);
+        }
+        IconKind::Moon => {
+            stroke_arc(pix, cx, cy, s * 0.54, 0.55, 5.18, color, width * 1.55);
+            stroke_arc(pix, cx, cy, s * 0.86, 0.2, 0.8, color, width * 0.8);
+        }
+        IconKind::Help => {
+            stroke_circle_color(pix, cx, cy, s * 0.84, color, width);
+            let mut pb = PathBuilder::new();
+            pb.move_to(cx, cy - s * 0.12);
+            pb.line_to(cx, cy + s * 0.34);
+            stroke(pix, pb);
+            fill_circle_color(pix, cx, cy - s * 0.40, width * 0.95, color);
+        }
+    }
+}
+
+/// Spinning loading ring drawn with the theme accent colour.
+fn draw_spinner(pix: &mut Pixmap, cx: f32, cy: f32, r: f32, pal: &Palette, dp: f32) {
+    let track = if pal.light_panel() {
+        0x22000000u32
+    } else {
+        0x33FFFFFFu32
+    };
+    stroke_circle_color(pix, cx, cy, r, track, (2.6 * dp).max(2.0));
+    let t = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0.0, |d| d.as_secs_f32());
+    let a0 = (t * 4.6) % std::f32::consts::TAU;
+    stroke_arc(
+        pix,
+        cx,
+        cy,
+        r,
+        a0,
+        std::f32::consts::TAU * 0.70,
+        pal.accent,
+        (2.8 * dp).max(2.2),
+    );
+}
+
 /// Gradient face of a 3D button. `mask` limits the fill to the content area
 /// when the pressed animation is drawn on top of the cached buffer.
 fn draw_btn_face(
@@ -389,6 +590,14 @@ fn shift_part(w: &W, dx: f32, dy: f32) -> Option<W> {
             accent: *accent,
             panel: *panel,
             text: *text,
+        },
+        W::Icon { kind, cx, cy, size, color, width } => W::Icon {
+            kind: *kind,
+            cx: cx + dx,
+            cy: cy + dy,
+            size: *size,
+            color: *color,
+            width: *width,
         },
         _ => return None,
     })
@@ -554,6 +763,9 @@ fn draw_widget(pix: &mut Pixmap, w: &W, text: &TextEngine, rtl: bool) {
                 pix.stroke_path(&path, &p, &stroke, Transform::identity(), None);
             }
         }
+        W::Icon { kind, cx, cy, size, color, width } => {
+            draw_icon(pix, *kind, *cx, *cy, *size, *color, *width);
+        }
     }
 }
 
@@ -623,6 +835,8 @@ struct B<'a> {
     conn_sent: i32,
     conn_failed: i32,
     upd: UpdateInfo,
+    /// Spinner centre and radius in content coordinates (set by the update row).
+    spinner: Option<(f32, f32, f32)>,
     y: f32,
     ws: Vec<W>,
     hits: Vec<Hot>,
@@ -642,6 +856,7 @@ fn slider_spec(field: SliderField) -> (i32, i32, i32) {
         SliderField::MouseSpeed => (40, 200, 10),
         SliderField::MouseScroll => (20, 300, 10),
         SliderField::TurboHz => (2, 20, 1),
+        SliderField::IdleMinutes => (1, 30, 1),
     }
 }
 
@@ -659,6 +874,7 @@ fn slider_value(cfg: &Config, field: SliderField) -> i32 {
         SliderField::MouseSpeed => cfg.mouse_sens_pct,
         SliderField::MouseScroll => cfg.mouse_scroll_pct,
         SliderField::TurboHz => cfg.turbo_hz,
+        SliderField::IdleMinutes => cfg.idle_minutes,
     }
 }
 
@@ -679,6 +895,7 @@ fn slider_apply(cfg: &mut Config, field: SliderField, v: i32) {
         SliderField::MouseSpeed => cfg.mouse_sens_pct = v,
         SliderField::MouseScroll => cfg.mouse_scroll_pct = v,
         SliderField::TurboHz => cfg.turbo_hz = v,
+        SliderField::IdleMinutes => cfg.idle_minutes = v,
     }
 }
 
@@ -819,7 +1036,17 @@ impl<'a> B<'a> {
     }
 
     /// Raised 3D tile for a clickable settings row; tiles replace dividers.
-    fn nav_row(&mut self, label: &str, value: &str, action: Action, _first: bool, chevron: bool) {
+    /// `lead` draws a yellow alert badge, a live spinner or an icon on the
+    /// starting side of the label.
+    fn nav_row(
+        &mut self,
+        label: &str,
+        value: &str,
+        action: Action,
+        _first: bool,
+        chevron: bool,
+        lead: Option<Lead>,
+    ) {
         let h = self.dp(54.0);
         let depth = self.dp(2.5);
         let top = self.y;
@@ -847,8 +1074,47 @@ impl<'a> B<'a> {
         let chev_half = self.dp(4.5);
         let chev_col = blend(self.pal.text, self.pal.bg, 0.45);
         let chev_width = self.dp(2.0);
+        let lead_w = if lead.is_some() { self.dp(26.0) } else { 0.0 };
+        if let Some(mark) = lead {
+            let cx = if self.rtl { right - self.dp(9.0) } else { left + self.dp(9.0) };
+            match mark {
+                Lead::Badge => {
+                    let r = self.dp(10.0);
+                    self.ws.push(W::Circle {
+                        cx,
+                        cy,
+                        r,
+                        fill: Some(0xFFFFC21A),
+                        border: Some((blend(0xFFFFC21A, 0xFF000000, 0.28), self.dp(1.2))),
+                    });
+                    let es = self.dp(13.5);
+                    self.text_at(cx, cy + es * 0.36, es, 0xFF1B1200, "!".to_string(), Align::Center, true);
+                }
+                Lead::Spinner => {
+                    self.spinner = Some((cx, cy, self.dp(9.5)));
+                }
+                Lead::Icon(kind) => {
+                    self.ws.push(W::Icon {
+                        kind,
+                        cx,
+                        cy,
+                        size: self.dp(17.0),
+                        color: label_color,
+                        width: self.dp(1.9),
+                    });
+                }
+            }
+        }
         if self.rtl {
-            self.text_at(right, base, size, label_color, label.to_string(), Align::Right, false);
+            self.text_at(
+                right - lead_w,
+                base,
+                size,
+                label_color,
+                label.to_string(),
+                Align::Right,
+                false,
+            );
             if chevron {
                 self.ws.push(W::Chevron {
                     cx: left + chev_half,
@@ -869,7 +1135,15 @@ impl<'a> B<'a> {
                 false,
             );
         } else {
-            self.text_at(left, base, size, label_color, label.to_string(), Align::Left, false);
+            self.text_at(
+                left + lead_w,
+                base,
+                size,
+                label_color,
+                label.to_string(),
+                Align::Left,
+                false,
+            );
             if chevron {
                 self.ws.push(W::Chevron {
                     cx: right - chev_half,
@@ -1106,7 +1380,13 @@ impl<'a> B<'a> {
         let size = self.dp(15.0);
         let base = top + self.dp(28.0);
         let label_color = self.pal.label_text();
-        let suffix = if suffix == " ms" { i18n::ms_suffix(self.lang) } else { suffix };
+        let suffix = if suffix == " ms" {
+            i18n::ms_suffix(self.lang)
+        } else if suffix == " min" {
+            i18n::min_suffix(self.lang)
+        } else {
+            suffix
+        };
         let value_str = format!("{value}{suffix}");
         let vsize = self.dp(13.5);
         if self.rtl {
@@ -1440,6 +1720,19 @@ impl<'a> B<'a> {
     }
 
     fn action_button(&mut self, label: &str, action: Action, primary: bool) {
+        self.action_button_icon(label, action, primary, None, false);
+    }
+
+    /// 3D action button with an optional leading vector icon and a yellow
+    /// alert badge (used on the menu Settings button when an update is ready).
+    fn action_button_icon(
+        &mut self,
+        label: &str,
+        action: Action,
+        primary: bool,
+        icon: Option<IconKind>,
+        badge: bool,
+    ) {
         let h = self.dp(50.0);
         let depth = self.dp(5.0);
         let rect = RectF::new(self.x, self.y + self.dp(2.0), self.cw, h);
@@ -1452,15 +1745,6 @@ impl<'a> B<'a> {
                 edge: self.accent_edge(),
                 depth,
             });
-            self.text_at(
-                rect.x + rect.w / 2.0,
-                rect.y + h / 2.0 + self.dp(15.0) * 0.35,
-                self.dp(15.0),
-                self.pal.on_accent(),
-                label.to_string(),
-                Align::Center,
-                true,
-            );
         } else {
             self.ws.push(W::Btn3d {
                 rect,
@@ -1469,15 +1753,62 @@ impl<'a> B<'a> {
                 edge: self.neutral_edge(),
                 depth,
             });
-            self.text_at(
-                rect.x + rect.w / 2.0,
-                rect.y + h / 2.0 + self.dp(14.5) * 0.35,
-                self.dp(14.5),
-                self.pal.label_text(),
-                label.to_string(),
-                Align::Center,
-                true,
-            );
+        }
+        let color = if primary { self.pal.on_accent() } else { self.pal.label_text() };
+        let size = if primary { self.dp(15.0) } else { self.dp(14.5) };
+        let cy = rect.y + h / 2.0;
+        match icon {
+            Some(kind) => {
+                let iw = self.dp(18.0);
+                let gap = self.dp(9.0);
+                let tw = self.measure(label, size, true);
+                let total = iw + gap + tw;
+                let start = rect.x + (rect.w - total) / 2.0;
+                self.ws.push(W::Icon {
+                    kind,
+                    cx: start + iw / 2.0,
+                    cy,
+                    size: iw,
+                    color,
+                    width: self.dp(1.9),
+                });
+                self.text_at(
+                    start + iw + gap,
+                    cy + size * 0.35,
+                    size,
+                    color,
+                    label.to_string(),
+                    Align::Left,
+                    true,
+                );
+            }
+            None => {
+                self.text_at(
+                    rect.x + rect.w / 2.0,
+                    cy + size * 0.35,
+                    size,
+                    color,
+                    label.to_string(),
+                    Align::Center,
+                    true,
+                );
+            }
+        }
+        if badge {
+            let cx = if self.rtl {
+                rect.x + self.dp(22.0)
+            } else {
+                rect.x + rect.w - self.dp(22.0)
+            };
+            self.ws.push(W::Circle {
+                cx,
+                cy,
+                r: self.dp(10.5),
+                fill: Some(0xFFFFC21A),
+                border: Some((blend(0xFFFFC21A, 0xFF000000, 0.28), self.dp(1.2))),
+            });
+            let es = self.dp(14.0);
+            self.text_at(cx, cy + es * 0.36, es, 0xFF1B1200, "!".to_string(), Align::Center, true);
         }
         self.hits.push(Hot {
             rect: RectF::new(rect.x, rect.y, rect.w, h + depth).inflate(self.dp(2.0)),
@@ -1647,10 +1978,30 @@ fn build_menu(b: &mut B) {
         b.action_button(&grant, Action::GrantPermission, true);
     }
 
-    // Primary actions.
-    b.action_button(&b.t("SETTINGS", "الإعدادات"), Action::OpenSettings(1), true);
-    b.action_button(&b.t("PAIR A PC", "اقترن بجهاز كمبيوتر"), Action::Pairing, false);
-    b.action_button(&b.t("PC has no Bluetooth?", "الكمبيوتر لا يوجد به بلوتوث؟"), Action::OpenHelp, false);
+    // Primary actions with vector icons; Settings carries the yellow update
+    // alert when a new release is ready.
+    let has_update = b.upd.state == UPD_AVAILABLE;
+    b.action_button_icon(
+        &b.t("SETTINGS", "الإعدادات"),
+        Action::OpenSettings(1),
+        true,
+        Some(IconKind::Settings),
+        has_update,
+    );
+    b.action_button_icon(
+        &b.t("PAIR A PC", "اقترن بجهاز كمبيوتر"),
+        Action::Pairing,
+        false,
+        Some(IconKind::Pair),
+        false,
+    );
+    b.action_button_icon(
+        &b.t("PC has no Bluetooth?", "الكمبيوتر لا يوجد به بلوتوث؟"),
+        Action::OpenHelp,
+        false,
+        Some(IconKind::Help),
+        false,
+    );
 
     // Paired PCs chosen directly from the app.
     if !b.bt_devices.is_empty() {
@@ -1665,7 +2016,7 @@ fn build_menu(b: &mut B) {
             } else {
                 b.t("Connect", "اتصال")
             };
-            b.nav_row(&lbl, &val, Action::ConnectBt(addr.clone()), i == 0, false);
+            b.nav_row(&lbl, &val, Action::ConnectBt(addr.clone()), i == 0, false, None);
         }
         b.card_end(start, card_top);
         b.y += b.dp(10.0);
@@ -1673,7 +2024,7 @@ fn build_menu(b: &mut B) {
 
     b.y += b.dp(14.0);
     let foot_size = b.dp(11.0);
-    let foot = "Controlatron 9.11-Rust".to_string();
+    let foot = "Controlatron 9.12-Rust".to_string();
     b.text_at(
         b.x + b.cw / 2.0,
         b.y + foot_size,
@@ -1779,7 +2130,13 @@ fn build_settings(b: &mut B, tab: usize) {
             b.slider_row(&b.t("Haptic length", "مدة الاهتزاز"), SliderField::HapticMs, " ms", false);
             b.card_end(start, top);
             b.y += b.dp(6.0);
-            b.action_button(&b.t("Test vibration", "اختبار الاهتزاز"), Action::TestHaptic, false);
+            b.action_button_icon(
+                &b.t("Test vibration", "اختبار الاهتزاز"),
+                Action::TestHaptic,
+                false,
+                Some(IconKind::Vibrate),
+                false,
+            );
 
             b.section(&b.t("Mouse", "الماوس"));
             let (start, top) = b.card_begin();
@@ -1919,9 +2276,12 @@ fn build_settings(b: &mut B, tab: usize) {
                 }
             }
             let upd_act = if clickable { Action::UpdateNow } else { Action::SetTab(3) };
-            b.nav_row(&upd_lbl, &upd_val, upd_act, true, chevron);
-            let au = b.t("Auto update in background", "تحديث تلقائي في الخلفية");
-            b.toggle_row(&au, b.cfg.auto_update, Action::ToggleAutoUpdate, false);
+            let lead = match b.upd.state {
+                UPD_AVAILABLE => Lead::Badge,
+                UPD_CHECKING | UPD_DOWNLOADING | UPD_INSTALLING => Lead::Spinner,
+                _ => Lead::Icon(IconKind::Update),
+            };
+            b.nav_row(&upd_lbl, &upd_val, upd_act, true, chevron, Some(lead));
             b.card_end(start, top);
             if hint_on {
                 if b.upd.state == UPD_NEED_UNINSTALL {
@@ -1972,7 +2332,15 @@ fn build_settings(b: &mut B, tab: usize) {
             b.toggle_row(&sp, b.cfg.show_splash, Action::ToggleSplash, true);
             let ks = b.t("Keep screen on", "إبقاء الشاشة مضاءة");
             b.toggle_row(&ks, b.cfg.keep_screen_on, Action::ToggleKeepScreenOn, false);
+            let sn = b.t("Snooze when idle", "الوضع الخفيف عند الخمول");
+            b.toggle_row(&sn, b.cfg.idle_snooze, Action::ToggleIdleSnooze, false);
+            b.slider_row(&b.t("Snooze after", "الخمول بعد"), SliderField::IdleMinutes, " min", false);
             b.card_end(start, top);
+            b.y += b.dp(4.0);
+            b.hint(&b.t(
+                "Snooze stops input reports when you do not touch the pad for a while, to save battery. Tap the screen to wake.",
+                "الوضع الخفيف يوقف إرسال تقارير الإدخال عند عدم لمس اللوحة لمدة، لتوفير البطارية. اضغط على الشاشة للإيقاظ.",
+            ));
             b.y += b.dp(6.0);
             b.action_button(&b.t("Show tutorial again", "إظهار الشرح مرة أخرى"), Action::ShowTutorial, false);
 
@@ -1992,7 +2360,7 @@ fn build_settings(b: &mut B, tab: usize) {
             let pub_lbl = b.t("Publisher", "الناشر");
             b.info_row(&pub_lbl, "Xoventic", false);
             let ver = b.t("Version", "الإصدار");
-            b.info_row(&ver, "9.11-Rust", false);
+            b.info_row(&ver, "9.12-Rust", false);
             b.card_end(start, top);
 
             b.section(&b.t("Reset", "إعادة الضبط"));
@@ -2051,6 +2419,7 @@ struct ContentCache {
     origin_x: f32,
     origin_y: f32,
     area: RectF,
+    spinner: Option<(f32, f32, f32)>,
 }
 
 struct Built {
@@ -2062,6 +2431,7 @@ struct Built {
     scroll_max: f32,
     content_h: f32,
     area: RectF,
+    spinner: Option<(f32, f32, f32)>,
 }
 
 pub struct Ui {
@@ -2297,6 +2667,11 @@ impl Ui {
                 .toast
                 .as_ref()
                 .map_or(false, |(_, t)| t.elapsed() < Duration::from_millis(1600))
+            || (self.screen.is_some()
+                && matches!(
+                    self.upd.state,
+                    UPD_CHECKING | UPD_DOWNLOADING | UPD_INSTALLING
+                ))
     }
 
     fn start_anim(&mut self, ms: u64) {
@@ -2934,6 +3309,74 @@ impl Ui {
         self.draw_toast(frame, pal, text, w, h, cfg.rtl());
     }
 
+    /// Draws the snooze overlay pill on the dimmed pad. Wake with a tap.
+    pub fn draw_snooze(&self, frame: &mut Pixmap, cfg: &Config, pal: &Palette, text: &TextEngine) {
+        let w = frame.width() as f32;
+        let h = frame.height() as f32;
+        let dp = w.min(h) / 411.43;
+        let rtl = cfg.rtl();
+        let msg = i18n::tr(
+            cfg.lang(),
+            "Snooze - tap to wake",
+            "الوضع الخفيف - اضغط للإيقاظ",
+        );
+        let mut sc = Paint::default();
+        sc.set_color(Color::from_rgba8(0, 0, 0, 0x6E));
+        if let Some(r) = Rect::from_xywh(0.0, 0.0, w, h) {
+            frame.fill_rect(r, &sc, Transform::identity(), None);
+        }
+        let size = 15.0 * dp;
+        let tw = text.measure(msg, size, rtl, true);
+        let icon_w = 22.0 * dp;
+        let gap = 10.0 * dp;
+        let pad_x = 18.0 * dp;
+        let bw = (tw + icon_w + gap + pad_x * 2.0).min(w - 32.0 * dp);
+        let bh = 46.0 * dp;
+        let bx = (w - bw) / 2.0;
+        let by = h - bh - 30.0 * dp;
+        let rect = RectF::new(bx, by, bw, bh);
+        let rad = bh / 2.0;
+        fill_round(frame, rect, [rad; 4], blend(pal.panel, pal.accent, 0.20));
+        stroke_round(
+            frame,
+            rect,
+            [rad; 4],
+            blend(pal.accent, 0xFFFFFFFF, 0.35),
+            1.5 * dp,
+        );
+        let icon_cx = if rtl {
+            bx + bw - pad_x - icon_w / 2.0
+        } else {
+            bx + pad_x + icon_w / 2.0
+        };
+        draw_icon(
+            frame,
+            IconKind::Moon,
+            icon_cx,
+            by + bh / 2.0,
+            icon_w,
+            pal.accent_bright(),
+            2.0 * dp,
+        );
+        let tx = if rtl {
+            bx + bw - pad_x - icon_w - gap
+        } else {
+            bx + pad_x + icon_w + gap
+        };
+        let align = if rtl { Align::Right } else { Align::Left };
+        text.draw(
+            frame,
+            msg,
+            size,
+            pal.text,
+            tx,
+            by + bh / 2.0 + size * 0.35,
+            align,
+            rtl,
+            true,
+        );
+    }
+
     fn draw_toast(
         &mut self,
         frame: &mut Pixmap,
@@ -3542,9 +3985,9 @@ impl Ui {
             conn_state: self.conn_state,
             conn_sent: 0,
             conn_failed: 0,
-            upd_state: -1,
+            upd_state: self.upd.state,
             upd_progress: 0,
-            upd_version: String::new(),
+            upd_version: self.upd.version.clone(),
             upd_asset: String::new(),
             upd_notes: String::new(),
             w: w as u32,
@@ -3560,6 +4003,7 @@ impl Ui {
                 &self.devices,
                 &self.names,
                 &self.bt_devices,
+                self.upd.state,
                 w,
                 h,
             ) {
@@ -3576,6 +4020,7 @@ impl Ui {
                         origin_x: 0.0,
                         origin_y: 0.0,
                         area: b.area,
+                        spinner: b.spinner,
                     });
                 }
                 None => {
@@ -3675,7 +4120,7 @@ impl Ui {
                 h,
             ) {
                 Some(b) => {
-                    self.cache = Some(ContentCache {
+                                        self.cache = Some(ContentCache {
                         key,
                         buf: b.buf,
                         base: b.base,
@@ -3687,6 +4132,7 @@ impl Ui {
                         origin_x: 0.0,
                         origin_y: 0.0,
                         area: b.area,
+                        spinner: b.spinner,
                     });
                 }
                 None => {
@@ -3711,6 +4157,11 @@ impl Ui {
         }
         let dy = (slide - scroll).round() as i32;
         blit(frame, &c.buf, 0, dy, (0, 0, fw, fh));
+        if matches!(self.upd.state, UPD_CHECKING | UPD_DOWNLOADING | UPD_INSTALLING) {
+            if let Some((sx, sy, sr)) = c.spinner {
+                draw_spinner(frame, sx, sy + slide - scroll, sr, pal, dp);
+            }
+        }
         for (i, hot) in c.hits.iter().enumerate() {
             let shifted = RectF::new(
                 hot.rect.x,
@@ -3741,6 +4192,7 @@ fn build_menu_cache(
     devices: &[String; 5],
     names: &[String; 5],
     bt_devices: &[(String, String)],
+    upd_state: i32,
     w: f32,
     h: f32,
 ) -> Option<Built> {
@@ -3769,7 +4221,8 @@ fn build_menu_cache(
         host,
         conn_sent: 0,
         conn_failed: 0,
-        upd: UpdateInfo::default(),
+        upd: UpdateInfo { state: upd_state, ..UpdateInfo::default() },
+        spinner: None,
         y: 0.0,
         ws: Vec::new(),
         hits: Vec::new(),
@@ -3792,6 +4245,7 @@ fn build_menu_cache(
         scroll_max: max_scroll,
         content_h,
         area: RectF::new(0.0, 0.0, area_w, area_h),
+        spinner: b.spinner,
     })
 }
 
@@ -3858,6 +4312,7 @@ fn build_settings_cache(
         conn_sent,
         conn_failed,
         upd: upd.clone(),
+        spinner: None,
         y: 14.0 * dp,
         ws: Vec::new(),
         hits: Vec::new(),
@@ -4006,14 +4461,28 @@ fn build_settings_cache(
             });
         }
         let color = if on { pal.on_accent() } else { pal.label_text() };
-        let base_y = tabs_y + tab_inset + tab_face_h / 2.0 + tab_size * 0.35;
+        let tab_face_cy = tabs_y + tab_inset + tab_face_h / 2.0;
+        let base_y = tab_face_cy + tab_size * 0.35;
+        let tab_icons = [IconKind::Pad, IconKind::Look, IconKind::Feel, IconKind::System];
+        let isz = 14.0 * dp;
+        let igap = 6.0 * dp;
+        let tw = b.measure(&tab_labels[i], tab_size, on);
+        let start = sx + (slot_w - (isz + igap + tw)) / 2.0;
+        b.ws.push(W::Icon {
+            kind: tab_icons[i],
+            cx: start + isz / 2.0,
+            cy: tab_face_cy,
+            size: isz,
+            color,
+            width: 1.7 * dp,
+        });
         b.text_at(
-            sx + slot_w / 2.0,
+            start + isz + igap,
             base_y,
             tab_size,
             color,
             tab_labels[i].to_string(),
-            Align::Center,
+            Align::Left,
             on,
         );
         b.hits.push(Hot { rect: slot_rect, hit: Hit::Click(Action::SetTab(i)) });
@@ -4040,6 +4509,7 @@ fn build_settings_cache(
         scroll_max: max_scroll,
         content_h,
         area: RectF::new(0.0, 0.0, w, h),
+        spinner: b.spinner,
     })
 }
 
@@ -4075,7 +4545,10 @@ fn collect_btns(ws: &[W]) -> Vec<BtnFace> {
                         parts.push(w2.clone());
                     }
                 }
-                W::XIcon { cx, cy, .. } | W::Chevron { cx, cy, .. } | W::Circle { cx, cy, .. } => {
+                W::XIcon { cx, cy, .. }
+                | W::Chevron { cx, cy, .. }
+                | W::Circle { cx, cy, .. }
+                | W::Icon { cx, cy, .. } => {
                     if *cx >= rect.x
                         && *cx <= rect.x + rect.w
                         && *cy >= rect.y
@@ -4223,8 +4696,8 @@ pub fn apply_action(action: &Action, cfg: &mut Config, ui: &mut Ui) -> Applied {
             cfg.mouse_invert_scroll = !cfg.mouse_invert_scroll;
             changed = true;
         }
-        Action::ToggleAutoUpdate => {
-            cfg.auto_update = !cfg.auto_update;
+        Action::ToggleIdleSnooze => {
+            cfg.idle_snooze = !cfg.idle_snooze;
             changed = true;
         }
         Action::ShowTutorial => {

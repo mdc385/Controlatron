@@ -29,9 +29,21 @@ This repository is public and contains no secrets:
   `https://api.github.com/repos/mdc385/Controlatron/releases/latest`, and
   when you tap the update row it downloads the official APK from
   `https://github.com/mdc385/Controlatron/releases/...`.
+- Only HTTPS URLs on GitHub hosts are allowed for the update check and
+  download (including GitHub's content CDN after redirects).
+- The downloaded APK must have the `com.mouha.switchpad.rust` package name and
+  a valid signer before it is handed to the installer. A file with a wrong
+  package name or no valid signer is rejected and deleted.
 - Update downloads are verified by size and installed by Android's
   `PackageInstaller`. Android shows the install confirmation and checks the
   APK signature (it must match the installed Controlatron key).
+- Cleartext network traffic is disabled for the app (`usesCleartextTraffic="false"`).
+- Bluetooth HID connections are accepted only from paired (bonded) devices; a
+  non-bonded device is disconnected at once, and manual connect requests are
+  checked for a valid address and bond state.
+- Idle snooze (off after 1-30 minutes set by the user, on by default after
+  5 minutes) stops sending input reports after a neutral report and wakes on
+  touch.
 - If a release uses a new signing key, the app does not install it over the
   old version. It saves the downloaded APK to the public Downloads folder
   and offers to open Android's uninstall dialog for the old app.
@@ -52,7 +64,7 @@ There are no other permissions.
 
 ## Supported versions
 
-Only the latest release (`v9.11-rust`) receives fixes.
+Only the latest release (`v9.12-rust`) receives fixes.
 
 Signing key: v9.3-rust and later use a new release key. v9.2-rust and older
 releases used the previous key and cannot be updated in place; remove the
