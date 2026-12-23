@@ -4,6 +4,7 @@
 /Controlatron/build/
 /R-Controlatron/build/
 /R-Controlatron/controlatron/target/
+/Testaron/target/
 *.apk
 *.aab
 *.zip
@@ -47,3 +48,7 @@ desktop.ini
 
 # ---- private archive: old pre-Rust code, never published --------
 /archive/
+
+# ---- private notes: never published --------------------------------
+/WORKLOG.md
+/docs/DEVELOPMENT.md

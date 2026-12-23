@@ -5,6 +5,10 @@ and `R-Controlatron/` (Rust app). They share `res/` and `assets/` at the
 repository root and use separate release tags (`vX.Y` for Controlatron,
 `vX.Y-rust` for R-Controlatron).
 
+`Testaron/` is a Windows test bench (Rust, Win32) that reads the HID reports
+of both apps: the 7-byte gamepad report and the 4-byte mouse report of
+R-Controlatron. It uses the same 8 themes and the same two languages.
+
 This document describes how R-Controlatron v9.14 (Rust) is organized and how
 the pieces talk to each other.
 

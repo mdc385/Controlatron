@@ -3,6 +3,20 @@
 All notable releases of Controlatron. Download the APKs from
 [GitHub Releases](../../releases).
 
+## Testaron 2.1 - 2026-12-23
+
+Windows test bench updated for both apps, new theme design, repository clean-up.
+
+### Testaron
+- Supports **both editions**: Controlatron (Java, gamepad only) and R-Controlatron (Rust, gamepad + mouse collections). Matches all three HID product names (Nintendo Switch Pro Controller, Xbox Wireless Controller, DualSense Wireless Controller), "Wireless HID Gamepad" and the Bluetooth name "Controlatron".
+- Reads the R-Controlatron **mouse report** (report id 2: buttons, X, Y, wheel) and shows it under the gamepad hex, with a live Mouse pill when only mouse reports arrive. The App row shows `Controlatron (Java)` or `R-Controlatron (Rust)` (the Rust app is recognised by its mouse collection).
+- **New theme design**: same 8 themes and colours as Controlatron / R-Controlatron (Midnight, Ocean, Sakura, Forest, Daylight, Sunset, Grape, Carbon) with the same surface, border, text, muted and on-accent rules. Header title is now TESTARON; 8 theme dots; texts name both apps.
+- `Testaron/build.ps1` builds with mingw-w64 gcc when found, otherwise with Visual Studio 2022 C++ tools (MSVC target).
+
+### Repository clean-up
+- Public repository trimmed: internal work log and the internal development plan are no longer tracked (ignored and kept local only). Stale artifacts removed from the local release folder.
+- README (English and Arabic), ARCHITECTURE and Testaron README updated for the two apps plus Testaron; repo layout and .gitignore tidied.
+
 ## v9.14-java (work in progress) - 2026-12-23
 
 Stage 1 of bringing the normal Java app (`Controlatron/`) up to the R-Controlatron feature set.

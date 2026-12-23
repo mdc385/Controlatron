@@ -1,9 +1,13 @@
 //! Testaron - native Windows bench for the Controlatron phone gamepad.
 //!
+//! Tests both editions: **Controlatron** (Java app, gamepad only) and
+//! **R-Controlatron** (Rust app, gamepad + mouse collections in one HID
+//! descriptor). The 8 themes use the same colours as the apps.
+//!
 //! No external crates: Win32 (user32/gdi32) for the window and GDI drawing,
-//! hid.dll/setupapi for the raw Bluetooth HID report, bthprops for a real
-//! nearby-Bluetooth inquiry, and SDL3 loaded at run time for the gamepad the
-//! game would see.
+//! hid.dll/setupapi for the raw Bluetooth HID reports (gamepad 7 bytes, mouse
+//! 4 bytes), bthprops for a real nearby-Bluetooth inquiry, and SDL3 loaded at
+//! run time for the gamepad the game would see.
 
 #![windows_subsystem = "windows"]
 #![allow(non_snake_case, non_camel_case_types, dead_code)]
@@ -258,32 +262,48 @@ struct Theme {
     light: bool,
 }
 
-const THEMES: [Theme; 5] = [
-    Theme { name_en: "Midnight", name_ar: "منتصف الليل",
-        bg: rgb(11, 15, 20), surface: rgb(19, 26, 34), surface2: rgb(27, 37, 49),
-        border: rgb(42, 55, 70), text: rgb(242, 246, 252), muted: rgb(158, 173, 190),
-        accent: rgb(76, 141, 255), on_accent: rgb(7, 14, 26),
-        good: rgb(82, 209, 136), warn: rgb(255, 176, 82), light: false },
-    Theme { name_en: "Ocean", name_ar: "المحيط",
-        bg: rgb(5, 18, 26), surface: rgb(10, 32, 42), surface2: rgb(15, 45, 58),
-        border: rgb(30, 70, 86), text: rgb(236, 250, 252), muted: rgb(146, 182, 192),
-        accent: rgb(47, 212, 196), on_accent: rgb(3, 22, 22),
-        good: rgb(126, 226, 156), warn: rgb(255, 196, 92), light: false },
-    Theme { name_en: "Sakura", name_ar: "ساكورا",
-        bg: rgb(26, 13, 20), surface: rgb(39, 20, 30), surface2: rgb(52, 27, 40),
-        border: rgb(78, 45, 62), text: rgb(255, 240, 246), muted: rgb(206, 164, 182),
-        accent: rgb(255, 111, 165), on_accent: rgb(36, 6, 20),
-        good: rgb(126, 224, 156), warn: rgb(255, 198, 118), light: false },
-    Theme { name_en: "Forest", name_ar: "الغابة",
-        bg: rgb(8, 17, 11), surface: rgb(15, 32, 23), surface2: rgb(22, 44, 32),
-        border: rgb(38, 68, 51), text: rgb(238, 250, 242), muted: rgb(154, 186, 164),
-        accent: rgb(84, 217, 140), on_accent: rgb(5, 24, 13),
-        good: rgb(120, 226, 158), warn: rgb(255, 198, 110), light: false },
-    Theme { name_en: "Daylight", name_ar: "النهار",
-        bg: rgb(241, 244, 249), surface: rgb(255, 255, 255), surface2: rgb(231, 237, 246),
-        border: rgb(205, 215, 229), text: rgb(16, 24, 34), muted: rgb(91, 103, 120),
-        accent: rgb(46, 107, 230), on_accent: rgb(255, 255, 255),
-        good: rgb(22, 150, 90), warn: rgb(190, 118, 10), light: true },
+/* Same colour model as Controlatron / R-Controlatron: every theme gives the
+   background and the panel colour; cards, borders, text, muted text and the
+   on-accent colour follow from them. */
+const fn blend(a: u32, b: u32, pct: i32) -> u32 {
+    let ar = ((a >> 16) & 0xFF) as i32;
+    let ag = ((a >> 8) & 0xFF) as i32;
+    let ab = (a & 0xFF) as i32;
+    let br = ((b >> 16) & 0xFF) as i32;
+    let bg = ((b >> 8) & 0xFF) as i32;
+    let bb = (b & 0xFF) as i32;
+    let r = (ar + (br - ar) * pct / 100) as u32;
+    let g = (ag + (bg - ag) * pct / 100) as u32;
+    let bl = (ab + (bb - ab) * pct / 100) as u32;
+    (r << 16) | (g << 8) | bl
+}
+
+const fn mk(name_en: &'static str, name_ar: &'static str,
+            bg: u32, panel: u32, accent: u32, light: bool) -> Theme {
+    let surface = panel;
+    let surface2 = if light { blend(panel, 0xFFFFFF, 72) } else { blend(panel, 0xFFFFFF, 9) };
+    let border = if light { blend(panel, 0x000000, 22) } else { blend(panel, 0xFFFFFF, 22) };
+    let text = if light { 0x11151C } else { 0xF4F7FF };
+    let muted = blend(text, bg, 34);
+    let ar = (accent >> 16) & 0xFF;
+    let ag = (accent >> 8) & 0xFF;
+    let ab = accent & 0xFF;
+    let on_accent = if 299 * ar + 587 * ag + 114 * ab > 150000 { 0x10141C } else { 0xFFFFFF };
+    let good = if light { rgb(22, 150, 90) } else { rgb(82, 209, 136) };
+    let warn = if light { rgb(190, 118, 10) } else { rgb(255, 176, 82) };
+    Theme { name_en, name_ar, bg, surface, surface2, border, text, muted, accent,
+            on_accent, good, warn, light }
+}
+
+const THEMES: [Theme; 8] = [
+    mk("Midnight", "منتصف الليل", rgb(0x07, 0x0B, 0x16), rgb(0x11, 0x18, 0x27), rgb(0x6E, 0xA8, 0xFF), false),
+    mk("Ocean", "المحيط", rgb(0x04, 0x17, 0x1B), rgb(0x0A, 0x2A, 0x2E), rgb(0x38, 0xE8, 0xC8), false),
+    mk("Sakura", "ساكورا", rgb(0x1B, 0x0A, 0x14), rgb(0x2A, 0x12, 0x20), rgb(0xFF, 0x7E, 0xB6), false),
+    mk("Forest", "الغابة", rgb(0x06, 0x17, 0x0F), rgb(0x0D, 0x24, 0x18), rgb(0x62, 0xE0, 0x8A), false),
+    mk("Daylight", "ضوء النهار", rgb(0xF4, 0xF7, 0xFC), rgb(0xFF, 0xFF, 0xFF), rgb(0x25, 0x63, 0xEB), true),
+    mk("Sunset", "الغروب", rgb(0x1C, 0x10, 0x08), rgb(0x2A, 0x1A, 0x10), rgb(0xFF, 0x9F, 0x43), false),
+    mk("Grape", "العنب", rgb(0x14, 0x0B, 0x24), rgb(0x22, 0x15, 0x36), rgb(0xB3, 0x88, 0xFF), false),
+    mk("Carbon", "الكربون", rgb(0x00, 0x00, 0x00), rgb(0x0D, 0x0D, 0x0D), rgb(0xE6, 0xE9, 0xF0), false),
 ];
 
 const LANG_EN: i32 = 0;
@@ -303,6 +323,17 @@ struct Pad {
 struct Raw {
     product: String,
     latest: Arc<Mutex<Option<[u8; 7]>>>,
+    packets: Arc<Mutex<u64>>,
+    last_ms: Arc<Mutex<u64>>,
+    report_len: usize,
+}
+
+/* R-Controlatron's composite HID descriptor also exposes a mouse collection
+   (usage page 1 / usage 2): report id 2, bytes [buttons, dx, dy, wheel].
+   The Java Controlatron app has no mouse collection. */
+struct Mouse {
+    product: String,
+    latest: Arc<Mutex<Option<[u8; 4]>>>,
     packets: Arc<Mutex<u64>>,
     last_ms: Arc<Mutex<u64>>,
     report_len: usize,
@@ -353,6 +384,7 @@ struct App {
     sdl_error: String,
     pads: Vec<Pad>,
     raws: Vec<Raw>,
+    mice: Vec<Mouse>,
     selected: usize,
     log: Log,
     started: Instant,
@@ -433,14 +465,17 @@ fn load_sdl() -> Result<Sdl, String> {
 }
 
 /* ------------------------------ raw HID --------------------------------- */
-fn start_raw_readers() -> Vec<Raw> {
+/* Reads every HID gamepad (usage page 1 / usage 5) and every HID mouse that
+   belongs to the Controlatron / R-Controlatron apps (usage page 1 / usage 2). */
+fn start_raw_readers() -> (Vec<Raw>, Vec<Mouse>) {
     let mut out = Vec::new();
+    let mut mice = Vec::new();
     unsafe {
         let mut guid = GUID { data1: 0, data2: 0, data3: 0, data4: [0; 8] };
         HidD_GetHidGuid(&mut guid);
         let devs = SetupDiGetClassDevsW(&guid, null(), null_mut(), DIGCF_PRESENT | DIGCF_DEVICEINTERFACE);
         if devs as isize == INVALID_HANDLE_VALUE || devs.is_null() {
-            return out;
+            return (out, mice);
         }
         let mut index = 0u32;
         loop {
@@ -480,18 +515,67 @@ fn start_raw_readers() -> Vec<Raw> {
             let mut caps = HIDP_CAPS::default();
             let ok = HidP_GetCaps(preparsed, &mut caps);
             HidD_FreePreparsedData(preparsed);
-            if ok == 0 || caps.UsagePage != 1 || caps.Usage != 5 || caps.InputReportByteLength == 0 {
+            if ok == 0 || caps.UsagePage != 1 || caps.InputReportByteLength == 0 {
+                CloseHandle(handle);
+                continue;
+            }
+            let is_pad = caps.Usage == 5;
+            let is_mouse = caps.Usage == 2;
+            if !is_pad && !is_mouse {
                 CloseHandle(handle);
                 continue;
             }
             let mut name_buf = [0u16; 128];
-            let mut product = String::from("HID gamepad");
+            let mut product = String::from(if is_pad { "HID gamepad" } else { "HID mouse" });
             if HidD_GetProductString(handle, name_buf.as_mut_ptr() as *mut c_void,
                                      (name_buf.len() * 2) as u32) != 0 {
                 let len = name_buf.iter().position(|&c| c == 0).unwrap_or(0);
                 if len > 0 {
                     product = String::from_utf16_lossy(&name_buf[..len]).trim().to_string();
                 }
+            }
+            if is_mouse {
+                if !is_app_name(&product) {
+                    CloseHandle(handle);
+                    continue;
+                }
+                let latest = Arc::new(Mutex::new(None));
+                let count = Arc::new(Mutex::new(0u64));
+                let seen = Arc::new(Mutex::new(0u64));
+                let l2 = latest.clone();
+                let c2 = count.clone();
+                let s2 = seen.clone();
+                let len = caps.InputReportByteLength as usize;
+                let handle_addr = handle as usize;
+                std::thread::spawn(move || {
+                    let handle = handle_addr as HANDLE;
+                    let mut buf = vec![0u8; len.max(5)];
+                    loop {
+                        let mut read = 0u32;
+                        let ok = ReadFile(handle, buf.as_mut_ptr(), buf.len() as u32, &mut read, null_mut());
+                        if ok == 0 || read == 0 {
+                            std::thread::sleep(Duration::from_millis(60));
+                            continue;
+                        }
+                        let mut report = [0u8; 4];
+                        // Numbered report: byte 0 is the report id (2).
+                        let start = if read >= 5 { 1 } else { 0 };
+                        for i in 0..4 {
+                            report[i] = *buf.get(start + i).unwrap_or(&0);
+                        }
+                        if let Ok(mut slot) = l2.lock() {
+                            *slot = Some(report);
+                        }
+                        if let Ok(mut n) = c2.lock() {
+                            *n += 1;
+                        }
+                        if let Ok(mut s) = s2.lock() {
+                            *s = now_ms();
+                        }
+                    }
+                });
+                mice.push(Mouse { product, latest, packets: count, last_ms: seen, report_len: len });
+                continue;
             }
             let latest = Arc::new(Mutex::new(None));
             let count = Arc::new(Mutex::new(0u64));
@@ -533,7 +617,7 @@ fn start_raw_readers() -> Vec<Raw> {
         }
         SetupDiDestroyDeviceInfoList(devs);
     }
-    out
+    (out, mice)
 }
 
 /* ------------------------------- polling -------------------------------- */
@@ -962,12 +1046,14 @@ fn tab_rect(i: usize) -> RECT {
     RECT { left: x, top: TAB_Y, right: x + TAB_W, bottom: TAB_Y + TAB_H }
 }
 
+/* Eight theme dots sit between the theme name and the language button:
+   centres from w-292 (Midnight) to w-124 (Carbon), 24 px apart. */
 fn theme_dot(i: usize, w: i32) -> (i32, i32) {
-    (w - 248 + i as i32 * 26, 32)
+    (w - 292 + i as i32 * 24, 32)
 }
 
 fn lang_rect(w: i32) -> RECT {
-    RECT { left: w - 118 + 0, top: 16, right: w - 22, bottom: 48 }
+    RECT { left: w - 94, top: 16, right: w - 22, bottom: 48 }
 }
 
 fn inside(r: RECT, x: i32, y: i32) -> bool {
@@ -1006,14 +1092,27 @@ fn kv(g: &Gfx, p: &Theme, x: i32, y: i32, w: i32, k: &str, v: &str, color: u32) 
     }
 }
 
+/* Both apps register one of these HID product names (Settings -> PC identity
+   in Controlatron, button style in R-Controlatron) and both use the
+   Bluetooth name "Controlatron". */
 fn is_app_name(s: &str) -> bool {
     let l = s.to_lowercase();
     l.contains("controlatron") || l.contains("switchpad") || l.contains("switch pad")
         || l.contains("wireless hid gamepad")
+        || l.contains("nintendo switch pro") || l.contains("xbox wireless")
+        || l.contains("dualsense")
 }
 
 fn phone_raw(a: &App) -> Option<&Raw> {
     a.raws.iter().find(|r| r.report_len == 8 || is_app_name(&r.product))
+}
+
+/* R-Controlatron (Rust) adds a mouse collection to the same descriptor, so
+   Windows lists a mouse interface next to the gamepad interface. The Java
+   Controlatron app never has one. */
+fn raw_mouse<'a>(a: &'a App, raw: &Raw) -> Option<&'a Mouse> {
+    a.mice.iter().find(|m| m.product.eq_ignore_ascii_case(&raw.product))
+        .or_else(|| a.mice.first())
 }
 
 fn phone_bt(a: &App) -> Option<BtDev> {
@@ -1032,9 +1131,9 @@ fn draw_header(g: &Gfx, p: &Theme, w: i32, a: &App) {
     g.rect(0, 0, w, HEADER_H, p.surface);
     g.rect(0, HEADER_H - 1, w, 1, p.border);
     g.rect(20, 18, 4, 28, p.accent);
-    g.title("CONTROLATEST", 34, 8, 280, 30, p.text);
-    g.text(t("WINDOWS HID BENCH", "منصة اختبار HID"), 34, 36, 280, 18, p.muted,
-           DT_LEFT, false, true);
+    g.title("TESTARON", 34, 8, 280, 30, p.text);
+    g.text(t("CONTROLATRON + R-CONTROLATRON BENCH", "منصة اختبار التطبيقين"),
+           34, 36, 290, 18, p.muted, DT_LEFT, false, true);
 
     for i in 0..3 {
         let r = tab_rect(i);
@@ -1049,8 +1148,8 @@ fn draw_header(g: &Gfx, p: &Theme, w: i32, a: &App) {
     }
 
     let name = if arabic() { THEMES[a.theme].name_ar } else { THEMES[a.theme].name_en };
-    g.text(name, w - 428, 10, 158, 44, p.muted, DT_RIGHT, false, true);
-    for i in 0..5 {
+    g.text(name, w - 500, 10, 185, 44, p.muted, DT_RIGHT, false, true);
+    for i in 0..THEMES.len() {
         let (cx, cy) = theme_dot(i, w);
         if i == a.theme {
             g.circle(cx, cy, 9, p.bg, Some(p.accent));
@@ -1098,24 +1197,48 @@ fn draw_phone(g: &Gfx, p: &Theme, x: i32, y: i32, w: i32, h: i32, a: &App) {
         let age = now_ms().saturating_sub(last);
         let live = age < 1500 && last > 0;
         let bytes = raw.latest.lock().ok().and_then(|v| *v).unwrap_or([0u8; 7]);
+        let mouse = raw_mouse(a, raw);
+        let m_bytes = mouse.and_then(|m| m.latest.lock().ok().and_then(|v| *v)).unwrap_or([0u8; 4]);
+        let m_live = match mouse {
+            Some(m) => now_ms().saturating_sub(m.last_ms.lock().map(|v| *v).unwrap_or(0)) < 1500,
+            None => false,
+        };
         if live {
             pill(g, p, pill_x, y + 10, 92, 24, t("LIVE", "متصل"), p.good, p.on_accent);
+        } else if m_live {
+            pill(g, p, pill_x, y + 10, 92, 24, t("MOUSE", "ماوس"), p.accent, p.on_accent);
         } else {
             pill(g, p, pill_x, y + 10, 92, 24, t("IDLE", "خامل"), p.surface2, p.muted);
         }
-        g.name_rtl(&raw.product, x + 18, y + 40, w - 36, 28, p.text);
-        kv(g, p, x + 18, y + 76, w - 36, t("Transport", "النقل"),
-           t("Bluetooth HID · 7 bytes", "بلوتوث HID · 7 بايت"), p.text);
-        kv(g, p, x + 18, y + 102, w - 36, t("Reports", "التقارير"),
-           &format!("{}", packets), p.text);
+        g.name_rtl(&raw.product, x + 18, y + 38, w - 36, 26, p.text);
+        let app_label = if mouse.is_some() {
+            "R-Controlatron (Rust)"
+        } else {
+            "Controlatron (Java)"
+        };
+        kv(g, p, x + 18, y + 68, w - 36, t("App", "التطبيق"), app_label, p.accent);
+        let transport = if mouse.is_some() {
+            t("pad 7 B + mouse 4 B", "يد 7 بايت + ماوس 4 بايت")
+        } else {
+            t("Bluetooth HID · 7 B", "بلوتوث HID · 7 بايت")
+        };
+        kv(g, p, x + 18, y + 92, w - 36, t("Transport", "النقل"), transport, p.text);
         let rate = packets as f32 / a.started.elapsed().as_secs_f32().max(1.0);
-        kv(g, p, x + 18, y + 128, w - 36, t("Average rate", "المعدل"),
-           &format!("{:.0} /s", rate), p.text);
-        kv(g, p, x + 18, y + 154, w - 36, t("Last report", "آخر تقرير"),
+        kv(g, p, x + 18, y + 116, w - 36, t("Reports", "التقارير"),
+           &format!("{}   {:.0} /s", packets, rate), p.text);
+        kv(g, p, x + 18, y + 140, w - 36, t("Last report", "آخر تقرير"),
            &(if age < 1000 { format!("{} ms", age) }
              else { format!("{:.1} s", age as f32 / 1000.0) }), p.text);
-        g.round(x + 18, y + 184, w - 36, 34, 8, p.bg, Some(p.border));
-        g.mono(&hex_report(&bytes), x + 30, y + 184, w - 60, 34, p.accent);
+        if mouse.is_some() {
+            g.round(x + 18, y + 164, w - 36, 52, 8, p.bg, Some(p.border));
+            g.mono(&hex_report(&bytes), x + 30, y + 166, w - 60, 22, p.accent);
+            let mhex: String = m_bytes.iter().map(|b| format!("{:02X} ", b)).collect();
+            g.mono(&format!("MOUSE {}", mhex.trim_end()),
+                   x + 30, y + 188, w - 60, 22, p.good);
+        } else {
+            g.round(x + 18, y + 164, w - 36, 34, 8, p.bg, Some(p.border));
+            g.mono(&hex_report(&bytes), x + 30, y + 164, w - 60, 34, p.accent);
+        }
         g.label(t("Start the app and keep the pad awake.",
                   "شغّل التطبيق وأبقِ لوحة التحكم مستيقظة."),
                 x + 18, y + h - 24, w - 36, 18, p.muted, false, true);
@@ -1129,8 +1252,8 @@ fn draw_phone(g: &Gfx, p: &Theme, x: i32, y: i32, w: i32, h: i32, a: &App) {
            t(phone.class, "هاتف"), p.text);
         kv(g, p, x + 18, y + 132, w - 36, t("HID stream", "بث HID"),
            t("waiting", "بالانتظار"), p.warn);
-        g.label(t("Phone is paired; open Controlatron so its 7-byte HID",
-                  "الهاتف مقترن؛ افتح كونترولاترون ليبدأ بث HID"),
+        g.label(t("Phone is paired; open Controlatron or R-Controlatron so its HID",
+                  "الهاتف مقترن؛ افتح Controlatron أو R-Controlatron ليبدأ بث HID"),
                 x + 18, y + 178, w - 36, 18, p.muted, false, true);
         g.label(t("stream appears here. Keep the screen awake.",
                   "بسبع بايتات ويظهر هنا. أبقِ الشاشة مضيئة."),
@@ -1138,11 +1261,11 @@ fn draw_phone(g: &Gfx, p: &Theme, x: i32, y: i32, w: i32, h: i32, a: &App) {
     } else {
         pill(g, p, pill_x, y + 10, 92, 24, t("NONE", "لا يوجد"), p.surface2, p.muted);
         g.name_rtl(t("No phone yet", "لا يوجد هاتف بعد"), x + 18, y + 40, w - 36, 28, p.text);
-        g.label(t("Pair the phone, start Controlatron and keep it awake.",
-                  "اقرن الهاتف، شغّل كونترولاترون وأبقِه مستيقظاً."),
+        g.label(t("Pair the phone, start Controlatron or R-Controlatron and keep it awake.",
+                  "اقرن الهاتف، شغّل Controlatron أو R-Controlatron وأبقِه مستيقظاً."),
                 x + 18, y + 86, w - 36, 20, p.muted, false, true);
-        g.label(t("The app registers a 7-byte HID gamepad; it shows up here",
-                  "يسجّل التطبيق يد لعب HID بسبعة بايتات وتظهر هنا"),
+        g.label(t("Both apps register a 7-byte HID gamepad; it shows up here",
+                  "كلا التطبيقين يسجّل يد لعب HID بسبعة بايتات وتظهر هنا"),
                 x + 18, y + 112, w - 36, 20, p.muted, false, true);
         g.label(t("as soon as Windows delivers the first report.",
                   "بمجرد وصول أول تقرير من ويندوز."),
@@ -1344,8 +1467,8 @@ fn draw_bluetooth(g: &Gfx, p: &Theme, w: i32, h: i32, a: &App) {
     g.label(t("Real Bluetooth inquiry through the Windows stack. Phones appear with their class;",
               "بحث بلوتوث حقيقي عبر ويندوز. تظهر الهواتف بفئتها؛"),
             x + 18, top + 40, cw - 36, 18, p.muted, false, true);
-    g.label(t("pair in Controlatron first, then the 7-byte HID stream shows on Overview.",
-              "اقترن من كونترولاترون أولاً، ثم يظهر بث HID في نظرة عامة."),
+    g.label(t("pair in Controlatron or R-Controlatron first, then the HID stream shows on Overview.",
+              "اقترن من Controlatron أو R-Controlatron أولاً، ثم يظهر بث HID في نظرة عامة."),
             x + 18, top + 60, cw - 36, 18, p.muted, false, true);
 
     let row_y = top + 92;
@@ -1368,7 +1491,7 @@ fn draw_bluetooth(g: &Gfx, p: &Theme, w: i32, h: i32, a: &App) {
                 else if d.remembered || d.authenticated { p.accent } else { p.muted };
             let phone = is_app_name(&d.name);
             let name = if d.name.is_empty() { t("Unknown device", "جهاز غير معروف") } else { &d.name };
-            let class = if phone { t("Controlatron phone", "هاتف كونترولاترون") }
+            let class = if phone { t("Controlatron / R-Controlatron phone", "هاتف Controlatron / R-Controlatron") }
                         else { t(d.class, bt_class_ar(d.class)) };
             let (label, _sub) = dev_status(d);
             let fill = if d.connected { p.good } else { p.surface2 };
@@ -1399,8 +1522,8 @@ fn draw_bluetooth(g: &Gfx, p: &Theme, w: i32, h: i32, a: &App) {
         }
     }
 
-    let note = t("Tip: start Pairing Mode in Controlatron so Windows lists the phone by name.",
-                 "نصيحة: ابدأ وضع الاقتران في كونترولاترون ليظهر الهاتف باسمه في ويندوز.");
+    let note = t("Tip: start Pairing Mode in Controlatron or R-Controlatron so Windows lists the phone by name.",
+                 "نصيحة: ابدأ وضع الاقتران في Controlatron أو R-Controlatron ليظهر الهاتف باسمه في ويندوز.");
     g.text(note, x + 18, bottom - 26, cw - 36, 18, p.muted,
            if arabic() { DT_RIGHT | DT_RTLREADING } else { DT_LEFT }, false, true);
 }
@@ -1513,8 +1636,11 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, w: usize, l: isize) -> i
                 }
             } else if w == VK_F5 {
                 app.log.add("rescanning raw HID...");
-                app.raws = start_raw_readers();
-                app.log.add(&format!("{} raw HID gamepad(s)", app.raws.len()));
+                let (raws, mice) = start_raw_readers();
+                app.raws = raws;
+                app.mice = mice;
+                app.log.add(&format!("{} raw HID gamepad(s), {} app mouse stream(s)",
+                                     app.raws.len(), app.mice.len()));
             } else if w == VK_F2 {
                 let name = save_log(app);
                 app.log.add(&format!("log saved to {}", name));
@@ -1554,7 +1680,7 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, w: usize, l: isize) -> i
                     let (cx, cy) = theme_dot(i, cw);
                     let dx = x - cx;
                     let dy = y - cy;
-                    if dx * dx + dy * dy <= 14 * 14 {
+                    if dx * dx + dy * dy <= 11 * 11 {
                         app.theme = i;
                         app.log.add(&format!("theme: {}", THEMES[i].name_en));
                         save_prefs(app.theme, app.lang);
@@ -1712,10 +1838,10 @@ fn main() {
             Err(e) => (None, e),
         };
         let mut log = Log { lines: Vec::new() };
-        log.add("Testaron 2.0 (Rust)");
+        log.add("Testaron 2.1 (Rust) - Controlatron + R-Controlatron");
         log.add(if sdl.is_some() { "SDL3 linked" } else { "SDL3 not found - raw HID only" });
-        let raws = start_raw_readers();
-        log.add(&format!("{} raw HID gamepad(s)", raws.len()));
+        let (raws, mice) = start_raw_readers();
+        log.add(&format!("{} raw HID gamepad(s), {} app mouse stream(s)", raws.len(), mice.len()));
 
         let bt = Arc::new(Mutex::new(Vec::<BtDev>::new()));
         let bt_at = Arc::new(Mutex::new(0u64));
@@ -1733,6 +1859,7 @@ fn main() {
             sdl_error,
             pads: Vec::new(),
             raws,
+            mice,
             selected: 0,
             log,
             started: Instant::now(),
@@ -1761,6 +1888,17 @@ fn main() {
                 last: Instant::now(),
                 rate: 118.0,
             });
+            /* Fake R-Controlatron mouse collection unless LAB_JAVA is set
+               (then the bench shows the gamepad-only Java app). */
+            if std::env::var("LAB_JAVA").is_err() {
+                let mlatest = Arc::new(Mutex::new(Some([0x01, 0x05, 0xFE, 0x00])));
+                let mpackets = Arc::new(Mutex::new(42u64));
+                let mseen = Arc::new(Mutex::new(now_ms()));
+                app().mice.push(Mouse {
+                    product: "Nintendo Switch Pro Controller".to_string(),
+                    latest: mlatest, packets: mpackets, last_ms: mseen, report_len: 5,
+                });
+            }
             if let Ok(mut list) = app().bt.lock() {
                 list.insert(0, BtDev {
                     name: "Controlatron".to_string(),

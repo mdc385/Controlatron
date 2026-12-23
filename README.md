@@ -143,6 +143,11 @@ are shared. Releases keep separate tags: `vX.Y-rust` for R-Controlatron and
 the Java Controlatron app has its own folder and build script and is being
 brought up to the same feature set.
 
+`Testaron/` is a Windows test bench (Rust, Win32) for both apps. It reads the
+gamepad report of Controlatron and the gamepad + mouse reports of
+R-Controlatron, and uses the same 8 themes and the same two languages (English,
+Arabic).
+
 ---
 
 ## 🚀 Quick start
@@ -459,12 +464,15 @@ Controlatron/
 │   ├── build.ps1              builds universal + arm64 + armv7 APKs
 │   ├── android/…/             HidBridge.java, UpdateBridge.java, UpdateActivity.java
 │   └── controlatron/          Rust crate (src/, Cargo.toml)
+├── Testaron/                  Windows test bench (Rust, Win32) for both apps
+│   ├── build.ps1              builds Testaron.exe (GNU gcc or MSVC)
+│   ├── src/main.rs            HID gamepad + mouse reader, 8 themes, AR/EN
+│   └── README.md
 ├── res/                       shared Android resources (icons, fonts, sounds)
 ├── assets/                    shared assets (Roboto, Aref Ruqaa, icon art)
 ├── tools/                     icon, artwork and font-subset generators
-├── docs/                      architecture, development log, design, images
+├── docs/                      architecture, design, images
 │   ├── ARCHITECTURE.md
-│   ├── DEVELOPMENT.md
 │   ├── design/                design system notes
 │   ├── images/                previews and app screenshots
 │   └── release-notes/         older version notes (v4.1 – v8.1)

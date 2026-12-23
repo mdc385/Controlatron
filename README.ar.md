@@ -142,6 +142,10 @@ APK المطابق للنسخة المثبّتة (شامل أو arm64 أو armv7
 تطبيق R-Controlatron v9.14 فيه كل الميزات أدناه؛ وتطبيق Controlatron بلغة
 Java له مجلده وسكربت بنائه الخاص، ويجري رفعه إلى الميزات نفسها.
 
+ومجلد `Testaron/` منصة اختبار على ويندوز (بلغة Rust) للتطبيقين: يقرأ تقرير
+اليد من Controlatron وتقريرَي اليد والماوس من R-Controlatron، ويستعمل السمات
+الثماني نفسها واللغتين نفسهما (الإنجليزية والعربية).
+
 ---
 
 ## 🚀 بدء سريع
@@ -449,10 +453,14 @@ Controlatron/
 │   ├── build.ps1              يبني ثلاثة ملفات APK: شامل + arm64 + armv7
 │   ├── android/…/             HidBridge.java وUpdateBridge.java وUpdateActivity.java
 │   └── controlatron/          حزمة Rust (src/ وCargo.toml)
+├── Testaron/                  منصة اختبار على ويندوز (Rust) للتطبيقين
+│   ├── build.ps1              يبني Testaron.exe (بـ GNU gcc أو MSVC)
+│   ├── src/main.rs            قارئ HID لليد والماوس و8 سمات وعربي/إنجليزي
+│   └── README.md
 ├── res/                       موارد أندرويد المشتركة (أيقونات وخطوط وأصوات)
 ├── assets/                    أصول مشتركة (خطوط وصور الأيقونة)
 ├── tools/                     مولّدات الأيقونات والرسومات والخطوط
-├── docs/                      البنية وسجل التطوير والتصميم والصور
+├── docs/                      البنية والتصميم والصور
 ├── CHANGELOG.md
 ├── SECURITY.md
 ├── THIRD_PARTY_NOTICES.md
