@@ -438,6 +438,7 @@ public class MainActivity extends Activity {
         applyCutoutMode();
         applyFocusMode();
         applySecureWindow();
+        showCrashRecovery();
         showFirstRun();
         /* The permission dialog would cover the intro, so it waits until the
            tutorial is done (or comes at once for a returning user). */
@@ -2137,7 +2138,7 @@ public class MainActivity extends Activity {
             }
         }));
         divider(app);
-        app.addView(navRow("About Controlatron", "v9.16", new Runnable() {
+        app.addView(navRow("About Controlatron", "v9.17", new Runnable() {
             @Override public void run() { showPanel(SCREEN_ABOUT); }
         }));
         addRow(c, app, 10f);
@@ -2861,7 +2862,7 @@ public class MainActivity extends Activity {
         c.setOrientation(LinearLayout.VERTICAL);
         int pad = (int) dp(18f);
         c.setPadding(pad, (int) dp(12f), pad, (int) dp(20f));
-        c.addView(pageHead(tr("Settings"), "v9.16   /   " + tr("Theme") + ": "
+        c.addView(pageHead(tr("Settings"), "v9.17   /   " + tr("Theme") + ": "
                 + tr(THEME_NAMES[themeIndex]) + "   /   " + padName, true));
         addGap(c, 14f);
         c.addView(tabBar());
@@ -3416,7 +3417,7 @@ public class MainActivity extends Activity {
 
         section(c, "About");
         LinearLayout aboutBox = group();
-        aboutBox.addView(navRow(tr("About Controlatron"), "v9.16", new Runnable() {
+        aboutBox.addView(navRow(tr("About Controlatron"), "v9.17", new Runnable() {
             @Override public void run() { showPanel(SCREEN_ABOUT); }
         }));
         addRow(c, aboutBox, 0f);
@@ -3667,13 +3668,13 @@ public class MainActivity extends Activity {
     private View languageRow() {
         LinearLayout wrap = new LinearLayout(this);
         wrap.setOrientation(LinearLayout.VERTICAL);
-        final String[] picked = { prefs.getString("lang", "en") };
-        addChoice(wrap, "Language", new String[] { "English", "\u0627\u0644\u0639\u0631\u0628\u064a\u0629" },
+        final int[] picked = { Strings.lang };
+        addChoice(wrap, "Language", Strings.NAMES,
                 new ChoiceState() {
-                    @Override public int get() { return "ar".equals(picked[0]) ? 1 : 0; }
-                    @Override public void set(int value) { picked[0] = value == 0 ? "en" : "ar"; }
+                    @Override public int get() { return picked[0]; }
+                    @Override public void set(int value) { picked[0] = value; }
                 }, new Runnable() {
-                    @Override public void run() { setLanguage(picked[0]); }
+                    @Override public void run() { setLanguage(Strings.codeOf(picked[0])); }
                 });
         addRow(wrap, uiHint("The whole app flips to right-to-left in Arabic, including this "
                 + "drawer, the settings arrows and the pad menu button."), 0f);
@@ -3999,7 +4000,7 @@ public class MainActivity extends Activity {
         brand.setTypeface(uiFace("sans-serif-black", true));
         brand.setTextColor(textColor());
         texts.addView(brand);
-        TextView ver = uiText("9.16-Java   \u00B7   build 39   \u00B7   xoventic", dp(12f));
+        TextView ver = uiText("9.17-Java   \u00B7   build 40   \u00B7   xoventic", dp(12f));
         ver.setTextColor(quietText());
         texts.addView(ver);
         hero.addView(texts);
@@ -4009,7 +4010,7 @@ public class MainActivity extends Activity {
         LinearLayout d = group();
         infoRow(d, tr("Developer"), "Xoventic");
         divider(d);
-        infoRow(d, tr("Version"), "9.16-Java  (39)");
+        infoRow(d, tr("Version"), "9.17-Java  (40)");
         divider(d);
         infoRow(d, tr("Device"), Build.MANUFACTURER + " " + Build.MODEL);
         divider(d);
@@ -4166,7 +4167,7 @@ public class MainActivity extends Activity {
             { "Welcome", "This phone is now a gamepad." },
             { "Play", "The pad fills the screen. The round MENU button opens this drawer." },
             { "Pair", "Tap PAIR A PC, then add the pad in Windows, Android or Linux Bluetooth." },
-            { "Make it yours", "8 themes, a photo background, Arabic or English, and a grid to align the buttons." }
+            { "Make it yours", "8 themes, a photo background, 11 languages, and a grid to align the buttons." }
         };
         final int last = pages.length - 1;
 
@@ -6009,6 +6010,19 @@ public class MainActivity extends Activity {
         } catch (Throwable ignored) { }
     }
 
+    /** Same recovery card as R-Controlatron: shown at start after a crash. */
+    private void showCrashRecovery() {
+        if (lastCrashText.length() == 0) return;
+        try {
+            new android.app.AlertDialog.Builder(this)
+                    .setTitle(tr("Recovered from a crash"))
+                    .setMessage(tr("The last run closed because of an error. A log file was saved in the app folder. If it happens again, send that log to the developer."))
+                    .setPositiveButton(tr("Share crash log"), (d, w) -> shareLastCrash())
+                    .setNegativeButton(tr("OK"), null)
+                    .show();
+        } catch (Throwable ignored) { }
+    }
+
     private void shareLastCrash() {
         if (lastCrashText.length() == 0) return;
         try {
@@ -6043,7 +6057,7 @@ public class MainActivity extends Activity {
         boolean linked = host != null;
         long secs = linked && connectedAt > 0
                 ? Math.max(0, (System.currentTimeMillis() - connectedAt) / 1000) : 0;
-        String ver = "9.16-Java";
+        String ver = "9.17-Java";
         try {
             android.content.pm.PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
             ver = pi.versionName + " (" + pi.versionCode + ")";
@@ -6069,7 +6083,7 @@ public class MainActivity extends Activity {
         b.append("Retries: ").append(reportsRetried).append("\n");
         b.append("Reconnects: ").append(reconnects).append("\n");
         b.append("Theme: ").append(THEME_NAMES[clampInt(themeIndex, 0, THEME_NAMES.length - 1)]).append("\n");
-        b.append("Language: ").append(Strings.arabic ? "ar" : "en").append("\n");
+        b.append("Language: ").append(Strings.codeOf(Strings.lang)).append("\n");
         try {
             Intent i = new Intent(Intent.ACTION_SEND);
             i.setType("text/plain");

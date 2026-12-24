@@ -6,30 +6,58 @@ import android.graphics.Typeface;
 import java.util.HashMap;
 
 /**
- * Controlatron v6 language layer.
+ * Controlatron language layer: 11 languages, same list as R-Controlatron.
  *
- * Only two languages: English and Arabic. The English text is the key, so a
+ * Order: Arabic, English, Chinese, Spanish, French, German, Portuguese,
+ * Russian, Turkish, Italian, Dutch. The English text is the key, so a
  * missing translation falls back to English instead of showing a raw key.
- * Arabic uses Tajawal (res/font) and the whole UI flips to RTL.
+ * Arabic uses Tajawal and the whole UI flips to RTL. Chinese uses Noto Sans SC.
  */
 final class Strings {
 
+    static final String[] CODES = { "ar", "en", "zh", "es", "fr", "de", "pt",
+            "ru", "tr", "it", "nl" };
+    static final String[] NAMES = { "\u0627\u0644\u0639\u0631\u0628\u064a\u0629",
+            "English", "\u4e2d\u6587", "Espa\u00f1ol", "Fran\u00e7ais", "Deutsch",
+            "Portugu\u00eas", "\u0420\u0443\u0441\u0441\u043a\u0438\u0439",
+            "T\u00fcrk\u00e7e", "Italiano", "Nederlands" };
+
+    /** 0 ar, 1 en, 2 zh, 3 es, 4 fr, 5 de, 6 pt, 7 ru, 8 tr, 9 it, 10 nl. */
+    static int lang = 1;
     static boolean arabic = false;
 
     private Strings() { }
 
     private static final HashMap<String, String> AR = new HashMap<>();
 
-    static String t(String en) {
-        if (!arabic || en == null) return en;
-        String a = AR.get(en);
-        return a != null ? a : en;
+    static int indexOf(String code) {
+        for (int i = 0; i < CODES.length; i++) if (CODES[i].equals(code)) return i;
+        return 1;
     }
 
-    /** Arabic UI face. Falls back to the system sans face if the font fails. */
+    static String codeOf(int index) {
+        if (index < 0 || index >= CODES.length) return "en";
+        return CODES[index];
+    }
+
+    static String t(String en) {
+        if (en == null || lang == 1) return en;
+        if (lang == 0) {
+            String a = AR.get(en);
+            return a != null ? a : en;
+        }
+        String v = LangTables.tr(lang, en);
+        return v != null ? v : en;
+    }
+
+    /** Arabic and Chinese UI faces. Null means the system face (Latin). */
     static Typeface face(Context context, boolean bold) {
-        if (!arabic) return null;
+        if (lang != 0 && lang != 2) return null;
         try {
+            if (lang == 2) {
+                return context.getResources().getFont(
+                        bold ? R.font.notosanssc_bold : R.font.notosanssc_regular);
+            }
             return context.getResources().getFont(
                     bold ? R.font.tajawal_bold : R.font.tajawal_regular);
         } catch (Throwable ignored) {
@@ -39,11 +67,12 @@ final class Strings {
 
     static void load(Context context) {
         try {
-            arabic = "ar".equals(context.getSharedPreferences("switchpad", 0)
+            lang = indexOf(context.getSharedPreferences("switchpad", 0)
                     .getString("lang", "en"));
         } catch (Throwable ignored) {
-            arabic = false;
+            lang = 1;
         }
+        arabic = lang == 0;
     }
 
     static {
@@ -451,7 +480,10 @@ final class Strings {
     AR.put("5.  Connect the pad first, then launch MK1.", "5.  صل اليد أولاً، ثم شغّل MK1.");
     AR.put("Why Silksong worked: it reads the pad itself (DirectInput), so it never needed Steam in the middle.", "لماذا نجح Silksong: يقرأ اليد بنفسه (DirectInput)، فلم يحتج Steam في الوسط.");
     AR.put("Could not use that picture", "تعذّر استخدام هذه الصورة");
-    AR.put("Controlatron 9.16  ·  report id 1  ·  7 bytes", "Controlatron 9.16  ·  تقرير رقم 1  ·  7 بايت");
+    AR.put("Controlatron 9.17  ·  report id 1  ·  7 bytes", "Controlatron 9.17  ·  تقرير رقم 1  ·  7 بايت");
+    AR.put("Recovered from a crash", "تم التعافي من خطأ");
+    AR.put("The last run closed because of an error. A log file was saved in the app folder. If it happens again, send that log to the developer.", "أُغلق التشغيل السابق بسبب خطأ. حُفظ ملف سجل في مجلد التطبيق. إن تكرر الأمر فأرسل ذلك السجل إلى المطوّر.");
+    AR.put("8 themes, a photo background, 11 languages, and a grid to align the buttons.", "8 سمات، وخلفية صورة، و11 لغة، وشبكة لمحاذاة الأزرار.");
         /* ---- v9.16: swaps, turbo, haptics, snooze, updater ---------------- */
         AR.put("Swap A/B and X/Y", "بدّل A/B و X/Y");
         AR.put("Swap left and right sticks", "بدّل العصا اليسرى واليمنى");

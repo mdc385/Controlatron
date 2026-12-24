@@ -1,11 +1,11 @@
-# Controlatron v9.16 (normal Android / Java edition) - build script
+# Controlatron v9.17 (normal Android / Java edition) - build script
 #
 # Pure Java app: all UI, HID and settings are Java (android.jar only), no
 # native libraries. NativeCore.java loads the optional controlatron_core
 # library when present and falls back to the Java implementation otherwise.
 #
 # Builds one signed APK into <repo>/release:
-#   Controlatron-v9.16.apk   universal (pure Java, every ABI)
+#   Controlatron-v9.17.apk   universal (pure Java, every ABI)
 #
 # Requirements:
 #   - Android SDK with platform 35/36 (build-tools: aapt2, d8, zipalign, apksigner)
@@ -29,7 +29,7 @@ $RES = Join-Path $ROOT 'res'
 $RESICON = Join-Path $HERE 'res-icon'
 $ASSETS = Join-Path $ROOT 'assets'
 $KEYSTORE = Join-Path $ROOT 'switchpad.keystore'
-$VERSION = '9.16'
+$VERSION = '9.17'
 
 function Fail($msg) { Write-Host "FAILED: $msg"; exit 1 }
 function Check([string]$what) {
@@ -101,7 +101,7 @@ $log = & $aapt2 compile --dir $RESICON -o $flata2 2>&1
 if ($LASTEXITCODE -ne 0) { $log | Write-Host; Fail 'aapt2 compile (icons) failed' }
 $base = Join-Path $BUILD 'base.apk'
 $gen = Join-Path $BUILD 'gen'
-$log = & $aapt2 link -o $base -I $PLATFORM --manifest $MANIFEST --java $gen --min-sdk-version 29 --target-sdk-version 36 $flata $flata2 2>&1
+$log = & $aapt2 link -o $base -I $PLATFORM --manifest $MANIFEST --java $gen --min-sdk-version 28 --target-sdk-version 36 $flata $flata2 2>&1
 if ($LASTEXITCODE -ne 0) { $log | Write-Host; Fail 'aapt2 link failed' }
 
 Write-Host '[2/6] compile Java...'
@@ -115,7 +115,7 @@ $classesJar = Join-Path $BUILD 'classes.jar'
 $log = & $jar cf $classesJar -C $classes . 2>&1
 if ($LASTEXITCODE -ne 0) { $log | Write-Host; Fail 'jar failed' }
 $dex = Join-Path $BUILD 'dex'
-$log = & $d8 --release --lib $PLATFORM --min-api 29 --output $dex $classesJar 2>&1
+$log = & $d8 --release --lib $PLATFORM --min-api 28 --output $dex $classesJar 2>&1
 if ($LASTEXITCODE -ne 0) { $log | Write-Host; Fail 'd8 failed' }
 if (-not (Test-Path (Join-Path $dex 'classes.dex'))) { Fail 'd8 produced no classes.dex' }
 

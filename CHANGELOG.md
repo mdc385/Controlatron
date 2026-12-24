@@ -3,6 +3,21 @@
 All notable releases of Controlatron. Download the APKs from
 [GitHub Releases](../../releases).
 
+## v9.17 - 2026-12-24
+
+Controlatron (Java edition) only.
+
+- **11 languages**: Arabic, English, Chinese, Spanish, French, German,
+  Portuguese, Russian, Turkish, Italian, Dutch. Arabic is complete and RTL.
+  The nine other languages use `LangTables.java` (generated from the Rust
+  i18n tables) for shared labels and fall back to English on Java-only text.
+  Chinese uses Noto Sans SC.
+- **Android 9 (API 28) support**: minSdk 29 -> 28, legacy Downloads path for
+  the updater, `WRITE_EXTERNAL_STORAGE` limited to API 28.
+- **Crash recovery card**: after a crash the app opens with the same
+  "Recovered from a crash" dialog as R-Controlatron, with Share crash log.
+- Version 9.17-Java, versionCode 40.
+
 ## v9.16-rust - 2026-12-24
 
 - **Mouse mode removed completely** from the Rust app, HidBridge, the HID
