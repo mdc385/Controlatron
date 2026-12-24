@@ -722,49 +722,7 @@ fn other(lang: usize, en: &str) -> Option<&'static str> {
             "Не удалось проверить или загрузить обновление. Проверьте подключение к интернету и нажмите снова.",
             "Güncelleme denetlenemedi veya indirilemedi. İnternet bağlantınızı kontrol edip yeniden dokunun.",
         ],
-        "MOUSE" => ["RATÓN", "SOURIS", "MAUS", "MOUSE", "МЫШЬ", "FARE"],
-        "Mouse mode" => [
-            "Modo ratón",
-            "Mode souris",
-            "Mausmodus",
-            "Modo mouse",
-            "Режим мыши",
-            "Fare modu",
-        ],
-        "Mouse speed" => [
-            "Velocidad del ratón",
-            "Vitesse de la souris",
-            "Mausgeschwindigkeit",
-            "Velocidade do mouse",
-            "Скорость мыши",
-            "Fare hızı",
-        ],
-        "Mouse" => ["Ratón", "Souris", "Maus", "Mouse", "Мышь", "Fare"],
         "Gamepad" => ["Mando", "Manette", "Gamepad", "Controle", "Геймпад", "Oyun kolu"],
-        "Drag to move\nTap: left click\nTwo fingers: scroll\nTwo-finger tap: right click" => [
-            "Arrastra para mover\nToque: clic izquierdo\nDos dedos: desplazar\nToque con dos dedos: clic derecho",
-            "Glissez pour déplacer\nToucher : clic gauche\nDeux doigts : défiler\nToucher à deux doigts : clic droit",
-            "Ziehen zum Bewegen\nTippen: Linksklick\nZwei Finger: scrollen\nZwei-Finger-Tippen: Rechtsklick",
-            "Arraste para mover\nToque: clique esquerdo\nDois dedos: rolar\nToque com dois dedos: clique direito",
-            "Проведите для движения\nКасание: левый клик\nДва пальца: прокрутка\nКасание двумя пальцами: правый клик",
-            "Hareket için sürükleyin\nDokunma: sol tık\nİki parmak: kaydırma\nİki parmakla dokunma: sağ tık",
-        ],
-        "LEFT CLICK" => [
-            "CLIC IZQUIERDO",
-            "CLIC GAUCHE",
-            "LINKSKLICK",
-            "CLIQUE ESQUERDO",
-            "ЛЕВЫЙ КЛИК",
-            "SOL TIK",
-        ],
-        "RIGHT CLICK" => [
-            "CLIC DERECHO",
-            "CLIC DROIT",
-            "RECHTSKLICK",
-            "CLIQUE DIREITO",
-            "ПРАВЫЙ КЛИК",
-            "SAĞ TIK",
-        ],
         "Edit layout" => [
             "Editar diseño",
             "Modifier la disposition",
@@ -832,8 +790,6 @@ fn other(lang: usize, en: &str) -> Option<&'static str> {
         "Rename profile" => ["Renombrar perfil", "Renommer le profil", "Profil umbenennen", "Renomear perfil", "Переименовать профиль", "Profili yeniden adlandır"],
         "Profile deleted" => ["Perfil eliminado", "Profil supprimé", "Profil gelöscht", "Perfil excluído", "Профиль удалён", "Profil silindi"],
         "Name saved" => ["Nombre guardado", "Nom enregistré", "Name gespeichert", "Nome salvo", "Имя сохранено", "Ad kaydedildi"],
-        "Scroll speed" => ["Velocidad de desplazamiento", "Vitesse de défilement", "Scroll-Geschwindigkeit", "Velocidade de rolagem", "Скорость прокрутки", "Kaydırma hızı"],
-        "Invert scroll" => ["Invertir desplazamiento", "Inverser le défilement", "Scrollen umkehren", "Inverter rolagem", "Инвертировать прокрутку", "Kaydırmayı ters çevir"],
         "Turbo A" => ["Turbo A", "Turbo A", "Turbo A", "Turbo A", "Турбо A", "Turbo A"],
         "Turbo B" => ["Turbo B", "Turbo B", "Turbo B", "Turbo B", "Турбо B", "Turbo B"],
         "Turbo X" => ["Turbo X", "Turbo X", "Turbo X", "Turbo X", "Турбо X", "Turbo X"],
@@ -855,7 +811,6 @@ fn other(lang: usize, en: &str) -> Option<&'static str> {
             "Когда найдена новая версия, приложение скачивает её и открывает установщик.",
             "Yeni sürüm bulununca uygulama indirir ve yükleyiciyi açar.",
         ],
-        "MIDDLE CLICK" => ["CLIC CENTRAL", "CLIC MILIEU", "MITTLERE TASTE", "CLIQUE DO MEIO", "СРЕДНИЙ КЛИК", "ORTA TIK"],
         "A slot saved while a PC is connected remembers that PC and loads when it connects. Tap a name to rename it, or Del to remove the slot." => [
             "Una ranura guardada con un PC conectado recuerda ese PC y se carga cuando se conecta. Toca un nombre para renombrarlo o Borrar para quitar la ranura.",
             "Un emplacement enregistré avec un PC connecté retient ce PC et se charge à sa connexion. Touchez un nom pour le renommer, ou Suppr. pour retirer l’emplacement.",
@@ -1069,16 +1024,7 @@ pub fn zh_text(en: &str) -> Option<&'static str> {
         "Could not check or download the update. Check the internet connection and tap again." => {
             "无法检查或下载更新。请检查网络连接后再点按一次。"
         }
-        "MOUSE" => "鼠标",
-        "Mouse mode" => "鼠标模式",
-        "Mouse speed" => "鼠标速度",
-        "Mouse" => "鼠标",
         "Gamepad" => "游戏手柄",
-        "Drag to move\nTap: left click\nTwo fingers: scroll\nTwo-finger tap: right click" => {
-            "拖动移动光标\n轻点：左键\n双指：滚动\n双指轻点：右键"
-        }
-        "LEFT CLICK" => "左键",
-        "RIGHT CLICK" => "右键",
         "Edit layout" => "编辑布局",
         "Done" => "完成",
         "Drag a button to move it. Select a button, then use - and + to change its size." => {
@@ -1112,8 +1058,6 @@ pub fn zh_text(en: &str) -> Option<&'static str> {
         "Rename profile" => "重命名档案",
         "Profile deleted" => "档案已删除",
         "Name saved" => "名称已保存",
-        "Scroll speed" => "滚动速度",
-        "Invert scroll" => "反转滚动方向",
         "Turbo A" => "连发 A",
         "Turbo B" => "连发 B",
         "Turbo X" => "连发 X",
@@ -1121,7 +1065,6 @@ pub fn zh_text(en: &str) -> Option<&'static str> {
         "Turbo speed" => "连发速度",
         "Auto update in background" => "后台自动更新",
         "When a new version is found, the app downloads it and opens the installer." => "发现新版本后，应用会自动下载并打开安装程序。",
-        "MIDDLE CLICK" => "中键点击",
         "A slot saved while a PC is connected remembers that PC and loads when it connects. Tap a name to rename it, or Del to remove the slot." => "在连接电脑时保存的槽位会记住该电脑，并在它连接时自动加载。点按名称可重命名，点按“删除”可移除槽位。",
         "PC" => "电脑",
         "Diagnostics" => "诊断",

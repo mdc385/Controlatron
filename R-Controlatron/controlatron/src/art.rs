@@ -1,6 +1,6 @@
 //! Embedded artwork and bitmap drawing helpers.
 
-use tiny_skia::{FilterQuality, Paint, Pattern, Pixmap, SpreadMode, Transform};
+use tiny_skia::{FilterQuality, Paint, Pixmap, Transform};
 
 macro_rules! png {
     ($name:literal) => {
@@ -147,36 +147,106 @@ pub fn stroke_circle(
     }
 }
 
-/// Stretches a decoded bitmap into the square (cx, cy, size) exactly like
-/// Canvas.drawBitmap(bmp, null, tmpRect, paint).
+/// Draws a decoded bitmap into the square (cx, cy, size) with an area
+/// (box) filter. Every destination pixel averages all source pixels under
+/// it, so a 512 px art bitmap drawn at 40 px stays sharp instead of
+/// dropping pixels (which made the old icons look jagged and blocky).
 pub fn draw_bitmap(
     pix: &mut Pixmap,
     art: &Pixmap,
     cx: f32,
     cy: f32,
     size: f32,
-    quality: FilterQuality,
+    _quality: FilterQuality,
     opacity: f32,
 ) {
-    let aw = art.width() as f32;
-    let ah = art.height() as f32;
-    if aw <= 0.0 || ah <= 0.0 || size <= 0.0 {
+    let aw = art.width() as usize;
+    let ah = art.height() as usize;
+    if aw == 0 || ah == 0 || size <= 0.0 || opacity <= 0.0 {
+        return;
+    }
+    let pw = pix.width() as i32;
+    let ph = pix.height() as i32;
+    if pw <= 0 || ph <= 0 {
         return;
     }
     let x0 = cx - size / 2.0;
     let y0 = cy - size / 2.0;
-    let sx = size / aw;
-    let sy = size / ah;
-    let mut paint = Paint::default();
-    paint.anti_alias = true;
-    paint.shader = Pattern::new(
-        art.as_ref(),
-        SpreadMode::Pad,
-        quality,
-        opacity,
-        Transform::from_row(sx, 0.0, 0.0, sy, x0, y0),
-    );
-    if let Some(rect) = tiny_skia::Rect::from_xywh(x0, y0, size, size) {
-        pix.fill_rect(rect, &paint, Transform::identity(), None);
+    let x1 = x0 + size;
+    let y1 = y0 + size;
+    let dx0 = x0.floor().max(0.0) as i32;
+    let dx1 = x1.ceil().min(pw as f32) as i32;
+    let dy0 = y0.floor().max(0.0) as i32;
+    let dy1 = y1.ceil().min(ph as f32) as i32;
+    if dx0 >= dx1 || dy0 >= dy1 {
+        return;
+    }
+    let src = art.data();
+    let dst = pix.data_mut();
+    let pw_us = pw as usize;
+    let op = opacity.clamp(0.0, 1.0);
+    for py in dy0..dy1 {
+        let pyf = py as f32;
+        let cy0 = pyf.max(y0);
+        let cy1 = (pyf + 1.0).min(y1);
+        let cov_y = cy1 - cy0;
+        if cov_y <= 0.0 {
+            continue;
+        }
+        let sy0 = (cy0 - y0) / size * ah as f32;
+        let sy1 = (cy1 - y0) / size * ah as f32;
+        let fy0 = sy0.floor().max(0.0) as usize;
+        let fy1 = (sy1.ceil() as usize).min(ah);
+        for px in dx0..dx1 {
+            let pxf = px as f32;
+            let cx0 = pxf.max(x0);
+            let cx1 = (pxf + 1.0).min(x1);
+            let cov_x = cx1 - cx0;
+            if cov_x <= 0.0 {
+                continue;
+            }
+            let sx0 = (cx0 - x0) / size * aw as f32;
+            let sx1 = (cx1 - x0) / size * aw as f32;
+            let fx0 = sx0.floor().max(0.0) as usize;
+            let fx1 = (sx1.ceil() as usize).min(aw);
+            let mut acc = [0.0f32; 4];
+            let mut wsum = 0.0f32;
+            for sy in fy0..fy1 {
+                let sf = sy as f32;
+                let wy = (sf + 1.0).min(sy1) - sf.max(sy0);
+                if wy <= 0.0 {
+                    continue;
+                }
+                for sx in fx0..fx1 {
+                    let sf2 = sx as f32;
+                    let wx = (sf2 + 1.0).min(sx1) - sf2.max(sx0);
+                    let w = wx * wy;
+                    if w <= 0.0 {
+                        continue;
+                    }
+                    let si = (sy * aw + sx) * 4;
+                    acc[0] += src[si] as f32 * w;
+                    acc[1] += src[si + 1] as f32 * w;
+                    acc[2] += src[si + 2] as f32 * w;
+                    acc[3] += src[si + 3] as f32 * w;
+                    wsum += w;
+                }
+            }
+            if wsum <= 0.0 {
+                continue;
+            }
+            let cov = cov_x * cov_y * op;
+            let inv_w = cov / wsum;
+            let a = acc[3] * inv_w;
+            if a <= 0.0 {
+                continue;
+            }
+            let di = (py as usize * pw_us + px as usize) * 4;
+            let keep = 1.0 - a / 255.0;
+            dst[di] = (acc[0] * inv_w + dst[di] as f32 * keep).min(255.0) as u8;
+            dst[di + 1] = (acc[1] * inv_w + dst[di + 1] as f32 * keep).min(255.0) as u8;
+            dst[di + 2] = (acc[2] * inv_w + dst[di + 2] as f32 * keep).min(255.0) as u8;
+            dst[di + 3] = (a + dst[di + 3] as f32 * keep).min(255.0) as u8;
+        }
     }
 }

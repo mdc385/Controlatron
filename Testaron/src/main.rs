@@ -1,16 +1,6 @@
-//! Testaron - native Windows bench for the Controlatron phone gamepad.
-//!
-//! Tests both editions: **Controlatron** (Java app, gamepad only) and
-//! **R-Controlatron** (Rust app, gamepad + mouse collections in one HID
-//! descriptor). The 8 themes use the same colours as the apps.
-//!
-//! No external crates: Win32 (user32/gdi32) for the window and GDI drawing,
-//! hid.dll/setupapi for the raw Bluetooth HID reports (gamepad 7 bytes, mouse
-//! 4 bytes), bthprops for a real nearby-Bluetooth inquiry, and SDL3 loaded at
-//! run time for the gamepad the game would see.
-
-#![windows_subsystem = "windows"]
-#![allow(non_snake_case, non_camel_case_types, dead_code)]
+//! Testaron - Windows test bench for Controlatron and R-Controlatron.
+//! Reads the Bluetooth HID gamepad (usage page 1 / usage 5, 7 bytes) with
+//! hid.dll / setupapi and SDL3, plus Bluetooth pairing info.
 
 use std::ffi::{c_char, c_int, c_void, CStr, CString, OsStr};
 use std::os::windows::ffi::OsStrExt;
@@ -328,17 +318,6 @@ struct Raw {
     report_len: usize,
 }
 
-/* R-Controlatron's composite HID descriptor also exposes a mouse collection
-   (usage page 1 / usage 2): report id 2, bytes [buttons, dx, dy, wheel].
-   The Java Controlatron app has no mouse collection. */
-struct Mouse {
-    product: String,
-    latest: Arc<Mutex<Option<[u8; 4]>>>,
-    packets: Arc<Mutex<u64>>,
-    last_ms: Arc<Mutex<u64>>,
-    report_len: usize,
-}
-
 #[derive(Clone)]
 struct BtDev {
     name: String,
@@ -384,7 +363,6 @@ struct App {
     sdl_error: String,
     pads: Vec<Pad>,
     raws: Vec<Raw>,
-    mice: Vec<Mouse>,
     selected: usize,
     log: Log,
     started: Instant,
@@ -465,17 +443,15 @@ fn load_sdl() -> Result<Sdl, String> {
 }
 
 /* ------------------------------ raw HID --------------------------------- */
-/* Reads every HID gamepad (usage page 1 / usage 5) and every HID mouse that
-   belongs to the Controlatron / R-Controlatron apps (usage page 1 / usage 2). */
-fn start_raw_readers() -> (Vec<Raw>, Vec<Mouse>) {
+/* Reads every HID gamepad (usage page 1 / usage 5) of the Controlatron apps. */
+fn start_raw_readers() -> Vec<Raw> {
     let mut out = Vec::new();
-    let mut mice = Vec::new();
     unsafe {
         let mut guid = GUID { data1: 0, data2: 0, data3: 0, data4: [0; 8] };
         HidD_GetHidGuid(&mut guid);
         let devs = SetupDiGetClassDevsW(&guid, null(), null_mut(), DIGCF_PRESENT | DIGCF_DEVICEINTERFACE);
         if devs as isize == INVALID_HANDLE_VALUE || devs.is_null() {
-            return (out, mice);
+            return out;
         }
         let mut index = 0u32;
         loop {
@@ -519,63 +495,18 @@ fn start_raw_readers() -> (Vec<Raw>, Vec<Mouse>) {
                 CloseHandle(handle);
                 continue;
             }
-            let is_pad = caps.Usage == 5;
-            let is_mouse = caps.Usage == 2;
-            if !is_pad && !is_mouse {
+            if caps.Usage != 5 {
                 CloseHandle(handle);
                 continue;
             }
             let mut name_buf = [0u16; 128];
-            let mut product = String::from(if is_pad { "HID gamepad" } else { "HID mouse" });
+            let mut product = String::from("HID gamepad");
             if HidD_GetProductString(handle, name_buf.as_mut_ptr() as *mut c_void,
                                      (name_buf.len() * 2) as u32) != 0 {
                 let len = name_buf.iter().position(|&c| c == 0).unwrap_or(0);
                 if len > 0 {
                     product = String::from_utf16_lossy(&name_buf[..len]).trim().to_string();
                 }
-            }
-            if is_mouse {
-                if !is_app_name(&product) {
-                    CloseHandle(handle);
-                    continue;
-                }
-                let latest = Arc::new(Mutex::new(None));
-                let count = Arc::new(Mutex::new(0u64));
-                let seen = Arc::new(Mutex::new(0u64));
-                let l2 = latest.clone();
-                let c2 = count.clone();
-                let s2 = seen.clone();
-                let len = caps.InputReportByteLength as usize;
-                let handle_addr = handle as usize;
-                std::thread::spawn(move || {
-                    let handle = handle_addr as HANDLE;
-                    let mut buf = vec![0u8; len.max(5)];
-                    loop {
-                        let mut read = 0u32;
-                        let ok = ReadFile(handle, buf.as_mut_ptr(), buf.len() as u32, &mut read, null_mut());
-                        if ok == 0 || read == 0 {
-                            std::thread::sleep(Duration::from_millis(60));
-                            continue;
-                        }
-                        let mut report = [0u8; 4];
-                        // Numbered report: byte 0 is the report id (2).
-                        let start = if read >= 5 { 1 } else { 0 };
-                        for i in 0..4 {
-                            report[i] = *buf.get(start + i).unwrap_or(&0);
-                        }
-                        if let Ok(mut slot) = l2.lock() {
-                            *slot = Some(report);
-                        }
-                        if let Ok(mut n) = c2.lock() {
-                            *n += 1;
-                        }
-                        if let Ok(mut s) = s2.lock() {
-                            *s = now_ms();
-                        }
-                    }
-                });
-                mice.push(Mouse { product, latest, packets: count, last_ms: seen, report_len: len });
-                continue;
             }
             let latest = Arc::new(Mutex::new(None));
             let count = Arc::new(Mutex::new(0u64));
@@ -617,7 +548,7 @@ fn start_raw_readers() -> (Vec<Raw>, Vec<Mouse>) {
         }
         SetupDiDestroyDeviceInfoList(devs);
     }
-    (out, mice)
+    out
 }
 
 /* ------------------------------- polling -------------------------------- */
@@ -1107,14 +1038,6 @@ fn phone_raw(a: &App) -> Option<&Raw> {
     a.raws.iter().find(|r| r.report_len == 8 || is_app_name(&r.product))
 }
 
-/* R-Controlatron (Rust) adds a mouse collection to the same descriptor, so
-   Windows lists a mouse interface next to the gamepad interface. The Java
-   Controlatron app never has one. */
-fn raw_mouse<'a>(a: &'a App, raw: &Raw) -> Option<&'a Mouse> {
-    a.mice.iter().find(|m| m.product.eq_ignore_ascii_case(&raw.product))
-        .or_else(|| a.mice.first())
-}
-
 fn phone_bt(a: &App) -> Option<BtDev> {
     a.bt.lock().ok().and_then(|list| {
         list.iter()
@@ -1197,31 +1120,14 @@ fn draw_phone(g: &Gfx, p: &Theme, x: i32, y: i32, w: i32, h: i32, a: &App) {
         let age = now_ms().saturating_sub(last);
         let live = age < 1500 && last > 0;
         let bytes = raw.latest.lock().ok().and_then(|v| *v).unwrap_or([0u8; 7]);
-        let mouse = raw_mouse(a, raw);
-        let m_bytes = mouse.and_then(|m| m.latest.lock().ok().and_then(|v| *v)).unwrap_or([0u8; 4]);
-        let m_live = match mouse {
-            Some(m) => now_ms().saturating_sub(m.last_ms.lock().map(|v| *v).unwrap_or(0)) < 1500,
-            None => false,
-        };
         if live {
             pill(g, p, pill_x, y + 10, 92, 24, t("LIVE", "متصل"), p.good, p.on_accent);
-        } else if m_live {
-            pill(g, p, pill_x, y + 10, 92, 24, t("MOUSE", "ماوس"), p.accent, p.on_accent);
         } else {
             pill(g, p, pill_x, y + 10, 92, 24, t("IDLE", "خامل"), p.surface2, p.muted);
         }
         g.name_rtl(&raw.product, x + 18, y + 38, w - 36, 26, p.text);
-        let app_label = if mouse.is_some() {
-            "R-Controlatron (Rust)"
-        } else {
-            "Controlatron (Java)"
-        };
-        kv(g, p, x + 18, y + 68, w - 36, t("App", "التطبيق"), app_label, p.accent);
-        let transport = if mouse.is_some() {
-            t("pad 7 B + mouse 4 B", "يد 7 بايت + ماوس 4 بايت")
-        } else {
-            t("Bluetooth HID · 7 B", "بلوتوث HID · 7 بايت")
-        };
+
+        let transport = t("Bluetooth HID · 7 B", "بلوتوث HID · 7 بايت");
         kv(g, p, x + 18, y + 92, w - 36, t("Transport", "النقل"), transport, p.text);
         let rate = packets as f32 / a.started.elapsed().as_secs_f32().max(1.0);
         kv(g, p, x + 18, y + 116, w - 36, t("Reports", "التقارير"),
@@ -1229,16 +1135,8 @@ fn draw_phone(g: &Gfx, p: &Theme, x: i32, y: i32, w: i32, h: i32, a: &App) {
         kv(g, p, x + 18, y + 140, w - 36, t("Last report", "آخر تقرير"),
            &(if age < 1000 { format!("{} ms", age) }
              else { format!("{:.1} s", age as f32 / 1000.0) }), p.text);
-        if mouse.is_some() {
-            g.round(x + 18, y + 164, w - 36, 52, 8, p.bg, Some(p.border));
-            g.mono(&hex_report(&bytes), x + 30, y + 166, w - 60, 22, p.accent);
-            let mhex: String = m_bytes.iter().map(|b| format!("{:02X} ", b)).collect();
-            g.mono(&format!("MOUSE {}", mhex.trim_end()),
-                   x + 30, y + 188, w - 60, 22, p.good);
-        } else {
-            g.round(x + 18, y + 164, w - 36, 34, 8, p.bg, Some(p.border));
-            g.mono(&hex_report(&bytes), x + 30, y + 164, w - 60, 34, p.accent);
-        }
+        g.round(x + 18, y + 164, w - 36, 34, 8, p.bg, Some(p.border));
+        g.mono(&hex_report(&bytes), x + 30, y + 164, w - 60, 34, p.accent);
         g.label(t("Start the app and keep the pad awake.",
                   "شغّل التطبيق وأبقِ لوحة التحكم مستيقظة."),
                 x + 18, y + h - 24, w - 36, 18, p.muted, false, true);
@@ -1636,11 +1534,8 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, w: usize, l: isize) -> i
                 }
             } else if w == VK_F5 {
                 app.log.add("rescanning raw HID...");
-                let (raws, mice) = start_raw_readers();
-                app.raws = raws;
-                app.mice = mice;
-                app.log.add(&format!("{} raw HID gamepad(s), {} app mouse stream(s)",
-                                     app.raws.len(), app.mice.len()));
+                app.raws = start_raw_readers();
+                app.log.add(&format!("{} raw HID gamepad(s)", app.raws.len()));
             } else if w == VK_F2 {
                 let name = save_log(app);
                 app.log.add(&format!("log saved to {}", name));
@@ -1840,8 +1735,8 @@ fn main() {
         let mut log = Log { lines: Vec::new() };
         log.add("Testaron 2.1 (Rust) - Controlatron + R-Controlatron");
         log.add(if sdl.is_some() { "SDL3 linked" } else { "SDL3 not found - raw HID only" });
-        let (raws, mice) = start_raw_readers();
-        log.add(&format!("{} raw HID gamepad(s), {} app mouse stream(s)", raws.len(), mice.len()));
+        let raws = start_raw_readers();
+        log.add(&format!("{} raw HID gamepad(s)", raws.len()));
 
         let bt = Arc::new(Mutex::new(Vec::<BtDev>::new()));
         let bt_at = Arc::new(Mutex::new(0u64));
@@ -1859,7 +1754,6 @@ fn main() {
             sdl_error,
             pads: Vec::new(),
             raws,
-            mice,
             selected: 0,
             log,
             started: Instant::now(),
@@ -1888,17 +1782,6 @@ fn main() {
                 last: Instant::now(),
                 rate: 118.0,
             });
-            /* Fake R-Controlatron mouse collection unless LAB_JAVA is set
-               (then the bench shows the gamepad-only Java app). */
-            if std::env::var("LAB_JAVA").is_err() {
-                let mlatest = Arc::new(Mutex::new(Some([0x01, 0x05, 0xFE, 0x00])));
-                let mpackets = Arc::new(Mutex::new(42u64));
-                let mseen = Arc::new(Mutex::new(now_ms()));
-                app().mice.push(Mouse {
-                    product: "Nintendo Switch Pro Controller".to_string(),
-                    latest: mlatest, packets: mpackets, last_ms: mseen, report_len: 5,
-                });
-            }
             if let Ok(mut list) = app().bt.lock() {
                 list.insert(0, BtDev {
                     name: "Controlatron".to_string(),

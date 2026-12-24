@@ -32,8 +32,6 @@ enum SliderField {
     Deadzone,
     HapticStrength,
     HapticMs,
-    MouseSpeed,
-    MouseScroll,
     TurboHz,
     IdleMinutes,
 }
@@ -58,7 +56,6 @@ pub enum Action {
     ShareCrash,
     ShareDiag,
     ToggleTurbo(usize),
-    ToggleMouseInvertScroll,
     ToggleIdleSnooze,
     ShowTutorial,
     ResetStats,
@@ -81,7 +78,6 @@ pub enum Action {
     ToggleKeepScreenOn,
     ToggleMenuLeft,
     ToggleSplash,
-    ToggleMouse,
     OpenLayout,
     LayoutDone,
     LayoutReset,
@@ -857,8 +853,6 @@ fn slider_spec(field: SliderField) -> (i32, i32, i32) {
         SliderField::Deadzone => (0, 30, 1),
         SliderField::HapticStrength => (20, 100, 10),
         SliderField::HapticMs => (5, 60, 5),
-        SliderField::MouseSpeed => (40, 200, 10),
-        SliderField::MouseScroll => (20, 300, 10),
         SliderField::TurboHz => (2, 20, 1),
         SliderField::IdleMinutes => (1, 30, 1),
     }
@@ -875,8 +869,6 @@ fn slider_value(cfg: &Config, field: SliderField) -> i32 {
         SliderField::Deadzone => cfg.deadzone_pct,
         SliderField::HapticStrength => cfg.haptic_pct,
         SliderField::HapticMs => cfg.haptic_ms,
-        SliderField::MouseSpeed => cfg.mouse_sens_pct,
-        SliderField::MouseScroll => cfg.mouse_scroll_pct,
         SliderField::TurboHz => cfg.turbo_hz,
         SliderField::IdleMinutes => cfg.idle_minutes,
     }
@@ -896,8 +888,6 @@ fn slider_apply(cfg: &mut Config, field: SliderField, v: i32) {
         SliderField::Deadzone => cfg.deadzone_pct = v,
         SliderField::HapticStrength => cfg.haptic_pct = v,
         SliderField::HapticMs => cfg.haptic_ms = v,
-        SliderField::MouseSpeed => cfg.mouse_sens_pct = v,
-        SliderField::MouseScroll => cfg.mouse_scroll_pct = v,
         SliderField::TurboHz => cfg.turbo_hz = v,
         SliderField::IdleMinutes => cfg.idle_minutes = v,
     }
@@ -2028,7 +2018,7 @@ fn build_menu(b: &mut B) {
 
     b.y += b.dp(14.0);
     let foot_size = b.dp(11.0);
-    let foot = "R-Controlatron 9.15-Rust".to_string();
+    let foot = "R-Controlatron 9.16-Rust".to_string();
     b.text_at(
         b.x + b.cw / 2.0,
         b.y + foot_size,
@@ -2141,17 +2131,6 @@ fn build_settings(b: &mut B, tab: usize) {
                 Some(IconKind::Vibrate),
                 false,
             );
-
-            b.section(&b.t("Mouse", "الماوس"));
-            let (start, top) = b.card_begin();
-            let mm = b.t("Mouse mode", "وضع الماوس");
-            b.toggle_row(&mm, b.cfg.mouse_mode, Action::ToggleMouse, true);
-            b.slider_row(&b.t("Mouse speed", "سرعة الماوس"), SliderField::MouseSpeed, "%", false);
-            b.slider_row(&b.t("Scroll speed", "سرعة التمرير"), SliderField::MouseScroll, "%", false);
-            let isc = b.t("Invert scroll", "اعكس اتجاه التمرير");
-            b.toggle_row(&isc, b.cfg.mouse_invert_scroll, Action::ToggleMouseInvertScroll, false);
-            b.card_end(start, top);
-            b.y += b.dp(4.0);
 
             b.section(&b.t("Buttons", "الأزرار"));
             let (start, top) = b.card_begin();
@@ -2367,11 +2346,7 @@ fn build_settings(b: &mut B, tab: usize) {
             let lat_val = format!("{} ms", b.conn_latency.max(0));
             let lat_lbl = b.t("Latency", "زمن الاستجابة");
             b.info_row(&lat_lbl, &lat_val, false);
-            let mode_val = if b.cfg.mouse_mode {
-                b.t("Mouse", "الماوس")
-            } else {
-                b.t("Gamepad", "يد اللعب")
-            };
+            let mode_val = b.t("Gamepad", "يد اللعب");
             let mode_lbl = b.t("Mode", "الوضع");
             b.info_row(&mode_lbl, &mode_val, false);
             let rate_hz = match b.cfg.report_rate {
@@ -4821,10 +4796,6 @@ pub fn apply_action(action: &Action, cfg: &mut Config, ui: &mut Ui) -> Applied {
             cfg.turbo_mask ^= 1 << (*bit).min(3);
             changed = true;
         }
-        Action::ToggleMouseInvertScroll => {
-            cfg.mouse_invert_scroll = !cfg.mouse_invert_scroll;
-            changed = true;
-        }
         Action::ToggleIdleSnooze => {
             cfg.idle_snooze = !cfg.idle_snooze;
             changed = true;
@@ -4911,10 +4882,6 @@ pub fn apply_action(action: &Action, cfg: &mut Config, ui: &mut Ui) -> Applied {
         }
         Action::ToggleSplash => {
             cfg.show_splash = !cfg.show_splash;
-            changed = true;
-        }
-        Action::ToggleMouse => {
-            cfg.mouse_mode = !cfg.mouse_mode;
             changed = true;
         }
         Action::OpenLayout => {

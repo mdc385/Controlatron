@@ -1,11 +1,11 @@
-# Controlatron v9.15 (normal Android / Java edition) - build script
+# Controlatron v9.16 (normal Android / Java edition) - build script
 #
 # Pure Java app: all UI, HID and settings are Java (android.jar only), no
 # native libraries. NativeCore.java loads the optional controlatron_core
 # library when present and falls back to the Java implementation otherwise.
 #
 # Builds one signed APK into <repo>/release:
-#   Controlatron-v9.15.apk   universal (pure Java, every ABI)
+#   Controlatron-v9.16.apk   universal (pure Java, every ABI)
 #
 # Requirements:
 #   - Android SDK with platform 35/36 (build-tools: aapt2, d8, zipalign, apksigner)
@@ -26,9 +26,10 @@ $PACKER = Join-Path $HERE 'tools\ApkPacker.java'
 $BUILD = Join-Path $HERE 'build'
 $RELEASE = Join-Path $ROOT 'release'
 $RES = Join-Path $ROOT 'res'
+$RESICON = Join-Path $HERE 'res-icon'
 $ASSETS = Join-Path $ROOT 'assets'
 $KEYSTORE = Join-Path $ROOT 'switchpad.keystore'
-$VERSION = '9.15'
+$VERSION = '9.16'
 
 function Fail($msg) { Write-Host "FAILED: $msg"; exit 1 }
 function Check([string]$what) {
@@ -95,9 +96,12 @@ Write-Host '[1/6] resources + manifest...'
 $flata = Join-Path $BUILD 'res.zip'
 $log = & $aapt2 compile --dir $RES -o $flata 2>&1
 if ($LASTEXITCODE -ne 0) { $log | Write-Host; Fail 'aapt2 compile failed' }
+$flata2 = Join-Path $BUILD 'resicon.zip'
+$log = & $aapt2 compile --dir $RESICON -o $flata2 2>&1
+if ($LASTEXITCODE -ne 0) { $log | Write-Host; Fail 'aapt2 compile (icons) failed' }
 $base = Join-Path $BUILD 'base.apk'
 $gen = Join-Path $BUILD 'gen'
-$log = & $aapt2 link -o $base -I $PLATFORM --manifest $MANIFEST --java $gen --min-sdk-version 29 --target-sdk-version 36 $flata 2>&1
+$log = & $aapt2 link -o $base -I $PLATFORM --manifest $MANIFEST --java $gen --min-sdk-version 29 --target-sdk-version 36 $flata $flata2 2>&1
 if ($LASTEXITCODE -ne 0) { $log | Write-Host; Fail 'aapt2 link failed' }
 
 Write-Host '[2/6] compile Java...'

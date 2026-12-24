@@ -1,7 +1,7 @@
 # Controlatron (normal Android app, Java)
 
 The normal Android edition of Controlatron: a no-root Bluetooth HID gamepad
-and mouse for Android, written in Java with Android Views and Canvas. No
+for Android, written in Java with Android Views and Canvas. No
 native library is needed; `NativeCore.java` only uses the optional
 `controlatron_core` library when present and falls back to Java otherwise.
 
@@ -11,7 +11,7 @@ native library is needed; `NativeCore.java` only uses the optional
 | Package | `com.mouha.switchpad` |
 | App name | Controlatron |
 | Language | Java (Android SDK only), min SDK 29, target SDK 36 |
-| Version | 9.15-Java (versionCode 38) |
+| Version | 9.16-Java (versionCode 39) |
 | Build | `Controlatron/build.ps1` |
 
 ## Build
@@ -26,27 +26,24 @@ powershell -NoProfile -ExecutionPolicy Bypass -File Controlatron\build.ps1
 
 The script compiles the shared `res/` resources, compiles the Java sources,
 dexes them, packs `classes.dex` and the fonts from shared `assets/`, aligns,
-signs and verifies `release/Controlatron-v9.15.apk`. Needs only the Android
+signs and verifies `release/Controlatron-v9.16.apk`. Needs only the Android
 SDK, build-tools and JDK 17 (no NDK, no Rust, no gcc, no Gradle).
 
-## Feature parity with R-Controlatron (in progress)
+## Feature parity with R-Controlatron
 
-Done in 9.15-Java (stage 1):
-- 8 themes with the same colours as R-Controlatron: Midnight, Ocean, Sakura,
-  Forest, Daylight, Sunset, Grape, Carbon (AMOLED).
-- Diagnostics card in Settings -> System: link state, PC, link time, latency,
-  mode, report rate, reports sent, send failures and reconnects, plus
-  Share diagnostics and Reset counters.
-- Version 9.15-Java (versionCode 38).
+The Java app has the same features as R-Controlatron 9.16:
+- 8 themes with the same colours.
+- Turbo auto-fire (A/B/X/Y, 2–20 Hz), A/B/X/Y swap, stick swap, trigger swap,
+  menu button on the left.
+- Haptic strength (20–100 %) and length (5–60 ms) sliders.
+- Idle snooze (stops reports and shows the wake pill).
+- In-app update from GitHub releases (tag `vX.Y`, asset `Controlatron-vX.Y.apk`).
+- Crash log card, Share diagnostics, Reset counters, 8 game presets, 5 layout
+  profiles with per-PC binding, first-run tutorial.
 
-Still missing compared with R-Controlatron 9.14-Rust:
-- Mouse mode (touchpad and mouse HID report).
-- In-app update check and install from GitHub releases.
-- Idle snooze (stop reports and allow screen-off after no touch).
-- Turbo auto-fire, button/stick/trigger swaps, menu on the left, haptic
-  strength and length sliders.
-- 11 languages (now English and Arabic only), crash recovery card, focus mode
-  details, PC-has-no-Bluetooth help card, per-PC profile binding, Android 9
-  support (min SDK is 29 here, 28 in R-Controlatron).
+Differences that stay: the Java edition needs Android 10 (API 29) instead of
+Android 9 (API 28), and its UI text is English and Arabic only.
 
-Both apps share `res/` and `assets/` at the repository root.
+Both apps share `res/` and `assets/` at the repository root; the launcher icon
+of each app (red for Controlatron, rusty orange for R-Controlatron) lives in
+its own `res-icon/` folder.

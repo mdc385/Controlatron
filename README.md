@@ -1,14 +1,14 @@
 <div align="center">
 
-<img src="res/drawable-nodpi/app_icon.png" alt="Controlatron" width="150" />
+<img src="assets/app_icon_controlatron.png" alt="Controlatron" width="150" />
 
 # Controlatron
 
-**Turn your Android phone into a fast, no-root Bluetooth HID gamepad and mouse — owned by you.**
+**Turn your Android phone into a fast, no-root Bluetooth HID gamepad — owned by you.**
 
 This repository holds two apps: **Controlatron** (normal Android app, Java) and **R-Controlatron** (Rust).
 
-[![Latest release](https://img.shields.io/badge/release-v9.15--rust-6C5CE7?style=for-the-badge&logo=github)](https://github.com/mdc385/Controlatron/releases/tag/v9.15-rust)
+[![Latest release](https://img.shields.io/badge/release-v9.16--rust-6C5CE7?style=for-the-badge&logo=github)](https://github.com/mdc385/Controlatron/releases/tag/v9.16-rust)
 [![Platform](https://img.shields.io/badge/Android-9%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white)](#-download)
 [![Engine](https://img.shields.io/badge/engine-Rust%20%C2%B7%20tiny--skia%20%C2%B7%20rustybuzz-FF7043?style=for-the-badge&logo=rust&logoColor=white)](docs/ARCHITECTURE.md)
 [![No root](https://img.shields.io/badge/root-not%20needed-00B894?style=for-the-badge&logo=android&logoColor=white)](#-faq--troubleshooting)
@@ -65,11 +65,10 @@ This repository holds two apps: **Controlatron** (normal Android app, Java) and 
 
 ## ✨ What is Controlatron?
 
-Controlatron turns an Android phone into a wireless **Bluetooth HID controller
-and mouse** that a PC, laptop, Android TV or emulator sees as a normal device.
+Controlatron turns an Android phone into a wireless **Bluetooth HID controller** that a PC, laptop, Android TV or emulator sees as a normal device.
 There is **no PC program, no driver and no root** on the phone.
 
-The whole interface — pad, mouse, menus, settings and text — is drawn in Rust
+The whole interface — pad, menus, settings and text — is drawn in Rust
 with `tiny-skia` and shaped with `rustybuzz`. There is no Java UI framework, no
 WebView, no ads, no accounts and no trackers. The pad is a line-for-line port
 of the original Java v8.1 design, checked against it pixel by pixel.
@@ -78,18 +77,20 @@ of the original Java v8.1 design, checked against it pixel by pixel.
 <tr>
 <td width="33%" valign="top">
 
-### 🎮 Real HID gamepad + mouse
-One Bluetooth HID device with two collections: a gamepad (report ID 1, 7-byte
-frozen layout, rumble output, feature report 3) and a mouse (report ID 2).
+### 🎮 Real HID gamepad
+One clean Bluetooth HID gamepad collection: report ID 1, 7-byte frozen
+layout, rumble output and feature report 3. No mouse or pointer collection,
+so Windows lists it only as a game controller and non-Steam games find it.
 Windows, Linux, macOS and Android TV use it with no extra software.
 
 </td>
 <td width="33%" valign="top">
 
 ### ⚡ Low latency
-125 / 250 / 500 Hz report rate, 2–8 ms report pacing, cached pad layer and
-dirty-region redraws. Stick movement is sent on change, buttons go out at
-once, and mouse moves are merged and sent up to 200 times per second.
+125 / 250 / 500 Hz report rate, 2–8 ms report pacing and a cached pad
+layer. Every frame is composed from the clean static layer with area-filtered
+icons, so there is no tearing or stale pixels. Stick movement is sent on
+change and buttons go out at once.
 
 </td>
 <td width="33%" valign="top">
@@ -137,16 +138,15 @@ the Android installer and reopens the app.
 | `Controlatron/` | **Controlatron** (normal Android app) | Java + Android Views, no native library | `com.mouha.switchpad` |
 | `R-Controlatron/` | **R-Controlatron** (Rust app) | Rust + tiny-skia, small Java bridge | `com.mouha.switchpad.rust` |
 
-Both apps install side by side. `res/` and `assets/` at the repository root
-are shared. Releases keep separate tags: `vX.Y-rust` for R-Controlatron and
-`vX.Y` for Controlatron. R-Controlatron v9.15 has all the features below;
-the Java Controlatron app has its own folder and build script and is being
-brought up to the same feature set.
+Both apps install side by side and have the same features. `res/` and
+`assets/` at the repository root are shared; the launcher icon lives in each
+app folder (`res-icon/`). Releases keep separate tags: `vX.Y-rust` for
+R-Controlatron (white gamepad on rusty orange) and `vX.Y` for Controlatron
+(white gamepad on red).
 
 `Testaron/` is a Windows test bench (Rust, Win32) for both apps. It reads the
-gamepad report of Controlatron and the gamepad + mouse reports of
-R-Controlatron, and uses the same 8 themes and the same two languages (English,
-Arabic).
+7-byte HID gamepad report of Controlatron and R-Controlatron, and uses the
+same 8 themes and the same two languages (English, Arabic).
 
 ---
 
@@ -166,14 +166,15 @@ with a USB Bluetooth dongle (Windows has the driver built in).
 
 ## 📥 Download
 
-Get the latest APKs from the [**v9.14-rust release**](https://github.com/mdc385/Controlatron/releases/tag/v9.15-rust).
+Get the latest APKs from the [**v9.16-rust release**](https://github.com/mdc385/Controlatron/releases/tag/v9.16-rust) (Rust) and the [**v9.16 release**](https://github.com/mdc385/Controlatron/releases/tag/v9.16) (Java).
 Every release ships **three signed APKs**:
 
 | APK | Native libraries | Use it on |
 | --- | --- | --- |
-| [**R-Controlatron-v9.15.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.15-rust/R-Controlatron-v9.15.apk) | `arm64-v8a` + `armeabi-v7a` + `x86_64` | Any phone or emulator — **recommended** |
-| [**R-Controlatron-v9.15-arm64.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.15-rust/R-Controlatron-v9.15-arm64.apk) | `arm64-v8a` | Modern 64-bit phones (smaller download) |
-| [**R-Controlatron-v9.15-armv7.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.15-rust/R-Controlatron-v9.15-armv7.apk) | `armeabi-v7a` | Older 32-bit phones |
+| [**R-Controlatron-v9.16.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.16-rust/R-Controlatron-v9.16.apk) | `arm64-v8a` + `armeabi-v7a` + `x86_64` | Any phone or emulator — **recommended** (Rust) |
+| [**Controlatron-v9.16.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.16/Controlatron-v9.16.apk) | pure Java, no native libraries | Any phone or emulator (Java) |
+| [**R-Controlatron-v9.16-arm64.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.16-rust/R-Controlatron-v9.16-arm64.apk) | `arm64-v8a` | Modern 64-bit phones (smaller download) |
+| [**R-Controlatron-v9.16-armv7.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.16-rust/R-Controlatron-v9.16-armv7.apk) | `armeabi-v7a` | Older 32-bit phones |
 
 Each APK is signed (v1 + v2 + v3) with the Controlatron release key and
 aligned with `zipalign -P 16`.
@@ -194,10 +195,13 @@ console-style device that accepts Bluetooth HID controllers.
 > the key ever changes again, the updater saves the new APK to Downloads and
 > offers to remove the old version.
 
-### New in v9.15
+### New in v9.16
 
-- **New icon for both apps**: the same white gamepad as before on a solid **black** background. Controlatron and R-Controlatron share the icon; the adaptive icon background is black too and the foreground gamepad art is unchanged.
-- **Version 9.15-Rust, versionCode 21.**
+- **Mouse mode removed completely** from both apps, the HID descriptor and Testaron. The phone is a pure gamepad now.
+- **Rendering fixes**: every frame is composed from the clean static layer (no torn or stale rectangles in menu, snooze or overlay), and pad icons are scaled with an area filter so they stay sharp.
+- **New icons, same white gamepad**: Controlatron on solid **red**, R-Controlatron on solid **rusty orange**.
+- **Java Controlatron catches up**: 8 themes, diagnostics, turbo auto-fire, button/stick/trigger swaps, menu side, haptic strength and length sliders, idle snooze, in-app update from GitHub, crash recovery. Published as its own release (`v9.16`).
+- **Versions:** R-Controlatron 9.16-Rust (versionCode 22), Controlatron 9.16-Java (versionCode 39).
 
 Older changes are listed in [CHANGELOG.md](CHANGELOG.md).
 
@@ -218,16 +222,6 @@ Older changes are listed in [CHANGELOG.md](CHANGELOG.md).
   they line up cleanly. Select a control and use − / + to resize it alone.
   Reset the layout in one tap.
 - Focus mode hides non-essential controls for a clean screen.
-
-### 🖱️ Mouse mode
-- Use the phone as a standard Bluetooth HID mouse on the same link, with no
-  app or driver on the PC. Turn it on in **Settings → Feel → Mouse mode**.
-- One-finger drag moves the cursor; tap is left click; two-finger drag
-  scrolls; two-finger tap is right click. Big **LEFT CLICK**, **MIDDLE CLICK**
-  and **RIGHT CLICK** buttons hold the mouse buttons down.
-- Mouse speed 40–200 %, scroll speed 20–300 %, and invert scroll.
-- Switching between mouse and controller mode reconnects the HID link
-  automatically — no need to remove and pair the phone again.
 
 ### 🎨 Look
 - 8 gradient themes with visible colour swatches: Midnight, Ocean, Sakura,
@@ -298,8 +292,7 @@ Older changes are listed in [CHANGELOG.md](CHANGELOG.md).
   disconnected at once, and manual connect requests are checked for a valid
   address and bond state.
 - Sends the frozen 7-byte gamepad report (same axis math, deadzone and curve
-  as the legacy native core) at the chosen rate, with a 1 s heartbeat; mouse
-  reports use the 4-byte mouse collection.
+  as the legacy native core) at the chosen rate, with a 1 s heartbeat.
 - Push buttons bypass the rate limit.
 - PC rumble output report drives the phone vibration motor.
 - Clear link states in the menu: starting, ready, connected, disconnected,
@@ -340,17 +333,6 @@ Tap **PAIR A PC** on the phone so it becomes discoverable. On Windows open
 **Settings → Bluetooth & devices → Add device → Bluetooth** and choose
 **Controlatron**. For a desktop without Bluetooth, plug in a USB Bluetooth
 dongle first.
-
-**The cursor moves by itself on the PC.**
-This was fixed in v9.11 with one composite HID descriptor. If an old pairing
-still shows the problem, remove **Controlatron** from the PC's Bluetooth
-settings and pair it again (Windows keeps the old descriptor for a device
-that is already paired).
-
-**The mouse is not smooth or feels slow.**
-Raise **Mouse speed** or **Scroll speed** in Settings → Feel. Keep the phone
-within a few metres of the PC and avoid USB 3 hubs near the dongle, which can
-add Bluetooth noise.
 
 **The connection drops or does not come back.**
 The app retries automatically every 250 ms and re-registers the HID device
@@ -430,7 +412,6 @@ time, latency, mode, report rate and counters. No personal data is included.
 │  text.rs      rustybuzz + fontdue: Arabic, CJK, Cyrillic, labels     │
 │  input.rs     hit tests, sticks, finger ownership, press offset      │
 │  pad.rs       cached static pad layer + dynamic overlay              │
-│  mouse.rs     touchpad, buttons, wheel and cursor deltas             │
 │  ui.rs        side menu, 4 settings tabs, vector icons, spinner      │
 │  hid.rs       gamepad 7-byte report encoder + haptic JNI             │
 │  update.rs    update state shown in Settings → System                │
@@ -440,11 +421,11 @@ time, latency, mode, report rate and counters. No personal data is included.
                 │ JNI
 ┌───────────────▼──────────────────────────────────────────────────────┐
 │  HidBridge.java   BluetoothHidDevice · sender thread · rumble        │
-│                   composite descriptor: gamepad ID 1 + mouse ID 2    │
+│                   clean gamepad descriptor, report ID 1 only         │
 │  UpdateBridge.java  GitHub check/download · APK check · installer    │
 │  UpdateActivity.java  install result receiver · relaunch             │
 └───────────────┬──────────────────────────────────────────────────────┘
-                │ Bluetooth HID (report 1: 7 bytes, report 2: 4 bytes)
+                │ Bluetooth HID (report 1: 7 bytes)
              PC / game
 ```
 
@@ -464,7 +445,7 @@ Controlatron/
 │   └── controlatron/          Rust crate (src/, Cargo.toml)
 ├── Testaron/                  Windows test bench (Rust, Win32) for both apps
 │   ├── build.ps1              builds Testaron.exe (GNU gcc or MSVC)
-│   ├── src/main.rs            HID gamepad + mouse reader, 8 themes, AR/EN
+│   ├── src/main.rs            HID gamepad reader, 8 themes, AR/EN
 │   └── README.md
 ├── res/                       shared Android resources (icons, fonts, sounds)
 ├── assets/                    shared assets (Roboto, Aref Ruqaa, icon art)
@@ -506,9 +487,9 @@ The script compiles the Rust crate for three ABIs, compiles the Java bridges
 with `javac` + `d8`, links resources with `aapt2`, then packs, aligns
 (`zipalign -P 16`), signs and verifies three APKs in `release/`:
 
-- `R-Controlatron-v9.15.apk` (universal)
-- `R-Controlatron-v9.15-arm64.apk`
-- `R-Controlatron-v9.15-armv7.apk`
+- `R-Controlatron-v9.16.apk` (universal)
+- `R-Controlatron-v9.16-arm64.apk`
+- `R-Controlatron-v9.16-armv7.apk`
 
 The normal Java app needs only the SDK (no NDK, no Rust, no gcc):
 
@@ -516,7 +497,7 @@ The normal Java app needs only the SDK (no NDK, no Rust, no gcc):
 powershell -NoProfile -ExecutionPolicy Bypass -File Controlatron\build.ps1
 ```
 
-It builds `Controlatron-v8.1.apk` into `release/`.
+It builds `Controlatron-v9.16.apk` into `release/`.
 
 No Gradle is used.
 
@@ -526,7 +507,7 @@ No Gradle is used.
 
 These are ideas, not promises. The best next steps after phone testing:
 
-- **Keyboard mode** — a third HID collection for typing and media keys, with
+- **Keyboard mode** — a HID keyboard collection for typing and media keys, with
   a compact on-phone keyboard layout.
 - **Per-game profiles** — load a preset for a game or window on the PC, not
   only for the connected PC.
@@ -579,5 +560,5 @@ this project belong to Mouhamed Dhia Chemkhi (Xoventic).
 ---
 
 <div align="center">
-<sub>Controlatron v9.15-rust · Made with Rust · <a href="README.ar.md">اقرأ بالعربية</a></sub>
+<sub>Controlatron v9.16 · Made with Rust · <a href="README.ar.md">اقرأ بالعربية</a></sub>
 </div>

@@ -3,6 +3,34 @@
 All notable releases of Controlatron. Download the APKs from
 [GitHub Releases](../../releases).
 
+## v9.16-rust - 2026-12-24
+
+- **Mouse mode removed completely** from the Rust app, HidBridge, the HID
+  descriptor, Testaron, strings and docs.
+- **Clean HID gamepad descriptor**: the pointer and mouse collections are
+  gone. Windows now sees a single game controller interface, so non-Steam
+  games (DirectInput) can find the pad.
+- **Rendering fixed**: every frame is rebuilt from the clean static layer
+  (partial dirty rectangles were the source of torn bright patches and the
+  blue box in snooze), the snooze overlay no longer corrupts the frame, and
+  pad art is downscaled with an area filter (sharp icons instead of jagged
+  nearest/bilinear).
+- **New icon**: white gamepad on solid rusty orange (#C9530F), generated as
+  vector art in `tools/make-icons.py`; per-app icon resources in
+  `R-Controlatron/res-icon/`.
+- Version 9.16-Rust, versionCode 22. APKs: `R-Controlatron-v9.16*.apk`.
+
+## v9.16-java - 2026-12-24
+
+First published Java release (tag `v9.16`, asset `Controlatron-v9.16.apk`).
+- New icon: white gamepad on solid red (#E01B24), per-app `res-icon/`.
+- Clean gamepad descriptor (same as Rust).
+- New features matching R-Controlatron: turbo auto-fire, face/stick/trigger
+  swaps, menu button on the left, haptic strength and length sliders, idle
+  snooze with wake pill, in-app update from GitHub releases (UpdateBridge +
+  UpdateActivity), crash recovery.
+- Version 9.16-Java, versionCode 39.
+
 ## v9.15-rust - 2026-12-23
 
 New icon for both apps: the same white gamepad on a solid black background.

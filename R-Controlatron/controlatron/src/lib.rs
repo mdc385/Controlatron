@@ -20,7 +20,6 @@ mod hid;
 mod i18n;
 mod i18n_extra;
 mod input;
-mod mouse;
 mod pad;
 mod platform;
 mod splash;
@@ -38,7 +37,6 @@ use config::Config;
 use geom::*;
 use hid::{Hid, ST_CONNECTED};
 use input::{handle_motion, Input};
-use mouse::Mouse;
 use pad::Renderer;
 use platform::{apply_immersive, apply_keep_screen_on};
 use splash::Splash;
@@ -96,7 +94,6 @@ pub extern "C" fn android_main(app: AndroidApp) {
 
     let mut renderer = Renderer::new(cfg);
     let mut input = Input::new();
-    let mut mouse = Mouse::new();
     let mut ui = Ui::new();
     ui.set_devices(&load_devices(&cfg_path), &load_names(&cfg_path));
     if let Some(note) = take_crash_note(&data_dir) {
@@ -116,14 +113,9 @@ pub extern "C" fn android_main(app: AndroidApp) {
     let mut cfg_dirty_at = Instant::now();
     let mut keep_applied = cfg.keep_screen_on;
     let mut last_tick = Instant::now();
-    let mut hid_mouse = false;
     let mut hid = Hid::new(&app);
     if let Some(h) = hid.as_mut() {
         h.start(&cfg);
-        if cfg.mouse_mode {
-            hid_mouse = true;
-            h.set_mode(1);
-        }
         ui.set_connection(
             h.state,
             &h.host,
@@ -159,7 +151,6 @@ pub extern "C" fn android_main(app: AndroidApp) {
 
     while running {
         let turbo_any = cfg.turbo_mask != 0
-            && !cfg.mouse_mode
             && hid.as_ref().map_or(false, |h| h.state == ST_CONNECTED)
             && turbo_face_pressed(&input, &cfg);
         let timeout = if need_draw || ui.is_animating() || splash.active() {
@@ -233,7 +224,6 @@ pub extern "C" fn android_main(app: AndroidApp) {
                                         if let Some(g) = geometry.as_ref() {
                                             input.release_all(g);
                                         }
-                                        mouse.reset();
                                         have_report = false;
                                         last_report = [0u8; 7];
                                         want_keep = true;
@@ -249,7 +239,6 @@ pub extern "C" fn android_main(app: AndroidApp) {
                                     if let Some(g) = geometry.as_ref() {
                                         input.release_all(g);
                                     }
-                                    mouse.reset();
                                     let action = m.action();
                                     let idx = m.pointer_index();
                                     let ptr = m.pointer_at_index(idx);
@@ -431,15 +420,6 @@ pub extern "C" fn android_main(app: AndroidApp) {
                                             pad_block = false;
                                         }
                                         input.release_all(g);
-                                    } else if cfg.mouse_mode {
-                                        let (redraw, menu_tapped) = mouse.touch(m, &cfg, g.w, g.h);
-                                        if menu_tapped {
-                                            mouse.reset();
-                                            ui.open_menu();
-                                            need_draw = true;
-                                        } else if redraw {
-                                            need_draw = true;
-                                        }
                                     } else {
                                         let before = input.pressed;
                                         let (redraw, menu_tapped) = handle_motion(&mut input, g, &cfg, m);
@@ -508,9 +488,8 @@ pub extern "C" fn android_main(app: AndroidApp) {
             if let Some(g) = geometry.as_ref() {
                 input.release_all(g);
             }
-            mouse.reset();
             if let Some(h) = hid.as_ref() {
-                if h.state == ST_CONNECTED && !cfg.mouse_mode {
+                if h.state == ST_CONNECTED {
                     h.send([0u8; 7], true);
                 }
             }
@@ -570,15 +549,6 @@ pub extern "C" fn android_main(app: AndroidApp) {
             if let Some(h) = hid.as_mut() {
                 h.set_style(cfg.button_style as i32);
                 h.set_rate(hid::rate_ms(cfg.report_rate));
-                if cfg.mouse_mode != hid_mouse {
-                    hid_mouse = cfg.mouse_mode;
-                    mouse.reset();
-                    have_report = false;
-                    last_report = [0u8; 7];
-                    // Java disconnects the current HID link, sets the new
-                    // mode (report ID 1 gamepad or 2 mouse) and reconnects.
-                    h.set_mode(if hid_mouse { 1 } else { 0 });
-                }
             }
             let keep = cfg.keep_screen_on && !snoozed;
             if keep != keep_applied {
@@ -675,12 +645,7 @@ pub extern "C" fn android_main(app: AndroidApp) {
                     }
                 }
             }
-            if h.state == ST_CONNECTED && cfg.mouse_mode && !snoozed {
-                for (rep, _urgent) in mouse.drain_reports() {
-                    h.send_mouse(rep, true);
-                }
-                have_report = false;
-            } else if h.state == ST_CONNECTED && !snoozed {
+            if h.state == ST_CONNECTED && !snoozed {
                 if turbo_any {
                     let half = (500 / cfg.turbo_hz.clamp(2, 20)) as u64;
                     if turbo_t.elapsed() >= Duration::from_millis(half) {
@@ -701,7 +666,6 @@ pub extern "C" fn android_main(app: AndroidApp) {
                     last_send = Instant::now();
                 }
             } else {
-                mouse.reset();
                 have_report = false;
             }
         }
@@ -728,22 +692,10 @@ pub extern "C" fn android_main(app: AndroidApp) {
                 let overlay = ui.is_open() || splash.active();
                 let overlay_drawn = overlay;
                 if !ui.full_cover() {
-                    // With a menu or the splash on top the frame gets repainted
-                    // each time, because the overlay covers the pad layer.
-                    // Also force a full pad repaint on the first frame after an
-                    // overlay closes, so no stale overlay pixels stay behind.
-                    let pad_force = overlay || overlay_prev;
-                    if cfg.mouse_mode {
-                        let connected = hid.as_ref().map_or(false, |h| h.state == ST_CONNECTED);
-                        let host = hid.as_ref().map(|h| h.host.clone()).unwrap_or_default();
-                        let pal = cfg.palette();
-                        let Renderer { frame, text, .. } = &mut renderer;
-                        if let Some(frame) = frame.as_mut() {
-                            mouse.draw(frame, &cfg, &pal, text, g.w, g.h, connected, &host);
-                        }
-                    } else {
-                        renderer.draw_pad(g, &input, pad_force);
-                    }
+                    // Every frame starts from the clean static layer, so
+                    // overlays and snooze never leave stale or torn pixels.
+                    let _ = overlay_prev;
+                    renderer.draw_pad(g, &input, true);
                 }
                 overlay_prev = overlay;
                 if ui.is_open() {
@@ -854,10 +806,9 @@ fn diag_report(cfg: &Config, h: &Hid) -> String {
         _ => 500,
     };
     format!(
-        "R-Controlatron 9.15-Rust diagnostics\nLink: {link}\nPC: {}\nLink time: {link_time}\nLatency: {} ms\nMode: {}\nReport rate: {rate} Hz\nReports sent: {}\nSend failures: {}\nReconnects: {}\nTheme: {}\nLanguage: {}\n",
+        "R-Controlatron 9.16-Rust diagnostics\nLink: {link}\nPC: {}\nLink time: {link_time}\nLatency: {} ms\nReport rate: {rate} Hz\nReports sent: {}\nSend failures: {}\nReconnects: {}\nTheme: {}\nLanguage: {}\n",
         if h.host.is_empty() { "-" } else { h.host.as_str() },
         h.latency_ms.max(0),
-        if cfg.mouse_mode { "Mouse" } else { "Gamepad" },
         h.sent,
         h.failed,
         h.reconnects,

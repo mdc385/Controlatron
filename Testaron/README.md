@@ -1,18 +1,16 @@
 # Testaron
 
 A native Windows test bench (Rust, Win32, no external crates) for the
-Controlatron phone gamepad. It tests **both editions**:
+Controlatron phone gamepad. It tests **both editions** (same clean HID
+gamepad):
 
 | App | HID device | What Testaron reads |
 | --- | --- | --- |
 | Controlatron (Java) | gamepad collection, report 1 (7 bytes) | gamepad report |
-| R-Controlatron (Rust) | gamepad collection + mouse collection in one descriptor | gamepad report 1 (7 bytes) and mouse report 2 (4 bytes: buttons, X, Y, wheel) |
 
 The phone registers one of three HID product names (Nintendo Switch Pro
 Controller, Xbox Wireless Controller, DualSense Wireless Controller) plus the
-Bluetooth name **Controlatron**. Testaron matches all of them and recognises
-the Rust app by its mouse collection; the App row shows `Controlatron (Java)`
-or `R-Controlatron (Rust)`.
+Bluetooth name **Controlatron**. Testaron matches all of them.
 
 ## Design
 

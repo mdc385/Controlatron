@@ -240,6 +240,57 @@ public class MainActivity extends Activity {
     private boolean animationsEnabled = true;
     private int profilesParent = SCREEN_SETTINGS;
     private String lastCrashText = "";
+    /* v9.16 parity with R-Controlatron: swaps, turbo, menu side, haptic
+       sliders and idle snooze. */
+    private boolean swapFace = false, swapSticks = false, swapTriggers = false, menuLeft = false;
+    private boolean idleSnooze = true;
+    private int idleMinutes = 5;
+    private int hapticPct = 100, hapticMs = 14;
+    private int turboMask = 0, turboHz = 8;
+    private volatile boolean turboOn = false;
+    private volatile long lastActivityMs = 0;
+    private boolean snoozed = false;
+    private View snoozeView = null;
+    private TextView updateLabel = null;
+    private final Runnable updatePoll = new Runnable() {
+        @Override public void run() {
+            if (updateLabel != null) updateLabel.setText(updateSummary());
+            if (screen == SCREEN_SETTINGS && settingsPage == 3 && overlay != null
+                    && overlay.getVisibility() == View.VISIBLE) {
+                handler.postDelayed(this, 700);
+            } else {
+                updateLabel = null;
+            }
+        }
+    };
+    private final Runnable snoozeTick = new Runnable() {
+        @Override public void run() {
+            long now = SystemClock.uptimeMillis();
+            if (!idleSnooze || snoozed || screen != SCREEN_PAD || layoutEdit || view == null
+                    || !view.hasNoPointers()) {
+                lastActivityMs = now;
+            } else if (host != null && now - lastActivityMs >= idleMinutes * 60000L) {
+                enterSnooze();
+            }
+            handler.postDelayed(this, 5000);
+        }
+    };
+    private final Runnable turboTick = new Runnable() {
+        @Override public void run() {
+            boolean want = turboMask != 0 && host != null && !snoozed
+                    && (buttonBits & turboMask & 0x0F) != 0;
+            if (want) {
+                turboOn = !turboOn;
+                synchronized (reportLock) { buildAndQueue(true); }
+            } else if (turboOn) {
+                turboOn = false;
+                if (host != null) {
+                    synchronized (reportLock) { buildAndQueue(true); }
+                }
+            }
+            handler.postDelayed(this, Math.max(25, 500 / clampInt(turboHz, 2, 20)));
+        }
+    };
     private volatile long lastRumbleMs = 0;
     private Runnable registerWatchdog;
     private Runnable connectWatchdog;
@@ -365,6 +416,8 @@ public class MainActivity extends Activity {
                 + " v=" + NativeCore.VERSION + " abi=" + Build.SUPPORTED_ABIS[0]);
         installCrashHandler();
         loadLastCrash();
+        UpdateBridge.init(this);
+        UpdateBridge.start();
         checkCopyIntegrity();
         initVibrator();
         applyKeepScreenOn();
@@ -394,6 +447,9 @@ public class MainActivity extends Activity {
         neutral();
         startThemeAnim();
         handler.postDelayed(safetyTick, 1200);
+        lastActivityMs = SystemClock.uptimeMillis();
+        handler.postDelayed(snoozeTick, 5000);
+        handler.postDelayed(turboTick, 60);
     }
 
     /* ---- native UI (menu / settings / colour) ---------------------------- */
@@ -2081,7 +2137,7 @@ public class MainActivity extends Activity {
             }
         }));
         divider(app);
-        app.addView(navRow("About Controlatron", "v9.15", new Runnable() {
+        app.addView(navRow("About Controlatron", "v9.16", new Runnable() {
             @Override public void run() { showPanel(SCREEN_ABOUT); }
         }));
         addRow(c, app, 10f);
@@ -2805,7 +2861,7 @@ public class MainActivity extends Activity {
         c.setOrientation(LinearLayout.VERTICAL);
         int pad = (int) dp(18f);
         c.setPadding(pad, (int) dp(12f), pad, (int) dp(20f));
-        c.addView(pageHead(tr("Settings"), "v9.15   /   " + tr("Theme") + ": "
+        c.addView(pageHead(tr("Settings"), "v9.16   /   " + tr("Theme") + ": "
                 + tr(THEME_NAMES[themeIndex]) + "   /   " + padName, true));
         addGap(c, 14f);
         c.addView(tabBar());
@@ -2980,6 +3036,12 @@ public class MainActivity extends Activity {
         }, new Runnable() {
             @Override public void run() { buzz(); }
         });
+        addRange(fb, "Haptic strength", hapticPct, 20, 100, 10, "%", new RangeCallback() {
+            @Override public void onValue(int value) { hapticPct = value; }
+        });
+        addRange(fb, "Haptic length", hapticMs, 5, 60, 5, " ms", new RangeCallback() {
+            @Override public void onValue(int value) { hapticMs = value; }
+        });
         addToggle(fb, "Vibrate on buttons", hapticButtons,
                 new android.widget.CompoundButton.OnCheckedChangeListener() {
             @Override public void onCheckedChanged(android.widget.CompoundButton b, boolean v) {
@@ -3026,7 +3088,54 @@ public class MainActivity extends Activity {
                 tactileUi = v;
             }
         });
-        addRow(c, snd, 0f);
+        addRow(c, snd, 8f);
+
+        section(c, "Buttons");
+        LinearLayout btns = group();
+        addToggle(btns, "Swap A/B and X/Y", swapFace,
+                new android.widget.CompoundButton.OnCheckedChangeListener() {
+            @Override public void onCheckedChanged(android.widget.CompoundButton b, boolean v) {
+                swapFace = v;
+            }
+        });
+        addToggle(btns, "Swap left and right sticks", swapSticks,
+                new android.widget.CompoundButton.OnCheckedChangeListener() {
+            @Override public void onCheckedChanged(android.widget.CompoundButton b, boolean v) {
+                swapSticks = v;
+            }
+        });
+        addToggle(btns, "Swap L/R and ZL/ZR", swapTriggers,
+                new android.widget.CompoundButton.OnCheckedChangeListener() {
+            @Override public void onCheckedChanged(android.widget.CompoundButton b, boolean v) {
+                swapTriggers = v;
+            }
+        });
+        addToggle(btns, "Menu button on the left", menuLeft,
+                new android.widget.CompoundButton.OnCheckedChangeListener() {
+            @Override public void onCheckedChanged(android.widget.CompoundButton b, boolean v) {
+                menuLeft = v;
+                if (view != null) {
+                    view.recompute();
+                    view.markStaticDirty();
+                    view.invalidate();
+                }
+            }
+        });
+        final String[] turboNames = { "Turbo A", "Turbo B", "Turbo X", "Turbo Y" };
+        for (int t = 0; t < 4; t++) {
+            final int bit = 1 << t;
+            addToggle(btns, turboNames[t], (turboMask & bit) != 0,
+                    new android.widget.CompoundButton.OnCheckedChangeListener() {
+                @Override public void onCheckedChanged(android.widget.CompoundButton b, boolean v) {
+                    turboMask = v ? (turboMask | bit) : (turboMask & ~bit);
+                    if (!v && turboMask == 0) turboOn = false;
+                }
+            });
+        }
+        addRange(btns, "Turbo speed", turboHz, 2, 20, 1, " Hz", new RangeCallback() {
+            @Override public void onValue(int value) { turboHz = value; }
+        });
+        addRow(c, btns, 0f);
     }
 
     private void buildLookPage(LinearLayout c) {
@@ -3268,6 +3377,38 @@ public class MainActivity extends Activity {
         addRow(c, uiHint("Cutout on draws the pad behind the selfie camera. Focus mode "
                 + "hides the system bars; hold the MENU button for 3 seconds to leave it."), 0f);
 
+        section(c, "Idle snooze");
+        LinearLayout snz = group();
+        addToggle(snz, "Snooze when idle", idleSnooze,
+                new android.widget.CompoundButton.OnCheckedChangeListener() {
+            @Override public void onCheckedChanged(android.widget.CompoundButton b, boolean v) {
+                idleSnooze = v;
+                lastActivityMs = SystemClock.uptimeMillis();
+                if (!v) wakeFromSnooze();
+            }
+        });
+        addRange(snz, "Snooze after", idleMinutes, 1, 30, 1, " min", new RangeCallback() {
+            @Override public void onValue(int value) { idleMinutes = value; }
+        });
+        addRow(c, snz, 8f);
+
+        section(c, "Update");
+        updateLabel = uiHint(updateSummary());
+        updateLabel.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, dp(13f));
+        updateLabel.setLineSpacing(dp(4f), 1f);
+        updateLabel.setPadding(0, (int) dp(10f), 0, (int) dp(8f));
+        LinearLayout updBox = group();
+        updBox.addView(updateLabel);
+        updBox.addView(navRow("Check for updates", "GitHub", new Runnable() {
+            @Override public void run() {
+                UpdateBridge.install();
+                if (updateLabel != null) updateLabel.setText(updateSummary());
+            }
+        }));
+        addRow(c, updBox, 8f);
+        handler.removeCallbacks(updatePoll);
+        handler.postDelayed(updatePoll, 700);
+
         section(c, "Language");
         LinearLayout langBox = group();
         langBox.addView(languageRow());
@@ -3275,7 +3416,7 @@ public class MainActivity extends Activity {
 
         section(c, "About");
         LinearLayout aboutBox = group();
-        aboutBox.addView(navRow(tr("About Controlatron"), "v9.15", new Runnable() {
+        aboutBox.addView(navRow(tr("About Controlatron"), "v9.16", new Runnable() {
             @Override public void run() { showPanel(SCREEN_ABOUT); }
         }));
         addRow(c, aboutBox, 0f);
@@ -3442,6 +3583,83 @@ public class MainActivity extends Activity {
             row.addView(card);
         }
         addRow(parent, row, 0f);
+    }
+
+    private String updateSummary() {
+        int st = UpdateBridge.state();
+        String ver = UpdateBridge.version();
+        if (st == UpdateBridge.ST_CHECKING) return tr("Checking for updates") + "\u2026";
+        if (st == UpdateBridge.ST_UP_TO_DATE) return tr("You have the latest version");
+        if (st == UpdateBridge.ST_AVAILABLE) {
+            return tr("Update available") + (ver.length() > 0 ? ": " + ver : "");
+        }
+        if (st == UpdateBridge.ST_DOWNLOADING) {
+            return tr("Downloading update") + " " + UpdateBridge.progress() + "%";
+        }
+        if (st == UpdateBridge.ST_INSTALLING) return tr("Installing update") + "\u2026";
+        if (st == UpdateBridge.ST_NEED_PERMISSION) {
+            return tr("Allow installing unknown apps, then tap again");
+        }
+        if (st == UpdateBridge.ST_NEED_OVERLAY) {
+            return tr("Allow display over other apps, then tap again");
+        }
+        if (st == UpdateBridge.ST_NEED_UNINSTALL) {
+            return tr("Uninstall the old version, then install the downloaded APK");
+        }
+        if (st == UpdateBridge.ST_FAILED) {
+            return tr("Could not check or download the update. Check the internet connection and tap again.");
+        }
+        return "";
+    }
+
+    private void enterSnooze() {
+        if (snoozed) return;
+        snoozed = true;
+        turboOn = false;
+        releaseAll();
+        applyKeepScreenOn();
+        try {
+            FrameLayout dim = new FrameLayout(this);
+            dim.setBackgroundColor(0xB4000000);
+            TextView pill = new TextView(this);
+            pill.setText(tr("Snooze - tap to wake"));
+            pill.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, dp(15f));
+            pill.setTextColor(textColor());
+            pill.setTypeface(uiFace("sans-serif-medium", true));
+            pill.setPadding((int) dp(18f), (int) dp(12f), (int) dp(18f), (int) dp(12f));
+            GradientDrawable g = new GradientDrawable();
+            g.setCornerRadius(dp(24f));
+            g.setColor(blend(panel(), accent(), 0.20f));
+            g.setStroke((int) dp(1.5f), blend(accent(), 0xFFFFFFFF, 0.35f));
+            pill.setBackground(g);
+            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            lp.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
+            lp.bottomMargin = (int) dp(30f);
+            dim.addView(pill, lp);
+            dim.setClickable(true);
+            dim.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) { wakeFromSnooze(); }
+            });
+            if (root != null) {
+                root.addView(dim, new FrameLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            }
+            snoozeView = dim;
+        } catch (Throwable ignored) { }
+    }
+
+    private void wakeFromSnooze() {
+        if (!snoozed) return;
+        snoozed = false;
+        lastActivityMs = SystemClock.uptimeMillis();
+        if (snoozeView != null && root != null) {
+            try { root.removeView(snoozeView); } catch (Throwable ignored) { }
+        }
+        snoozeView = null;
+        applyKeepScreenOn();
+        applyImmersiveMode();
+        if (view != null) view.invalidate();
     }
 
     /* ---- language -------------------------------------------------------- */
@@ -3781,7 +3999,7 @@ public class MainActivity extends Activity {
         brand.setTypeface(uiFace("sans-serif-black", true));
         brand.setTextColor(textColor());
         texts.addView(brand);
-        TextView ver = uiText("9.15-Java   \u00B7   build 38   \u00B7   xoventic", dp(12f));
+        TextView ver = uiText("9.16-Java   \u00B7   build 39   \u00B7   xoventic", dp(12f));
         ver.setTextColor(quietText());
         texts.addView(ver);
         hero.addView(texts);
@@ -3791,7 +4009,7 @@ public class MainActivity extends Activity {
         LinearLayout d = group();
         infoRow(d, tr("Developer"), "Xoventic");
         divider(d);
-        infoRow(d, tr("Version"), "9.15-Java  (38)");
+        infoRow(d, tr("Version"), "9.16-Java  (39)");
         divider(d);
         infoRow(d, tr("Device"), Build.MANUFACTURER + " " + Build.MODEL);
         divider(d);
@@ -4122,6 +4340,7 @@ public class MainActivity extends Activity {
         }
         try {
             int a = hapticLevel == 0 ? 95 : hapticLevel == 1 ? 170 : 235;
+            a = clampInt(a * hapticPct / 100, 10, 255);
             if (Build.VERSION.SDK_INT >= 26) {
                 vibrator.vibrate(VibrationEffect.createWaveform(
                         new long[] { 0, 45, 70, 45 }, new int[] { 0, a, 0, a }, -1));
@@ -4613,6 +4832,16 @@ public class MainActivity extends Activity {
         bgFx = clampFloat(prefs.getFloat("bgfx", 0.5f), 0f, 1f);
         bgFy = clampFloat(prefs.getFloat("bgfy", 0.5f), 0f, 1f);
         hapticLevel = clampInt(prefs.getInt("haptics_level", 1), 0, 2);
+        swapFace = prefs.getBoolean("swap_face", false);
+        swapSticks = prefs.getBoolean("swap_sticks", false);
+        swapTriggers = prefs.getBoolean("swap_triggers", false);
+        menuLeft = prefs.getBoolean("menu_left", false);
+        idleSnooze = prefs.getBoolean("idle_snooze", true);
+        idleMinutes = clampInt(prefs.getInt("idle_minutes", 5), 1, 60);
+        hapticPct = clampInt(prefs.getInt("haptic_pct", 100), 20, 100);
+        hapticMs = clampInt(prefs.getInt("haptic_ms", 14), 5, 60);
+        turboMask = clampInt(prefs.getInt("turbo_mask", 0), 0, 15);
+        turboHz = clampInt(prefs.getInt("turbo_hz", 8), 2, 20);
         showLabels = true;
         /* These were saved but always reloaded as defaults, so a chosen invert,
            curve or accent never survived a restart. Now they persist. */
@@ -4709,6 +4938,16 @@ public class MainActivity extends Activity {
         e.putBoolean("invert", invertY);
         e.putBoolean("haptics", hapticsOn);
         e.putInt("haptics_level", hapticLevel);
+        e.putBoolean("swap_face", swapFace);
+        e.putBoolean("swap_sticks", swapSticks);
+        e.putBoolean("swap_triggers", swapTriggers);
+        e.putBoolean("menu_left", menuLeft);
+        e.putBoolean("idle_snooze", idleSnooze);
+        e.putInt("idle_minutes", idleMinutes);
+        e.putInt("haptic_pct", hapticPct);
+        e.putInt("haptic_ms", hapticMs);
+        e.putInt("turbo_mask", turboMask);
+        e.putInt("turbo_hz", turboHz);
         e.putBoolean("rumble", rumbleOn);
         e.putBoolean("autoconnect", autoConnectEnabled);
         e.putBoolean("keepon", keepScreenOn);
@@ -4900,6 +5139,8 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        UpdateBridge.refresh();
+        lastActivityMs = SystemClock.uptimeMillis();
         releaseAll();
         if (hid == null) {
             initStarted = false;
@@ -5802,7 +6043,7 @@ public class MainActivity extends Activity {
         boolean linked = host != null;
         long secs = linked && connectedAt > 0
                 ? Math.max(0, (System.currentTimeMillis() - connectedAt) / 1000) : 0;
-        String ver = "9.15-Java";
+        String ver = "9.16-Java";
         try {
             android.content.pm.PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
             ver = pi.versionName + " (" + pi.versionCode + ")";
@@ -5875,7 +6116,7 @@ public class MainActivity extends Activity {
         if (vibrator == null || !hapticsOn) return;
         try {
             if (!vibrator.hasVibrator()) return;
-            int amp = Math.max(25, Math.min(255, (int) (255 * strength)));
+            int amp = Math.max(10, Math.min(255, (int) (255 * strength * hapticPct / 100)));
             if (Build.VERSION.SDK_INT >= 30) {
                 vibrator.vibrate(VibrationEffect.startComposition()
                         .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK,
@@ -5891,6 +6132,7 @@ public class MainActivity extends Activity {
         try {
             if (!vibrator.hasVibrator()) return;
             int amp = hapticLevel == 0 ? 90 : hapticLevel == 1 ? 165 : 240;
+            amp = clampInt(amp * hapticPct / 100, 10, 255);
             if (Build.VERSION.SDK_INT >= 30) {
                 vibrator.vibrate(VibrationEffect.startComposition()
                         .addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, amp / 255f, 0)
@@ -5982,6 +6224,11 @@ public class MainActivity extends Activity {
         uiScalePct = 100; stickScalePct = 100; buttonPct = 100; deadzonePct = 5;
         curve = 0; buttonStyle = 0; showLabels = true; invertX = false; invertY = false;
         hapticsOn = true; hapticLevel = 1;
+        hapticPct = 100; hapticMs = 14;
+        swapFace = false; swapSticks = false; swapTriggers = false; menuLeft = false;
+        turboMask = 0; turboHz = 8; turboOn = false;
+        idleSnooze = true; idleMinutes = 5;
+        wakeFromSnooze();
         settingsZoomPct = 130;
         rumbleOn = true; keepScreenOn = false; applyKeepScreenOn();
         floatingStick = true; stickRangePct = 100;
@@ -6106,12 +6353,36 @@ public class MainActivity extends Activity {
 
     /** Must be called while holding reportLock. */
     private void buildAndQueue(boolean urgent) {
-        axisPair(lx, ly, scratch, 0);
-        axisPair(rx, ry, scratch, 2);
-        scratch[4] = (byte) (hat & 0x0F);
-        int bits = buttonBits;
-        scratch[5] = (byte) (bits & 0xFF);
-        scratch[6] = (byte) ((bits >> 8) & 0xFF);
+        if (snoozed) {
+            java.util.Arrays.fill(scratch, (byte) 0);
+            scratch[4] = 8;
+        } else {
+            float ax = swapSticks ? rx : lx, ay = swapSticks ? ry : ly;
+            float bx = swapSticks ? lx : rx, by = swapSticks ? ly : ry;
+            axisPair(ax, ay, scratch, 0);
+            axisPair(bx, by, scratch, 2);
+            scratch[4] = (byte) (hat & 0x0F);
+            int bits = buttonBits;
+            if (!turboOn && turboMask != 0) {
+                for (int i = 0; i < 4; i++) {
+                    if ((turboMask & (1 << i)) != 0) bits &= ~(1 << i);
+                }
+            }
+            if (swapFace) {
+                int fa = bits & 1, fb = (bits >> 1) & 1;
+                bits = (bits & ~3) | (fa << 1) | fb;
+                int fx = (bits >> 2) & 1, fy = (bits >> 3) & 1;
+                bits = (bits & ~12) | (fx << 3) | (fy << 2);
+            }
+            if (swapTriggers) {
+                int l = (bits >> 4) & 1, r = (bits >> 5) & 1;
+                bits = (bits & ~0x30) | (l << 5) | (r << 4);
+                int zl = (bits >> 6) & 1, zr = (bits >> 7) & 1;
+                bits = (bits & ~0xC0) | (zl << 7) | (zr << 6);
+            }
+            scratch[5] = (byte) (bits & 0xFF);
+            scratch[6] = (byte) ((bits >> 8) & 0xFF);
+        }
         long t = System.nanoTime();
         long evMs = lastEventMs;
         lastEventMs = 0;
@@ -6232,11 +6503,13 @@ public class MainActivity extends Activity {
     private void hapticForBit(int bit) {
         if (vibrator == null) return;
         int amp = hapticLevel == 0 ? 75 : hapticLevel == 1 ? 145 : 225;
+        amp = clampInt(amp * hapticPct / 100, 10, 255);
         int ms;
         if (bit < 0) ms = 8;
         else if (bit == B_L || bit == B_R || bit == B_ZL || bit == B_ZR) ms = 18;
         else if (bit == B_PLUS || bit == B_MINUS || bit == B_HOME || bit == B_CAPTURE) ms = 7;
         else ms = 12;
+        ms = clampInt(ms * hapticMs / 14, 4, 60);
         try {
             if (!vibrator.hasVibrator()) return;
             if (Build.VERSION.SDK_INT >= 30) {
@@ -6700,14 +6973,14 @@ public class MainActivity extends Activity {
             }
             /* Arabic flips the whole deck: MENU on the right, the latency card
                on the left, exactly like the drawer opens from the right. */
-            boolean rtl = Strings.arabic;
-            menuX = rtl ? w - mm * 0.075f : mm * 0.075f;
+            boolean menuRight = Strings.arabic ^ menuLeft;
+            menuX = menuRight ? w - mm * 0.075f : mm * 0.075f;
             /* A little higher, so the word under the button is never cut by
                the bottom edge on a phone with a gesture bar. */
             menuY = h - mm * 0.105f;
             menuR = mm * 0.045f * (menuScalePct / 100f);
-            latX0 = rtl ? w * 0.02f : w * 0.84f;
-            latX1 = rtl ? w * 0.16f : w * 0.98f;
+            latX0 = Strings.arabic ? w * 0.02f : w * 0.84f;
+            latX1 = Strings.arabic ? w * 0.16f : w * 0.98f;
             latY0 = h * 0.88f; latY1 = h * 0.965f;
             staticDirty = true;
         }
@@ -6895,6 +7168,11 @@ public class MainActivity extends Activity {
         @Override
         public boolean onTouchEvent(MotionEvent event) {
             lastEventMs = event.getEventTime();
+            lastActivityMs = SystemClock.uptimeMillis();
+            if (snoozed) {
+                wakeFromSnooze();
+                return true;
+            }
             int action = event.getActionMasked();
             /* Gamepad input must not wait for Android's batched dispatch. */
             if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_POINTER_DOWN) {

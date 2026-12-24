@@ -5,11 +5,9 @@ and `R-Controlatron/` (Rust app). They share `res/` and `assets/` at the
 repository root and use separate release tags (`vX.Y` for Controlatron,
 `vX.Y-rust` for R-Controlatron).
 
-`Testaron/` is a Windows test bench (Rust, Win32) that reads the HID reports
-of both apps: the 7-byte gamepad report and the 4-byte mouse report of
-R-Controlatron. It uses the same 8 themes and the same two languages.
+`Testaron/` is a Windows test bench (Rust, Win32) that reads the 7-byte HID gamepad report of both apps. It uses the same 8 themes and the same two languages.
 
-This document describes how R-Controlatron v9.15 (Rust) is organized and how
+This document describes how R-Controlatron v9.16 (Rust) is organized and how
 the pieces talk to each other.
 
 ## Overview
@@ -26,7 +24,6 @@ NativeActivity (android-activity crate)
           ├── ui.rs       menu drawer + 4 settings tabs
           ├── text.rs     rustybuzz shaping + fontdue rasterization
           ├── input.rs    touch ownership and hit tests
-          ├── mouse.rs    touchpad, click buttons, wheel and cursor deltas
           ├── hid.rs      gamepad 7-byte report encoder + haptic JNI
           ├── config.rs   settings, 8 themes, presets, idle snooze, cfg file
           ├── update.rs   GitHub update state shown in Settings → System
@@ -36,7 +33,7 @@ NativeActivity (android-activity crate)
                  ▼
           HidBridge.java (classes.dex)
              ├── BluetoothHidDevice: registerApp, connect, sendReport, rumble
-             ├── composite descriptor: gamepad ID 1 + mouse ID 2
+             ├── clean gamepad descriptor: report ID 1 only
              └── haptic with VibrationAttributes.USAGE_TOUCH
           UpdateBridge.java (classes.dex)
              ├── HTTPS GitHub check, pick APK by installed ABI, fast download
@@ -55,8 +52,7 @@ NativeActivity (android-activity crate)
 | `input.rs` | Hit testing, floating sticks, deadzone snap, one finger per control |
 | `pad.rs` | Static pad layer cached in a pixmap; per-frame redraw only for changed regions and pressed controls |
 | `ui.rs` | Menu drawer, settings pages (Pad / Look / Feel / System), vector icons, update badge and spinner, diagnostics card, widgets, actions |
-| `mouse.rs` | Mouse pad touch rules: one-finger cursor, clicks, two-finger scroll, wheel and report drain |
-| `hid.rs` | Encodes the frozen 7-byte gamepad report (buttons, hat, axes with deadzone + curve, swaps), sends mouse reports and haptics, and tracks link time and reconnects for diagnostics |
+| `hid.rs` | Encodes the frozen 7-byte gamepad report (buttons, hat, axes with deadzone + curve, swaps), sends haptics, and tracks link time and reconnects for diagnostics |
 | `platform.rs` | Immersive fullscreen through JNI (WindowInsetsController, cutout mode, legacy fallback) |
 | `i18n.rs` | String tables for Arabic, English, Chinese, Spanish, French, German, Portuguese, Russian, Turkish, plus theme names and tutorials |
 | `i18n_extra.rs` | Italian and Dutch strings keyed by the English UI text |
@@ -92,11 +88,9 @@ NativeActivity (android-activity crate)
   activity's class loader (not the boot class loader).
 - It registers an SDP record with one composite descriptor:
   - gamepad input report ID 1 (7 bytes: buttons/hat + 4 axis bytes + padding)
-  - mouse input report ID 2 (4 bytes: buttons + dx + dy + wheel)
   - output report ID 2 in the gamepad collection (rumble: left/right motor)
   - feature report ID 3 (16-byte identity used by the Windows shim)
 - A sender thread enforces the chosen rate (125/250/500 Hz) for the gamepad;
-  mouse moves merge in the pending slot and go out at up to about 200 Hz.
   A 1 s heartbeat keeps the link alive.
 - The bridge handles runtime permissions, discoverable mode, auto-connect to
   bonded devices only, fast reconnect (250 ms retry, 2.5 s watchdogs) and PC
@@ -159,7 +153,7 @@ private SharedPreferences file. No database, no account.
    `armv7-linux-androideabi`, `x86_64-linux-android` (linker = NDK clang).
 2. `javac` + `d8` compile `HidBridge.java` into `classes.dex`.
 3. `aapt2 compile` + `aapt2 link` build the base APK with
-   `R-Controlatron/AndroidManifest.xml`, shared root `res/`, min SDK 29, target SDK 36.
+   `R-Controlatron/AndroidManifest.xml`, shared root `res/` and app icon `res-icon/`, min SDK 28, target SDK 36.
 4. For each variant, `jar uf0` adds `classes.dex` and the selected
    `lib/<abi>/libmain.so`, then `zipalign -P 16` and `apksigner sign`
    (v1 + v2 + v3) sign it.

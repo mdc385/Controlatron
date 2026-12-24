@@ -1,9 +1,9 @@
-# R-Controlatron v9.15 (Rust) - Android build script
+# R-Controlatron v9.16 (Rust) - Android build script
 #
 # Builds three signed APKs into <repo>/release:
-#   R-Controlatron-v9.15.apk         universal (arm64-v8a, armeabi-v7a, x86_64)
-#   R-Controlatron-v9.15-arm64.apk   arm64-v8a phones only
-#   R-Controlatron-v9.15-armv7.apk   armeabi-v7a phones only
+#   R-Controlatron-v9.16.apk         universal (arm64-v8a, armeabi-v7a, x86_64)
+#   R-Controlatron-v9.16-arm64.apk   arm64-v8a phones only
+#   R-Controlatron-v9.16-armv7.apk   armeabi-v7a phones only
 #
 # Requirements:
 #   - Android SDK with platform 35/36 and NDK
@@ -26,8 +26,9 @@ $JAVA_SRCS = @(Get-ChildItem (Join-Path $HERE 'android') -Recurse -Filter *.java
 $BUILD = Join-Path $HERE 'build'
 $RELEASE = Join-Path $ROOT 'release'
 $RES = Join-Path $ROOT 'res'
+$RESICON = Join-Path $HERE 'res-icon'
 $KEYSTORE = Join-Path $ROOT 'switchpad.keystore'
-$VERSION = '9.15'
+$VERSION = '9.16'
 
 function Fail($msg) { Write-Host "FAILED: $msg"; exit 1 }
 function Check([string]$what) {
@@ -132,8 +133,11 @@ Write-Host '[3/5] resources + manifest...'
 $flata = Join-Path $BUILD 'res.zip'
 & $aapt2 compile --dir $RES -o $flata
 Check 'aapt2 compile'
+$flata2 = Join-Path $BUILD 'resicon.zip'
+& $aapt2 compile --dir $RESICON -o $flata2
+Check 'aapt2 compile (icons)'
 $base = Join-Path $BUILD 'base.apk'
-$log = & $aapt2 link -o $base -I $PLATFORM --manifest $MANIFEST --min-sdk-version 28 --target-sdk-version 36 $flata 2>&1
+$log = & $aapt2 link -o $base -I $PLATFORM --manifest $MANIFEST --min-sdk-version 28 --target-sdk-version 36 $flata $flata2 2>&1
 if ($LASTEXITCODE -ne 0) { $log | Write-Host; Fail 'aapt2 link failed' }
 
 Write-Host '[4/5] pack, align and sign 3 APKs...'
