@@ -2138,7 +2138,7 @@ public class MainActivity extends Activity {
             }
         }));
         divider(app);
-        app.addView(navRow("About Controlatron", "v9.18", new Runnable() {
+        app.addView(navRow("About Controlatron", "v9.19", new Runnable() {
             @Override public void run() { showPanel(SCREEN_ABOUT); }
         }));
         addRow(c, app, 10f);
@@ -2862,7 +2862,7 @@ public class MainActivity extends Activity {
         c.setOrientation(LinearLayout.VERTICAL);
         int pad = (int) dp(18f);
         c.setPadding(pad, (int) dp(12f), pad, (int) dp(20f));
-        c.addView(pageHead(tr("Settings"), "v9.18   /   " + tr("Theme") + ": "
+        c.addView(pageHead(tr("Settings"), "v9.19   /   " + tr("Theme") + ": "
                 + tr(THEME_NAMES[themeIndex]) + "   /   " + padName, true));
         addGap(c, 14f);
         c.addView(tabBar());
@@ -3388,7 +3388,7 @@ public class MainActivity extends Activity {
                 if (!v) wakeFromSnooze();
             }
         });
-        addRange(snz, "Snooze after", idleMinutes, 1, 30, 1, " min", new RangeCallback() {
+        addRange(snz, "Snooze after", idleMinutes, 1, 60, 1, " min", new RangeCallback() {
             @Override public void onValue(int value) { idleMinutes = value; }
         });
         addRow(c, snz, 8f);
@@ -3417,7 +3417,7 @@ public class MainActivity extends Activity {
 
         section(c, "About");
         LinearLayout aboutBox = group();
-        aboutBox.addView(navRow(tr("About Controlatron"), "v9.18", new Runnable() {
+        aboutBox.addView(navRow(tr("About Controlatron"), "v9.19", new Runnable() {
             @Override public void run() { showPanel(SCREEN_ABOUT); }
         }));
         addRow(c, aboutBox, 0f);
@@ -4010,7 +4010,7 @@ public class MainActivity extends Activity {
         LinearLayout d = group();
         infoRow(d, tr("Developer"), "Xoventic");
         divider(d);
-        infoRow(d, tr("Version"), "9.18-Java  (41)");
+        infoRow(d, tr("Version"), "9.19-Java  (42)");
         divider(d);
         infoRow(d, tr("Device"), Build.MANUFACTURER + " " + Build.MODEL);
         divider(d);
@@ -5510,20 +5510,40 @@ public class MainActivity extends Activity {
     }
 
     private void applyFocusMode() {
-        try {
-            android.view.WindowInsetsController c = getWindow().getInsetsController();
-            if (c != null) {
-                if (focusMode) {
-                    c.hide(android.view.WindowInsets.Type.systemBars());
-                    c.setSystemBarsBehavior(
-                            android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
-                } else {
-                    c.show(android.view.WindowInsets.Type.systemBars());
+        if (Build.VERSION.SDK_INT >= 30) {
+            try {
+                android.view.WindowInsetsController c = getWindow().getInsetsController();
+                if (c != null) {
+                    if (focusMode) {
+                        c.hide(android.view.WindowInsets.Type.systemBars());
+                        c.setSystemBarsBehavior(
+                                android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                    } else {
+                        c.show(android.view.WindowInsets.Type.systemBars());
+                    }
                 }
-            }
-        } catch (Throwable ignored) { }
+            } catch (Throwable ignored) { }
+        } else {
+            /* Android 9 and 10 have no WindowInsetsController: use the old
+               systemUiVisibility flags so focus mode works there too. */
+            try {
+                View decor = getWindow().getDecorView();
+                if (focusMode) {
+                    decor.setSystemUiVisibility(
+                            View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                            | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                            | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                            | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                            | View.SYSTEM_UI_FLAG_FULLSCREEN
+                            | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+                } else {
+                    decor.setSystemUiVisibility(View.SYSTEM_UI_FLAG_VISIBLE);
+                }
+            } catch (Throwable ignored) { }
+        }
         if (focusMode) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         else applyKeepScreenOn();
+        if (!focusMode && screen == SCREEN_PAD) applyImmersiveMode();
         if (view != null) view.invalidate();
     }
 
@@ -6057,7 +6077,7 @@ public class MainActivity extends Activity {
         boolean linked = host != null;
         long secs = linked && connectedAt > 0
                 ? Math.max(0, (System.currentTimeMillis() - connectedAt) / 1000) : 0;
-        String ver = "9.18-Java";
+        String ver = "9.19-Java";
         try {
             android.content.pm.PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
             ver = pi.versionName + " (" + pi.versionCode + ")";

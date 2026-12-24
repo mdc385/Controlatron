@@ -3,6 +3,17 @@
 All notable releases of Controlatron. Download the APKs from
 [GitHub Releases](../../releases).
 
+## v9.19 - 2026-12-24
+
+Controlatron (Java edition) only.
+
+- **Focus mode fix on Android 9 and 10**: the old code used an Android 11
+  API only, so focus mode did nothing there. It now falls back to the legacy
+  full-screen flags, and leaving focus mode restores the full-screen pad.
+- **Snooze range**: "Snooze after" now goes 1-60 minutes like
+  R-Controlatron (was 1-30).
+- Version 9.19-Java, versionCode 42.
+
 ## v9.18 - 2026-12-24
 
 Both apps (Controlatron 9.18-Java, versionCode 41; R-Controlatron 9.18-Rust,
