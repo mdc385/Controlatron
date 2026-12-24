@@ -3,6 +3,18 @@
 All notable releases of Controlatron. Download the APKs from
 [GitHub Releases](../../releases).
 
+## v9.18 - 2026-12-24
+
+Both apps (Controlatron 9.18-Java, versionCode 41; R-Controlatron 9.18-Rust,
+versionCode 23).
+
+- **New icons**: both apps use the same gamepad artwork
+  (`assets/icon_nb.png`, dark body with cut-out cross and buttons) centered on
+  a solid colour and not zoomed (artwork about 58% of the icon width).
+  Controlatron: red #E01B24. R-Controlatron: pure orange #FF8000. Adaptive
+  foreground uses the same artwork at 40% of the 108dp layer.
+- `tools/make-icons.py` now builds both icons from `assets/icon_nb.png`.
+
 ## v9.17 - 2026-12-24
 
 Controlatron (Java edition) only.

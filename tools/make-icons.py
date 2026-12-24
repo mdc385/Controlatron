@@ -1,65 +1,48 @@
 """Builds the launcher icons for both apps.
 
-Controlatron (Java): white gamepad on solid red.
-R-Controlatron (Rust): same white gamepad on solid rusty orange.
-The glyph is drawn as vector shapes at 1024 px and downsampled with
-LANCZOS, so edges stay sharp at every launcher size.
+Same gamepad artwork (assets/icon_nb.png) centered on a solid background,
+not zoomed: the artwork takes about 58% of the square icon width.
+Controlatron (Java): red background (#E01B24).
+R-Controlatron (Rust): pure orange background (#FF8000).
 """
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageDraw
 import os
 import shutil
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 RED = (224, 27, 36)
-RUST = (201, 83, 15)
+RUST = (255, 128, 0)
 
-SS = 4  # supersample factor for the vector glyph
 BASE = 512
+ART = os.path.join(ROOT, 'assets', 'icon_nb.png')
+ART_FULL = 0.58   # artwork width / square icon width (not zoomed)
+ART_FG = 0.40     # artwork width / 432 px adaptive foreground layer
 
 
-def glyph_mask(size=512):
-    """White gamepad silhouette as an alpha mask (size x size)."""
-    big = size * SS
-    k = big / 1024.0
-    m = Image.new('L', (big, big), 0)
-    d = ImageDraw.Draw(m)
-
-    def rr(x0, y0, x1, y1, r, fill=255):
-        d.rounded_rectangle(
-            [x0 * k, y0 * k, x1 * k, y1 * k], radius=r * k, fill=fill
-        )
-
-    def el(x0, y0, x1, y1, fill=255):
-        d.ellipse([x0 * k, y0 * k, x1 * k, y1 * k], fill=fill)
-
-    # body and grips
-    rr(196, 318, 828, 636, 150)
-    el(150, 470, 430, 812)
-    el(594, 470, 874, 812)
-    # join grips to the body smoothly
-    rr(258, 520, 766, 690, 90)
-
-    # cut-outs: d-pad cross (left) and four face buttons (right)
-    cut = 0
-    rr(342, 452, 486, 504, 16, cut)
-    rr(388, 406, 440, 550, 16, cut)
-    for cx, cy in [(694, 454), (748, 508), (694, 562), (640, 508)]:
-        el(cx - 24, cy - 24, cx + 24, cy + 24, cut)
-
-    small = m.resize((size, size), Image.LANCZOS)
-    small = small.filter(ImageFilter.SMOOTH)
-    return small.point(lambda v: 0 if v < 10 else v)
+def icon_art():
+    """The shared gamepad artwork, cropped to its visible pixels (RGBA)."""
+    im = Image.open(ART).convert('RGBA')
+    return im.crop(im.getbbox())
 
 
-def icon_for(color, glyph):
-    bg = Image.new('RGB', (BASE, BASE), color)
-    white = Image.new('RGB', (BASE, BASE), (255, 255, 255))
-    bg.paste(white, (0, 0), glyph)
+def place(bg, art, width):
+    """Paste the artwork centered on bg, scaled to the given pixel width."""
+    h = max(1, int(round(art.height * width / art.width)))
+    a = art.resize((width, h), Image.LANCZOS)
+    x = (bg.width - width) // 2
+    y = (bg.height - h) // 2
+    bg.alpha_composite(a, (x, y))
     return bg
 
 
-def build_app(app_dir, color, glyph, master):
+def full_icon(color, art):
+    bg = Image.new('RGBA', (BASE, BASE), color + (255,))
+    place(bg, art, int(round(BASE * ART_FULL)))
+    return bg.convert('RGB')
+
+
+def build_app(app_dir, color, art, master):
     res = os.path.join(app_dir, 'res-icon')
     if os.path.isdir(res):
         shutil.rmtree(res)
@@ -83,21 +66,13 @@ def build_app(app_dir, color, glyph, master):
                 '    <foreground android:drawable="@drawable/ic_launcher_fg" />\n'
                 '</adaptive-icon>\n')
 
-    # foreground: white glyph in the safe zone of the 108dp layer
-    art_w = 190
-    crop = glyph.crop(glyph.getbbox())
-    scale = art_w / crop.width
-    crop = crop.resize(
-        (art_w, max(1, int(round(crop.height * scale)))), Image.LANCZOS
-    )
+    # foreground: the artwork inside the safe zone of the 108dp layer
     fg = Image.new('RGBA', (432, 432), (0, 0, 0, 0))
-    white = Image.new('RGBA', crop.size, (255, 255, 255, 255))
-    white.putalpha(crop)
-    fg.paste(white, ((432 - white.width) // 2, (432 - white.height) // 2), white)
+    place(fg, art, int(round(432 * ART_FG)))
     fg.save(os.path.join(res, 'drawable-nodpi', 'ic_launcher_fg.png'), optimize=True)
 
     # full square icon (about screen and previews)
-    full = icon_for(color, glyph)
+    full = full_icon(color, art)
     full.save(os.path.join(res, 'drawable-nodpi', 'app_icon.png'), optimize=True)
     master(full)
 
@@ -118,19 +93,19 @@ def build_app(app_dir, color, glyph, master):
 
 
 def main():
-    glyph = glyph_mask()
+    art = icon_art()
     os.makedirs(os.path.join(ROOT, 'docs', 'images'), exist_ok=True)
 
     build_app(
-        os.path.join(ROOT, 'Controlatron'), RED, glyph,
+        os.path.join(ROOT, 'Controlatron'), RED, art,
         lambda im: im.save(os.path.join(ROOT, 'assets', 'app_icon_controlatron.png'), optimize=True),
     )
     build_app(
-        os.path.join(ROOT, 'R-Controlatron'), RUST, glyph,
+        os.path.join(ROOT, 'R-Controlatron'), RUST, art,
         lambda im: im.save(os.path.join(ROOT, 'assets', 'app_icon_rcontrolatron.png'), optimize=True),
     )
     # keep assets/app_icon.png as the Java app icon (about/docs use)
-    icon_for(RED, glyph).save(os.path.join(ROOT, 'assets', 'app_icon.png'), optimize=True)
+    full_icon(RED, art).save(os.path.join(ROOT, 'assets', 'app_icon.png'), optimize=True)
     Image.open(os.path.join(ROOT, 'assets', 'app_icon_controlatron.png')).resize(
         (256, 256), Image.LANCZOS).save(
         os.path.join(ROOT, 'docs', 'images', 'icon-preview-java.png'))

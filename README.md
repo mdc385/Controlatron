@@ -141,7 +141,7 @@ the Android installer and reopens the app.
 Both apps install side by side and have the same features. `res/` and
 `assets/` at the repository root are shared; the launcher icon lives in each
 app folder (`res-icon/`). Releases keep separate tags: `vX.Y-rust` for
-R-Controlatron (white gamepad on rusty orange) and `vX.Y` for Controlatron
+R-Controlatron (shared dark gamepad art on pure orange) and `vX.Y` for Controlatron
 (white gamepad on red).
 
 `Testaron/` is a Windows test bench (Rust, Win32) for both apps. It reads the
@@ -199,7 +199,7 @@ console-style device that accepts Bluetooth HID controllers.
 
 - **Mouse mode removed completely** from both apps, the HID descriptor and Testaron. The phone is a pure gamepad now.
 - **Rendering fixes**: every frame is composed from the clean static layer (no torn or stale rectangles in menu, snooze or overlay), and pad icons are scaled with an area filter so they stay sharp.
-- **New icons, same white gamepad**: Controlatron on solid **red**, R-Controlatron on solid **rusty orange**.
+- **New icons, same gamepad**: both use the same dark gamepad artwork (`assets/icon_nb.png`) centered and not zoomed: Controlatron on solid **red** (#E01B24), R-Controlatron on solid **pure orange** (#FF8000).
 - **Java Controlatron catches up**: 8 themes, diagnostics, turbo auto-fire, button/stick/trigger swaps, menu side, haptic strength and length sliders, idle snooze, in-app update from GitHub, crash recovery. Published as its own release (`v9.16`).
 - **Versions:** R-Controlatron 9.16-Rust (versionCode 22), Controlatron 9.16-Java (versionCode 39).
 

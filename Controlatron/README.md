@@ -51,5 +51,5 @@ languages, labels that exist only in Java show English (R-Controlatron has
 full text for its own screens).
 
 Both apps share `res/` and `assets/` at the repository root; the launcher icon
-of each app (red for Controlatron, rusty orange for R-Controlatron) lives in
+of each app (red #E01B24 for Controlatron, pure orange #FF8000 for R-Controlatron; same centered gamepad art, not zoomed) lives in
 its own `res-icon/` folder.
