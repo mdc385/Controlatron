@@ -480,7 +480,7 @@ final class Strings {
     AR.put("5.  Connect the pad first, then launch MK1.", "5.  صل اليد أولاً، ثم شغّل MK1.");
     AR.put("Why Silksong worked: it reads the pad itself (DirectInput), so it never needed Steam in the middle.", "لماذا نجح Silksong: يقرأ اليد بنفسه (DirectInput)، فلم يحتج Steam في الوسط.");
     AR.put("Could not use that picture", "تعذّر استخدام هذه الصورة");
-    AR.put("Controlatron 9.21  ·  report id 1  ·  7 bytes", "Controlatron 9.21  ·  تقرير رقم 1  ·  7 بايت");
+    AR.put("Controlatron 9.22  ·  report id 1  ·  7 bytes", "Controlatron 9.22  ·  تقرير رقم 1  ·  7 بايت");
     AR.put("Recovered from a crash", "تم التعافي من خطأ");
     AR.put("The last run closed because of an error. A log file was saved in the app folder. If it happens again, send that log to the developer.", "أُغلق التشغيل السابق بسبب خطأ. حُفظ ملف سجل في مجلد التطبيق. إن تكرر الأمر فأرسل ذلك السجل إلى المطوّر.");
     AR.put("8 themes, a photo background, 11 languages, and a grid to align the buttons.", "8 سمات، وخلفية صورة، و11 لغة، وشبكة لمحاذاة الأزرار.");

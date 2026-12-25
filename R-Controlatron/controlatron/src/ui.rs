@@ -357,9 +357,48 @@ fn stroke_arc(
     }
 }
 
-/// Small vector icons drawn with the theme colour (gear, download, vibration,
-/// moon, gamepad, bluetooth and so on). No images are loaded.
+/// D2 icon set artwork (res/drawable-nodpi/d2_*.png), the same icons the
+/// Java app draws. Decoded once and kept for the life of the process.
+fn d2_icon(kind: IconKind) -> Option<&'static Pixmap> {
+    use std::sync::OnceLock;
+    static D2: OnceLock<Vec<Option<Pixmap>>> = OnceLock::new();
+    let all = D2.get_or_init(|| {
+        let bytes: [&[u8]; 10] = [
+            include_bytes!("../../../res/drawable-nodpi/d2_pad.png"),
+            include_bytes!("../../../res/drawable-nodpi/d2_look.png"),
+            include_bytes!("../../../res/drawable-nodpi/d2_feel.png"),
+            include_bytes!("../../../res/drawable-nodpi/d2_system.png"),
+            include_bytes!("../../../res/drawable-nodpi/d2_settings.png"),
+            include_bytes!("../../../res/drawable-nodpi/d2_pair.png"),
+            include_bytes!("../../../res/drawable-nodpi/d2_update.png"),
+            include_bytes!("../../../res/drawable-nodpi/d2_vibrate.png"),
+            include_bytes!("../../../res/drawable-nodpi/d2_moon.png"),
+            include_bytes!("../../../res/drawable-nodpi/d2_help.png"),
+        ];
+        bytes.iter().map(|b| Pixmap::decode_png(b).ok()).collect()
+    });
+    let idx = match kind {
+        IconKind::Pad => 0,
+        IconKind::Look => 1,
+        IconKind::Feel => 2,
+        IconKind::System => 3,
+        IconKind::Settings => 4,
+        IconKind::Pair => 5,
+        IconKind::Update => 6,
+        IconKind::Vibrate => 7,
+        IconKind::Moon => 8,
+        IconKind::Help => 9,
+    };
+    all.get(idx).and_then(|o| o.as_ref())
+}
+
+/// Small icons: D2 icon set bitmaps when decoded, otherwise the built-in
+/// vector fallback in the theme colour.
 fn draw_icon(pix: &mut Pixmap, kind: IconKind, cx: f32, cy: f32, size: f32, color: u32, width: f32) {
+    if let Some(bmp) = d2_icon(kind) {
+        crate::art::draw_bitmap(pix, bmp, cx, cy, size * 1.24, tiny_skia::FilterQuality::Bilinear, 1.0);
+        return;
+    }
     let s = size * 0.5;
     let stroke = |pix: &mut Pixmap, pb: PathBuilder| {
         if let Some(path) = pb.finish() {
@@ -2018,7 +2057,7 @@ fn build_menu(b: &mut B) {
 
     b.y += b.dp(14.0);
     let foot_size = b.dp(11.0);
-    let foot = "R-Controlatron 9.18-Rust".to_string();
+    let foot = "R-Controlatron 9.22-Rust".to_string();
     b.text_at(
         b.x + b.cw / 2.0,
         b.y + foot_size,

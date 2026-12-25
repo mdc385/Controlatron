@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.mouha.switchpad.rust"
-    android:versionCode="23"
-    android:versionName="9.18-Rust">
+    android:versionCode="24"
+    android:versionName="9.22-Rust">
 
     <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="36" />
     <uses-feature android:name="android.hardware.bluetooth" android:required="true" />

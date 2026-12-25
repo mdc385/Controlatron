@@ -3,6 +3,23 @@
 All notable releases of Controlatron. Download the APKs from
 [GitHub Releases](../../releases).
 
+## v9.22 - 2026-12-25
+
+Both apps (Controlatron 9.22-Java, versionCode 45; R-Controlatron 9.22-Rust,
+versionCode 24).
+
+- **D2 icons in the GUI**: the small icons in the menu, the 4 settings tabs,
+  the settings rows and the snooze pill now use artwork from the D2 icon set
+  (d2lang/d2, icons.d2lang.com). The PNGs live in shared
+  `res/drawable-nodpi/d2_*.png`, so Java and R-Controlatron show the same
+  icons. The launcher icon stays `assets/app_icon.jpg` (unchanged from 9.21).
+  Mapping: Pad = tech/048-gamepad, Look = essentials/004-picture,
+  Feel = essentials/178-controls, System = essentials/032-settings-1,
+  Settings = essentials/204-settings, Pair = essentials/317-bluetooth,
+  Update = essentials/095-download, Vibrate = tech/052-smartphone-3,
+  Snooze = essentials/226-alarm clock, Help = essentials/061-info.
+- `THIRD_PARTY_NOTICES.md` lists the D2 icons.
+
 ## v9.21 - 2026-12-25
 
 - **Default app icon changed**: both Controlatron (Java) and R-Controlatron now

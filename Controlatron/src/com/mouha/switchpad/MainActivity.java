@@ -1957,7 +1957,7 @@ public class MainActivity extends Activity {
             }
         }));
         divider(app);
-        app.addView(navRow("About Controlatron", "v9.21", new Runnable() {
+        app.addView(navRow("About Controlatron", "v9.22", new Runnable() {
             @Override public void run() { showPanel(SCREEN_ABOUT); }
         }));
         addRow(c, app, 10f);
@@ -3813,7 +3813,7 @@ public class MainActivity extends Activity {
         LinearLayout d = group();
         infoRow(d, tr("Developer"), "Xoventic");
         divider(d);
-        infoRow(d, tr("Version"), "9.21-Java  (43)");
+        infoRow(d, tr("Version"), "9.22-Java  (43)");
         divider(d);
         infoRow(d, tr("Device"), Build.MANUFACTURER + " " + Build.MODEL);
         divider(d);
@@ -7653,6 +7653,13 @@ public class MainActivity extends Activity {
         private final Paint tp = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint sp = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint fp = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint ip = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+        private final RectF irect = new RectF();
+        private final Bitmap[] d2bmp = new Bitmap[10];
+        private final int[] d2Res = { R.drawable.d2_pad, R.drawable.d2_look,
+                R.drawable.d2_feel, R.drawable.d2_system, R.drawable.d2_settings,
+                R.drawable.d2_pair, R.drawable.d2_update, R.drawable.d2_vibrate,
+                R.drawable.d2_moon, R.drawable.d2_help };
         private Typeface tfReg, tfBold;
         private int tfLang = -1;
 
@@ -7847,7 +7854,27 @@ public class MainActivity extends Activity {
             c.drawPath(p, sp);
         }
 
+        private Bitmap d2Bitmap(int kind) {
+            if (kind < 0 || kind >= d2Res.length) return null;
+            Bitmap b = d2bmp[kind];
+            if (b == null) {
+                try {
+                    b = BitmapFactory.decodeResource(getResources(), d2Res[kind]);
+                    d2bmp[kind] = b;
+                } catch (Throwable ignored) { return null; }
+            }
+            return b;
+        }
+
         private void drawIcon(Canvas c, int kind, float cx, float cy, float size, int color, float width) {
+            /* D2 icon set artwork (res/drawable-nodpi/d2_*.png), same in both apps. */
+            Bitmap d2 = d2Bitmap(kind);
+            if (d2 != null) {
+                float half = size * 0.62f;
+                irect.set(cx - half, cy - half, cx + half, cy + half);
+                c.drawBitmap(d2, null, irect, ip);
+                return;
+            }
             float s = size * 0.5f;
             if (kind == IC_PAD) {
                 strokeRound(c, cx - s, cy - s * 0.66f, s * 2f, s * 1.34f, s * 0.55f, color, width);

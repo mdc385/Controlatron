@@ -31,6 +31,15 @@ The Noto Sans SC subsets are generated from the Google Fonts variable font
 by `tools/update-cjk-fonts.py`. Fonts are not sold and are redistributed
 under their original licenses.
 
+## Icons
+
+| Icon | Source | Where |
+| --- | --- | --- |
+| D2 icon set (gamepad, picture, controls, settings-1, settings, bluetooth, download, smartphone-3, alarm clock, info) | d2lang/d2, hosted icons at icons.d2lang.com | `res/drawable-nodpi/d2_*.png` |
+
+The D2 icons are hosted by the D2 project (https://icons.d2lang.com,
+https://github.com/d2lang/d2) for free use in diagrams and apps.
+
 ## Build tools (not part of the app)
 
 Android SDK Build-Tools, Android NDK, OpenJDK, Rust toolchain, Gradle-free
