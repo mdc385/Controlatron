@@ -1,7 +1,9 @@
 """Builds the launcher icons for both apps.
 
-Same gamepad artwork (assets/icon_nb.png) centered on a solid background,
-not zoomed: the artwork takes about 58% of the square icon width.
+Same gamepad artwork centered on a solid background, not zoomed: the artwork
+takes about 58% of the square icon width. The artwork is the D2 icon set
+gamepad icon (d2lang/d2, https://icons.d2lang.com/tech%2F048-gamepad.svg),
+saved as assets/icon_d2.png.
 Controlatron (Java): red background (#E01B24).
 R-Controlatron (Rust): pure orange background (#FF8000).
 """
@@ -15,7 +17,7 @@ RED = (224, 27, 36)
 RUST = (255, 128, 0)
 
 BASE = 512
-ART = os.path.join(ROOT, 'assets', 'icon_nb.png')
+ART = os.path.join(ROOT, 'assets', 'icon_d2.png')
 ART_FULL = 0.58   # artwork width / square icon width (not zoomed)
 ART_FG = 0.40     # artwork width / 432 px adaptive foreground layer
 

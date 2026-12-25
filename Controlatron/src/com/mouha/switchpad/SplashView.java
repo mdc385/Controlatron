@@ -55,8 +55,8 @@ class SplashView extends View {
     void play(Runnable after) {
         done = after;
         android.animation.ValueAnimator in = android.animation.ValueAnimator.ofFloat(0f, 1f);
-        in.setDuration(760);
-        in.setInterpolator(new android.view.animation.DecelerateInterpolator());
+        in.setDuration(420);
+        in.setInterpolator(new android.view.animation.DecelerateInterpolator(2f));
         in.addUpdateListener(new android.animation.ValueAnimator.AnimatorUpdateListener() {
             @Override public void onAnimationUpdate(android.animation.ValueAnimator a) {
                 progress = (Float) a.getAnimatedValue();
@@ -65,7 +65,7 @@ class SplashView extends View {
         });
         in.addListener(new android.animation.AnimatorListenerAdapter() {
             @Override public void onAnimationEnd(android.animation.Animator a) {
-                postDelayed(out, 1165); // total 2.385 s
+                postDelayed(out, 730); // hold until 1150 ms, total 1470 ms
             }
         });
         in.start();
@@ -75,7 +75,7 @@ class SplashView extends View {
         @Override public void run() {
             android.animation.ValueAnimator v =
                     android.animation.ValueAnimator.ofFloat(1f, 0f);
-            v.setDuration(460);
+            v.setDuration(320);
             v.addUpdateListener(new android.animation.ValueAnimator.AnimatorUpdateListener() {
                 @Override public void onAnimationUpdate(android.animation.ValueAnimator a) {
                     fade = (Float) a.getAnimatedValue();
@@ -128,12 +128,6 @@ class SplashView extends View {
                 c.drawRoundRect(cell, gap, gap, paint);
             }
         }
-
-        RadialGradient glow = new RadialGradient(w * 0.5f, h * 0.46f, Math.min(w, h) * 0.70f,
-                blend(bgColor, accent, 0.22f), 0x00000000, Shader.TileMode.CLAMP);
-        paint.setShader(glow);
-        c.drawRect(0, 0, w, h, paint);
-        paint.setShader(null);
 
         float fadeIn = Math.max(0f, Math.min(1f, (progress - 0.30f) / 0.55f));
         text.setTextAlign(Paint.Align.CENTER);

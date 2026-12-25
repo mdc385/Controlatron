@@ -3,6 +3,26 @@
 All notable releases of Controlatron. Download the APKs from
 [GitHub Releases](../../releases).
 
+## v9.20 - 2026-12-25
+
+Controlatron (Java edition) now uses the same UI design as R-Controlatron.
+
+- **Rust-design panels in Java**: the drawer menu, the 4-tab settings page
+  (Pad / Look / Feel / System), theme rows with swatches, preset grid,
+  profile slots, language grid, help and crash cards, 4-step tutorial,
+  toast and snooze pill are drawn on a Canvas with the same colours, sizes,
+  fonts and 3D buttons as R-Controlatron.
+- **Full 11-language text table** (`T.java`, generated from the Rust i18n
+  tables). Default language is Arabic, same as R-Controlatron.
+- **Pad**: the menu button is now the raised 3D gradient disc of the Rust
+  pad, and the default stick style follows R-Controlatron (PlayStation art,
+  `stick_style_override = 2`). Splash timing matches the Rust splash.
+- **New launcher icon**: the D2 icon set gamepad icon
+  (d2lang/d2, icons.d2lang.com/tech%2F048-gamepad.svg) on the red background
+  (#E01B24). R-Controlatron resources use the same artwork on pure orange
+  (#FF8000). `tools/make-icons.py` builds both from `assets/icon_d2.png`.
+- Version 9.20-Java, versionCode 43.
+
 ## v9.19 - 2026-12-24
 
 Controlatron (Java edition) only.

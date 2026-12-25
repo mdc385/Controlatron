@@ -20,6 +20,7 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.PorterDuff;
 import android.graphics.RadialGradient;
 import android.graphics.RectF;
@@ -57,6 +58,7 @@ import android.widget.Toast;
 
 import java.io.File;
 import java.io.FileOutputStream;
+import java.util.ArrayList;
 import java.util.Locale;
 import java.util.Set;
 import java.util.concurrent.Executor;
@@ -196,7 +198,7 @@ public class MainActivity extends Activity {
     private boolean showLabels = true, invertX = false, invertY = false, hapticsOn = true;
     private boolean showLatency = true;
     private boolean rumbleOn = true, autoConnectEnabled = true;
-    private boolean keepScreenOn = false;
+    private boolean keepScreenOn = true;
     private boolean btEventsOn = false;
     private String lastHostName = "";
     /* false = real-controller stick, true = normal mobile-game stick. */
@@ -219,7 +221,7 @@ public class MainActivity extends Activity {
     private boolean padTitle = true, edgeGlowOn = true;
     /* -1 = the stick art follows the button style. 0/1/2 picks one art set
        on its own, so a PlayStation pad can have Xbox sticks. */
-    private int stickStyleOverride = -1;
+    private int stickStyleOverride = 2;
     private boolean configTampered = false;
     private Bitmap[] stickBaseBmps = new Bitmap[3], stickKnobBmps = new Bitmap[3];
     private final long[] lastStickHapticMs = new long[2];
@@ -1404,35 +1406,11 @@ public class MainActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
         overlay = new FrameLayout(this);
-        GradientDrawable scrim = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                new int[] { 0xE0000000, 0xB4000000 });
-        overlay.setBackground(scrim);
-        overlay.setClickable(true);
-        /* Tap the dimmed game area to close the side menu. Touches on the
-           drawer itself are consumed by panelHost, so the game never sees them. */
-        overlay.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                if (!panelClosing) hidePanels();
-            }
-        });
-        root.addView(overlay, new FrameLayout.LayoutParams(
+        panelView = new PanelView(this);
+        overlay.addView(panelView, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-
-        panelHost = new LinearLayout(this);
-        panelHost.setOrientation(LinearLayout.VERTICAL);
-        panelHost.setClickable(true);
-        drawerW = (int) Math.min(Math.min(
-                getResources().getDisplayMetrics().widthPixels * 0.66f, uiMm() * 1.02f),
-                dp(400f));
-        FrameLayout.LayoutParams pp = new FrameLayout.LayoutParams(
-                drawerW, ViewGroup.LayoutParams.MATCH_PARENT);
-        pp.gravity = Gravity.START;
-        int vm = (int) (uiMm() * 0.018f);
-        pp.topMargin = vm;
-        pp.bottomMargin = vm;
-        panelHost.setElevation(uiMm() * 0.020f);
-        stylePanelHost(false);
-        overlay.addView(panelHost, pp);
+        root.addView(overlay, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        panelView.setClickable(true);
         overlay.setVisibility(View.GONE);
 
         /* Native edit toolbar: it sits above the pad, consumes its own touches
@@ -1541,12 +1519,9 @@ public class MainActivity extends Activity {
                 return;
             }
             backArmed = false;
-            if (screen == SCREEN_SETTINGS) { showPanel(SCREEN_MENU); return; }
-            if (screen == SCREEN_COLOR) { showPanel(SCREEN_SETTINGS); return; }
-            if (screen == SCREEN_PROFILES) { showPanel(profilesParent); return; }
-            if (screen == SCREEN_LINK) { showPanel(SCREEN_MENU); return; }
-            if (screen == SCREEN_ABOUT) { showPanel(SCREEN_SETTINGS); return; }
-            if (screen == SCREEN_DEVICES) { showPanel(SCREEN_MENU); return; }
+            if (panelView != null && panelView.handleBack()) {
+                return;
+            }
             hidePanels();
             return;
         }
@@ -1584,205 +1559,49 @@ public class MainActivity extends Activity {
 
     private void showPanel(int which) {
         releaseAll();
-        /* Treat a panel that is still sliding out as a fresh open. */
-        boolean wasClosing = panelClosing;
-        boolean opening = overlay.getVisibility() != View.VISIBLE || wasClosing;
+        if (panelView == null) return;
         panelClosing = false;
-        overlay.animate().cancel();
-        panelHost.animate().cancel();
-
-        boolean full = isFullPanel(which);
-        boolean fullChanged = !opening && full != isFullPanel(screen);
-        boolean animateOpen = animationsEnabled && (opening || fullChanged);
-        /* Rebuilding the same panel must NOT jump the list back to the top.
-           Capture the scroll offset before the views are replaced. */
-        boolean samePanel = !opening && screen == which;
-        View oldScroll = findPanelScroll();
-        int restoreY = samePanel && oldScroll instanceof ScrollView
-                ? ((ScrollView) oldScroll).getScrollY() : 0;
-        screen = which;
-        styleEditBar();
-        statusPill = null;
-        menuStatusText = null;
-        menuStatsText = null;
-
-        /* Settings / colour / profiles take the whole screen. The main menu
-           stays a left drawer. */
-        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) panelHost.getLayoutParams();
-        lp.width = full ? ViewGroup.LayoutParams.MATCH_PARENT : drawerW;
-        lp.height = ViewGroup.LayoutParams.MATCH_PARENT;
-        lp.gravity = full ? Gravity.FILL : Gravity.START;
-        /* Keep the drawer clear of the status bar on phones that draw the app
-           edge to edge: the title must never sit under the clock. */
-        int baseTop = (int) (uiMm() * 0.018f);
-        if (root != null) {
-            baseTop = Math.max(baseTop, statusBarPx() - root.getPaddingTop());
-        }
-        lp.topMargin = full ? 0 : baseTop;
-        lp.bottomMargin = lp.topMargin;
-        panelHost.setLayoutParams(lp);
-        stylePanelHost(full);
-
-        entranceViews.clear();
-        panelHost.removeAllViews();
-        /* If one row ever throws, the panel would open blank with no way out.
-           Catch it, log it, and show the reason on the card instead. */
-        try {
-            if (which == SCREEN_MENU) buildMenuPanel();
-            else if (which == SCREEN_SETTINGS) buildSettingsPanel();
-            else if (which == SCREEN_COLOR) buildColorPanel();
-            else if (which == SCREEN_PROFILES) buildProfilesPanel();
-            else if (which == SCREEN_LINK) buildLinkPanel();
-            else if (which == SCREEN_ABOUT) buildAboutPanel();
-            else if (which == SCREEN_DEVICES) buildDevicesPanel();
-        } catch (Throwable t) {
-            android.util.Log.e("Controlatron", "panel build failed", t);
-            panelHost.removeAllViews();
-            LinearLayout box = new LinearLayout(this);
-            box.setOrientation(LinearLayout.VERTICAL);
-            box.setPadding((int) dp(18f), (int) dp(18f), (int) dp(18f), (int) dp(18f));
-            box.addView(uiText("Panel error", dp(18f)));
-            TextView why = uiText(String.valueOf(t), dp(13f));
-            why.setPadding(0, (int) dp(8f), 0, 0);
-            box.addView(why);
-            panelHost.addView(box, new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        if (which == SCREEN_PAD) {
+            panelView.closeAll();
+            return;
         }
         overlay.setVisibility(View.VISIBLE);
-        panelHost.requestLayout();
-        panelHost.invalidate();
-        if (animateOpen) {
-            overlay.setAlpha(0f);
-            panelHost.setAlpha(0f);
-            if (full) {
-                /* Modern modal: a short rise + fade, not a full-screen slide. */
-                panelHost.setTranslationX(0f);
-                panelHost.setTranslationY(uiMm() * 0.035f);
-                overlay.animate().alpha(1f).setDuration(180)
-                        .setInterpolator(new android.view.animation.DecelerateInterpolator());
-                panelHost.animate().translationY(0f).alpha(1f).setDuration(260)
-                        .setInterpolator(new android.view.animation.DecelerateInterpolator());
-            } else {
-                panelHost.setTranslationY(0f);
-                panelHost.setTranslationX(drawerOffscreenX());
-                overlay.animate().alpha(1f).setDuration(180)
-                        .setInterpolator(new android.view.animation.DecelerateInterpolator());
-                panelHost.setScaleX(0.965f);
-                panelHost.setScaleY(0.965f);
-                panelHost.animate().translationX(0f).alpha(1f).scaleX(1f).scaleY(1f)
-                        .setDuration(320)
-                        .setInterpolator(new android.view.animation.OvershootInterpolator(0.85f));
-            }
+        overlay.setAlpha(1f);
+        if (which == SCREEN_MENU) {
+            panelView.openMenu();
+        } else if (which == SCREEN_SETTINGS) {
+            panelView.openSettings(settingsPage);
+        } else if (which == SCREEN_COLOR) {
+            panelView.openSettings(1);
+        } else if (which == SCREEN_PROFILES) {
+            panelView.openSettings(3);
         } else {
-            overlay.setAlpha(1f);
-            panelHost.setAlpha(1f);
-            panelHost.setTranslationX(0f);
-            panelHost.setTranslationY(0f);
-            panelHost.setScaleX(1f);
-            panelHost.setScaleY(1f);
+            panelView.openSettings(3);
         }
-        if (scrollToTopOnce) {
-            scrollToTopOnce = false;
-            panelHost.post(new Runnable() {
-                @Override public void run() {
-                    View sv = findPanelScroll();
-                    if (sv instanceof ScrollView) ((ScrollView) sv).scrollTo(0, 0);
-                }
-            });
-        } else if (restoreY > 0) {
-            final int y = restoreY;
-            panelHost.post(new Runnable() {
-                @Override public void run() {
-                    View sv = findPanelScroll();
-                    if (sv instanceof ScrollView) ((ScrollView) sv).scrollTo(0, y);
-                }
-            });
-        }
-        panelHost.post(new Runnable() {
-            @Override public void run() { animateEntrance(); }
-        });
-        /* Safety net: if the window was busy (for example right after another
-           activity closes), the open animation can be skipped and the panel
-           stays at alpha 0. Force the final values, so the drawer is never
-           visible but empty. */
-        final java.util.List<View> net = new java.util.ArrayList<>(entranceViews);
-        panelHost.postDelayed(new Runnable() {
-            @Override public void run() {
-                if (destroyed) return;
-                panelHost.animate().cancel();
-                panelHost.setAlpha(1f);
-                panelHost.setTranslationX(0f);
-                panelHost.setTranslationY(0f);
-                panelHost.setScaleX(1f);
-                panelHost.setScaleY(1f);
-                for (View v : net) {
-                    v.setAlpha(1f);
-                    v.setTranslationY(0f);
-                    v.setScaleX(1f);
-                    v.setScaleY(1f);
-                }
-            }
-        }, 1500);
-        view.invalidate();
+        if (view != null) view.invalidate();
     }
 
     private void hidePanels() { hidePanels(true); }
 
     private void finishHidePanels() {
         panelClosing = false;
+        if (panelView != null) panelView.closeAll();
         overlay.setVisibility(View.GONE);
         overlay.setAlpha(1f);
-        panelHost.setTranslationX(0f);
-        panelHost.setTranslationY(0f);
-        panelHost.setAlpha(1f);
-        panelHost.setScaleX(1f);
-        panelHost.setScaleY(1f);
         screen = SCREEN_PAD;
         if (view != null) view.invalidate();
     }
 
     private void hidePanels(boolean animated) {
         releaseAll();
-        /* Toggles are changed directly on native Switch widgets; save here so
-           none of them can be lost when the panel is closed. */
         saveConfig();
         if (overlay.getVisibility() != View.VISIBLE) {
+            if (panelView != null) panelView.closeAll();
             screen = SCREEN_PAD;
             if (view != null) view.invalidate();
             return;
         }
-        if (panelClosing && animated) return;
-        boolean closingFull = isFullPanel(screen);
-        overlay.animate().cancel();
-        panelHost.animate().cancel();
-        if (!animated || !animationsEnabled) {
-            finishHidePanels();
-            return;
-        }
-        panelClosing = true;
-        overlay.animate().alpha(0f).setDuration(200)
-                .setInterpolator(new android.view.animation.AccelerateInterpolator());
-        if (closingFull) {
-            panelHost.setTranslationX(0f);
-            panelHost.animate().translationY(uiMm() * 0.025f).alpha(0f).setDuration(170)
-                    .setInterpolator(new android.view.animation.AccelerateInterpolator())
-                    .withEndAction(new Runnable() {
-                        @Override public void run() {
-                            if (panelClosing) finishHidePanels();
-                        }
-                    });
-        } else {
-            panelHost.setTranslationY(0f);
-            panelHost.animate().translationX(drawerOffscreenX()).alpha(0f).setDuration(230)
-                    .setInterpolator(new android.view.animation.AccelerateInterpolator())
-                    .withEndAction(new Runnable() {
-                        @Override public void run() {
-                            if (panelClosing) finishHidePanels();
-                        }
-                    });
-        }
-        screen = SCREEN_PAD;
-        if (view != null) view.invalidate();
+        finishHidePanels();
     }
 
     /** Leave the menu immediately and open the size/placement editor. */
@@ -2138,7 +1957,7 @@ public class MainActivity extends Activity {
             }
         }));
         divider(app);
-        app.addView(navRow("About Controlatron", "v9.19", new Runnable() {
+        app.addView(navRow("About Controlatron", "v9.20", new Runnable() {
             @Override public void run() { showPanel(SCREEN_ABOUT); }
         }));
         addRow(c, app, 10f);
@@ -2862,7 +2681,7 @@ public class MainActivity extends Activity {
         c.setOrientation(LinearLayout.VERTICAL);
         int pad = (int) dp(18f);
         c.setPadding(pad, (int) dp(12f), pad, (int) dp(20f));
-        c.addView(pageHead(tr("Settings"), "v9.19   /   " + tr("Theme") + ": "
+        c.addView(pageHead(tr("Settings"), "v9.20   /   " + tr("Theme") + ": "
                 + tr(THEME_NAMES[themeIndex]) + "   /   " + padName, true));
         addGap(c, 14f);
         c.addView(tabBar());
@@ -3417,7 +3236,7 @@ public class MainActivity extends Activity {
 
         section(c, "About");
         LinearLayout aboutBox = group();
-        aboutBox.addView(navRow(tr("About Controlatron"), "v9.19", new Runnable() {
+        aboutBox.addView(navRow(tr("About Controlatron"), "v9.20", new Runnable() {
             @Override public void run() { showPanel(SCREEN_ABOUT); }
         }));
         addRow(c, aboutBox, 0f);
@@ -3620,33 +3439,17 @@ public class MainActivity extends Activity {
         releaseAll();
         applyKeepScreenOn();
         try {
-            FrameLayout dim = new FrameLayout(this);
-            dim.setBackgroundColor(0xB4000000);
-            TextView pill = new TextView(this);
-            pill.setText(tr("Snooze - tap to wake"));
-            pill.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, dp(15f));
-            pill.setTextColor(textColor());
-            pill.setTypeface(uiFace("sans-serif-medium", true));
-            pill.setPadding((int) dp(18f), (int) dp(12f), (int) dp(18f), (int) dp(12f));
-            GradientDrawable g = new GradientDrawable();
-            g.setCornerRadius(dp(24f));
-            g.setColor(blend(panel(), accent(), 0.20f));
-            g.setStroke((int) dp(1.5f), blend(accent(), 0xFFFFFFFF, 0.35f));
-            pill.setBackground(g);
-            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            lp.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
-            lp.bottomMargin = (int) dp(30f);
-            dim.addView(pill, lp);
-            dim.setClickable(true);
-            dim.setOnClickListener(new View.OnClickListener() {
-                @Override public void onClick(View v) { wakeFromSnooze(); }
-            });
-            if (root != null) {
-                root.addView(dim, new FrameLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            if (panelView != null) {
+                PanelView.SnoozeView sv = panelView.new SnoozeView(this);
+                sv.setOnClickListener(new View.OnClickListener() {
+                    @Override public void onClick(View v) { wakeFromSnooze(); }
+                });
+                if (root != null) {
+                    root.addView(sv, new FrameLayout.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+                }
+                snoozeView = sv;
             }
-            snoozeView = dim;
         } catch (Throwable ignored) { }
     }
 
@@ -4010,7 +3813,7 @@ public class MainActivity extends Activity {
         LinearLayout d = group();
         infoRow(d, tr("Developer"), "Xoventic");
         divider(d);
-        infoRow(d, tr("Version"), "9.19-Java  (42)");
+        infoRow(d, tr("Version"), "9.20-Java  (43)");
         divider(d);
         infoRow(d, tr("Device"), Build.MANUFACTURER + " " + Build.MODEL);
         divider(d);
@@ -4146,6 +3949,10 @@ public class MainActivity extends Activity {
         /* v8.0: the splash is the app's face, so it opens every launch, in the
            current theme, language and font. Only the tutorial is first-run. */
         final boolean firstRun = !prefs.getBoolean("seen_intro", false);
+        if (!showSplash && panelView != null) {
+            if (firstRun) panelView.openTutorial();
+            return;
+        }
         final SplashView splash = new SplashView(this, bg(), bgBottom(), accent(),
                 Strings.arabic, 0x5EED);
         splash.setLayoutParams(new FrameLayout.LayoutParams(
@@ -4154,7 +3961,7 @@ public class MainActivity extends Activity {
         splash.play(new Runnable() {
             @Override public void run() {
                 try { root.removeView(splash); } catch (Throwable ignored) { }
-                if (firstRun) showTutorial(0);
+                if (firstRun && panelView != null) panelView.openTutorial();
             }
         });
     }
@@ -4808,7 +4615,7 @@ public class MainActivity extends Activity {
         stickScalePct = clampInt(prefs.getInt("stick", 100), 70, 140);
         buttonPct = clampInt(prefs.getInt("button", 100), 80, 170);
         deadzonePct = clampInt(prefs.getInt("dead", 8), 0, 15);
-        keepScreenOn = prefs.getBoolean("keepon", false);
+        keepScreenOn = prefs.getBoolean("keepon", true);
         lastHostName = prefs.getString("hostname", "");
         curve = clampInt(prefs.getInt("curve", 0), 0, CURVE_NAMES.length - 1);
         /* v5.2: stick mode and haptics are choices again (hidden dead code
@@ -4852,7 +4659,7 @@ public class MainActivity extends Activity {
         menuScalePct = clampInt(prefs.getInt("menuscale", 100), 70, 140);
         padTitle = prefs.getBoolean("padtitle", true);
         edgeGlowOn = prefs.getBoolean("edgeglow", true);
-        stickStyleOverride = clampInt(prefs.getInt("stickstyle", -1), -1, 2);
+        stickStyleOverride = clampInt(prefs.getInt("stickstyle", 2), -1, 2);
         settingsZoomPct = 130;
         activeProfile = "Default";
         selectedProfile = 0;
@@ -6033,14 +5840,7 @@ public class MainActivity extends Activity {
     /** Same recovery card as R-Controlatron: shown at start after a crash. */
     private void showCrashRecovery() {
         if (lastCrashText.length() == 0) return;
-        try {
-            new android.app.AlertDialog.Builder(this)
-                    .setTitle(tr("Recovered from a crash"))
-                    .setMessage(tr("The last run closed because of an error. A log file was saved in the app folder. If it happens again, send that log to the developer."))
-                    .setPositiveButton(tr("Share crash log"), (d, w) -> shareLastCrash())
-                    .setNegativeButton(tr("OK"), null)
-                    .show();
-        } catch (Throwable ignored) { }
+        if (panelView != null) panelView.showCrashCard();
     }
 
     private void shareLastCrash() {
@@ -6077,7 +5877,7 @@ public class MainActivity extends Activity {
         boolean linked = host != null;
         long secs = linked && connectedAt > 0
                 ? Math.max(0, (System.currentTimeMillis() - connectedAt) / 1000) : 0;
-        String ver = "9.19-Java";
+        String ver = "9.20-Java";
         try {
             android.content.pm.PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
             ver = pi.versionName + " (" + pi.versionCode + ")";
@@ -7569,26 +7369,43 @@ public class MainActivity extends Activity {
                 }
             }
 
+            /* MENU button: raised 3D gradient disc with a darker lip and
+               white bars (same drawing as R-Controlatron pad.rs). */
+            float mr = menuR;
+            float mcx = menuX, mcy = menuY;
+            float mdepth = Math.max(mr * 0.18f, mm * 0.008f);
+            paint.setShader(null);
             paint.setStyle(Paint.Style.FILL);
-            paint.setColor(blend(accent(), 0xFF000000, 0.30f));
-            c.drawCircle(menuX, menuY, menuR, paint);
+            paint.setColor(0x66000000);
+            c.drawCircle(mcx, mcy + mdepth * 1.35f, mr * 1.04f, paint);
+            paint.setColor(blend(accent(), 0xFF000000, 0.40f));
+            c.drawCircle(mcx, mcy + mdepth, mr, paint);
+            float faceCy = mcy - mdepth * 0.15f;
+            RadialGradient mface = new RadialGradient(
+                    mcx - mr * 0.38f, faceCy - mr * 0.48f, mr * 1.55f,
+                    new int[] { blend(accent(), 0xFFFFFFFF, 0.42f), accent(),
+                            blend(accent(), 0xFF000000, 0.22f) },
+                    new float[] { 0f, 0.55f, 1f }, Shader.TileMode.CLAMP);
+            paint.setShader(mface);
+            c.drawCircle(mcx, faceCy, mr * 0.93f, paint);
+            paint.setShader(null);
             paint.setColor(Color.WHITE);
-            paint.setStrokeWidth(Math.max(2f, mm * 0.006f));
+            paint.setStrokeWidth(Math.max(2f, mr * 0.17f));
+            paint.setStrokeCap(Paint.Cap.ROUND);
             paint.setStyle(Paint.Style.STROKE);
-            float lw = menuR * 0.95f;
+            float lw = mr * 0.90f;
             for (int i = -1; i <= 1; i++) {
-                float yy = menuY + i * menuR * 0.34f;
-                c.drawLine(menuX - lw / 2f, yy, menuX + lw / 2f, yy, paint);
+                float yy = faceCy + i * mr * 0.34f;
+                c.drawLine(mcx - lw / 2f, yy, mcx + lw / 2f, yy, paint);
             }
+            paint.setStrokeCap(Paint.Cap.BUTT);
             paint.setStyle(Paint.Style.FILL);
             paint.setColor(blend(textColor(), bg(), 0.20f));
             paint.setTextSize(mm * 0.013f);
             paint.setTextAlign(Paint.Align.CENTER);
-            /* In focus mode say how to get out: a locked button with no text
-               looked broken. */
             c.drawText(focusMode
-                    ? (Strings.arabic ? "اضغط للخروج" : "TAP TO EXIT")
-                    : (Strings.arabic ? "القائمة" : "MENU"),
+                    ? T.tr(Strings.lang, "TAP TO EXIT", "اضغط للخروج")
+                    : T.tr(Strings.lang, "MENU", "القائمة"),
                     menuX, menuY + menuR + mm * 0.024f, paint);
         }
 
@@ -7694,5 +7511,2778 @@ public class MainActivity extends Activity {
 
 
     }
-}
 
+    /* =====================================================================
+       Rust-design panel UI (port of R-Controlatron ui.rs): drawer menu,
+       4-tab settings, help/crash/tutorial cards, toast and snooze pill.
+       Drawn on a Canvas with the same colours, sizes, fonts and 3D widgets
+       as the Rust app, so both apps look the same.
+       ===================================================================== */
+
+    private PanelView panelView;
+    private boolean showSplash = true;
+
+    private class PanelView extends View {
+        /* screens */
+        private static final int SCR_NONE = 0, SCR_MENU = 1, SCR_SETTINGS = 2;
+        /* overlays */
+        private static final int OV_NONE = 0, OV_CRASH = 1, OV_HELP = 2, OV_TUTORIAL = 3;
+        /* widget kinds */
+        private static final int W_RECT = 0, W_TEXT = 1, W_CIRCLE = 2, W_BTN = 3, W_XICON = 4,
+                W_CHEV = 5, W_GRAD = 6, W_LINE = 7, W_SWITCH = 8, W_SLIDER = 9, W_CHECK = 10,
+                W_ICON = 11;
+        /* text align */
+        private static final int AL_L = 0, AL_C = 1, AL_R = 2;
+        /* icons */
+        private static final int IC_PAD = 0, IC_LOOK = 1, IC_FEEL = 2, IC_SYSTEM = 3,
+                IC_SETTINGS = 4, IC_PAIR = 5, IC_UPDATE = 6, IC_VIBRATE = 7, IC_MOON = 8,
+                IC_HELP = 9;
+        /* slider fields */
+        private static final int SF_UI = 0, SF_STICK_SCALE = 1, SF_BUTTON = 2, SF_MENU = 3,
+                SF_RANGE = 4, SF_FREE = 5, SF_DEAD = 6, SF_HAP_PCT = 7, SF_HAP_MS = 8,
+                SF_TURBO = 9, SF_IDLE = 10;
+        /* actions */
+        private static final int A_CLOSE_MENU = 1, A_GO_MENU = 2, A_OPEN_SETTINGS = 3,
+                A_SET_TAB = 4, A_THEME = 5, A_BUTTON_STYLE = 6, A_TOGGLE_3D = 7,
+                A_STICK_STYLE = 8, A_LANGUAGE = 9, A_PRESET = 10, A_SAVE_PROFILE = 11,
+                A_LOAD_PROFILE = 12, A_RENAME_PROFILE = 13, A_DELETE_PROFILE = 14,
+                A_CONNECT_BT = 15, A_SHARE_CRASH = 16, A_SHARE_DIAG = 17, A_TOGGLE_TURBO = 18,
+                A_TOGGLE_IDLE_SNOOZE = 19, A_SHOW_TUTORIAL = 20, A_RESET_STATS = 21,
+                A_TEST_HAPTIC = 22, A_TOGGLE_FLOATING = 23, A_TOGGLE_INVERT_X = 24,
+                A_TOGGLE_INVERT_Y = 25, A_RESET_ALL = 26, A_PAIRING = 27,
+                A_GRANT_PERMISSION = 28, A_OPEN_HELP = 29, A_CLOSE_HELP = 30, A_UPDATE_NOW = 31,
+                A_CURVE = 32, A_REPORT_RATE = 33, A_TOGGLE_HAPTICS = 34,
+                A_TOGGLE_SWAP_FACE = 35, A_TOGGLE_SWAP_STICKS = 36, A_TOGGLE_SWAP_TRIGGERS = 37,
+                A_TOGGLE_KEEP_ON = 38, A_TOGGLE_MENU_LEFT = 39, A_TOGGLE_SPLASH = 40,
+                A_OPEN_LAYOUT = 41, A_TUTORIAL_NEXT = 45, A_TUTORIAL_SKIP = 46;
+        /* leads on nav rows */
+        private static final int LEAD_NONE = 0, LEAD_BADGE = 1, LEAD_SPINNER = 2, LEAD_ICON = 3;
+
+        private final class Wd {
+            int kind;
+            float x, y, w, h, r, size, width, depth, ratio;
+            int col1, col2, col3;
+            int align, dir, icon;
+            boolean bold, on;
+            String s;
+        }
+
+        private final class Hot {
+            float x, y, w, h;
+            int kind; /* 0 click, 1 slider */
+            int action, arg, field;
+            float tx, ty, tw, th;
+            String sarg;
+            boolean has(float px, float py) {
+                return px >= x && px <= x + w && py >= y && py <= y + h;
+            }
+        }
+
+        private final class BtnFace {
+            float x, y, w, h, radius, depth;
+            int face, edge;
+            ArrayList<Wd> parts = new ArrayList<>();
+        }
+
+        private final class Press {
+            int btn;
+            float x, y, w, h;
+            long start;
+            float from, to, dur;
+            boolean overshoot;
+            float dx, dy;
+            float value() {
+                float t = Math.min(1f, Math.max(0f, (System.nanoTime() - start) / 1e6f / Math.max(0.001f, dur)));
+                float e;
+                if (overshoot) {
+                    float c1 = 1.70158f, c3 = c1 + 1f, u = t - 1f;
+                    e = 1f + c3 * u * u * u + c1 * u * u;
+                } else {
+                    float u = 1f - t;
+                    e = 1f - u * u * u;
+                }
+                return from + (to - from) * e;
+            }
+        }
+
+        private final class Drag {
+            int pid;
+            float startY, startScroll;
+            boolean moved;
+            float lastY;
+            long lastT;
+            float vel;
+        }
+
+        /* state */
+        private int scr = SCR_NONE, tab = 1, overlay = OV_NONE, tutorialStep = 0;
+        private float anim = 0f, animDur = 0f;
+        private long animStart = 0L;
+        private float menuScroll = 0f;
+        private final float[] scroll = new float[4];
+        private float scrollMax = 0f;
+        private int activePtr = -1;
+        private Drag scrollDrag;
+        private Hot downHit;
+        private int downPid = -1;
+        private String downSarg;
+        private Press press;
+        private int sliderField = -1, sliderPid = -1;
+        private float sliderX, sliderW;
+        private float fling = 0f;
+        private long flingLast = 0L;
+        private String toastMsg;
+        private long toastAt = 0L;
+        private float W, H, dp;
+        private boolean dirty = true;
+
+        /* built content */
+        private String cacheKey = "";
+        private ArrayList<Wd> cws = new ArrayList<>();
+        private ArrayList<Hot> chits = new ArrayList<>();
+        private ArrayList<BtnFace> cbtns = new ArrayList<>();
+        private int[] cHitBtns = new int[0];
+        private float cContentH, cScrollMax, cAreaX, cAreaY, cAreaW, cAreaH;
+        private float cSpinX, cSpinY, cSpinR;
+        private boolean cSpinner;
+        private ArrayList<Hot> hits = new ArrayList<>();
+        private float scrollMaxNow = 0f, contentAreaX = 0f, contentAreaY = 0f,
+                contentAreaW = 0f, contentAreaH = 0f;
+
+        /* paints and fonts */
+        private final Paint tp = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint sp = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint fp = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private Typeface tfReg, tfBold;
+        private int tfLang = -1;
+
+        PanelView(Context c) {
+            super(c);
+            setFocusable(true);
+            setClickable(true);
+            showSplash = prefs.getBoolean("splash", true);
+        }
+
+        private void ensureFonts() {
+            int lang = Strings.lang;
+            if (tfLang == lang && tfReg != null && tfBold != null) return;
+            tfLang = lang;
+            try {
+                if (lang == 0) {
+                    tfReg = getResources().getFont(R.font.tajawal_regular);
+                    tfBold = getResources().getFont(R.font.tajawal_bold);
+                } else if (lang == 2) {
+                    tfReg = getResources().getFont(R.font.notosanssc_regular);
+                    tfBold = getResources().getFont(R.font.notosanssc_bold);
+                } else {
+                    tfReg = Typeface.createFromAsset(getAssets(), "Roboto-Medium.ttf");
+                    tfBold = Typeface.createFromAsset(getAssets(), "Roboto-Black.ttf");
+                }
+            } catch (Throwable t) {
+                tfReg = Typeface.create("sans-serif-medium", Typeface.NORMAL);
+                tfBold = Typeface.create("sans-serif-black", Typeface.BOLD);
+            }
+        }
+
+        private float txtW(String s, float size, boolean bold) {
+            if (s == null) return 0f;
+            tp.setTypeface(bold ? tfBold : tfReg);
+            tp.setTextSize(size);
+            tp.setTextAlign(Paint.Align.LEFT);
+            return tp.measureText(s);
+        }
+
+        private void drawText(Canvas c, String s, float x, float y, float size, int color, int align, boolean bold) {
+            if (s == null || s.length() == 0) return;
+            tp.setTypeface(bold ? tfBold : tfReg);
+            tp.setTextSize(size);
+            tp.setColor(color);
+            tp.setTextAlign(align == AL_C ? Paint.Align.CENTER : align == AL_R ? Paint.Align.RIGHT : Paint.Align.LEFT);
+            c.drawText(s, x, y, tp);
+        }
+
+        /* ---- palette (same formulas as Rust config.rs Palette) ------------ */
+        private double lum(int c) {
+            return 0.299 * ((c >> 16) & 255) + 0.587 * ((c >> 8) & 255) + 0.114 * (c & 255);
+        }
+        private boolean lightPanel() { return lum(themeCachePanel) > 145.0; }
+        private int surface() {
+            return lightPanel() ? blend(themeCachePanel, 0xFFFFFFFF, 0.72f)
+                    : blend(themeCachePanel, 0xFFFFFFFF, 0.085f);
+        }
+        private int quietText() { return blend(themeCacheText, themeCacheBg, 0.17f); }
+        private int labelText() { return blend(themeCacheText, themeCacheBg, 0.08f); }
+        private int accentBright() { return blend(themeCacheAccent, 0xFFFFFFFF, 0.16f); }
+        private int onAccent() { return lum(themeCacheAccent) > 150.0 ? 0xFF10141C : 0xFFFFFFFF; }
+        private int dividerColor() { return lightPanel() ? 0x1A000000 : 0x1AFFFFFF; }
+        private int accentFace() { return themeCacheAccent; }
+        private int accentEdge() { return blend(themeCacheAccent, 0xFF000000, 0.38f); }
+        private int neutralFace() {
+            return lightPanel() ? blend(themeCachePanel, 0xFF000000, 0.06f)
+                    : blend(themeCachePanel, 0xFFFFFFFF, 0.16f);
+        }
+        private int neutralEdge() {
+            return lightPanel() ? blend(themeCachePanel, 0xFF000000, 0.22f)
+                    : blend(themeCachePanel, 0xFF000000, 0.42f);
+        }
+        private int idleTabFace() {
+            return lightPanel() ? blend(themeCachePanel, 0xFF000000, 0.03f)
+                    : blend(themeCachePanel, 0xFFFFFFFF, 0.10f);
+        }
+        private int idleTabEdge() {
+            return lightPanel() ? blend(themeCachePanel, 0xFF000000, 0.20f)
+                    : blend(themeCachePanel, 0xFF000000, 0.40f);
+        }
+
+        /* ---- shape helpers ----------------------------------------------- */
+        private void fillRound(Canvas c, float x, float y, float w, float h, float r, int color) {
+            if (w <= 0f || h <= 0f) return;
+            float rr = Math.max(0f, Math.min(r, Math.min(w, h) / 2f));
+            fp.setShader(null);
+            fp.setStyle(Paint.Style.FILL);
+            fp.setColor(color);
+            c.drawRoundRect(x, y, x + w, y + h, rr, rr, fp);
+        }
+
+        private void fillRound4(Canvas c, float x, float y, float w, float h,
+                                float tl, float tr, float br, float bl, int color) {
+            if (w <= 0f || h <= 0f) return;
+            float maxr = Math.max(0f, Math.min(w, h) / 2f);
+            tl = Math.max(0f, Math.min(tl, maxr)); tr = Math.max(0f, Math.min(tr, maxr));
+            br = Math.max(0f, Math.min(br, maxr)); bl = Math.max(0f, Math.min(bl, maxr));
+            Path p = new Path();
+            RectF rc = new RectF(x, y, x + w, y + h);
+            p.addRoundRect(rc, new float[] { tl, tl, tr, tr, br, br, bl, bl }, Path.Direction.CW);
+            fp.setShader(null);
+            fp.setStyle(Paint.Style.FILL);
+            fp.setColor(color);
+            c.drawPath(p, fp);
+        }
+
+        private void strokeRound(Canvas c, float x, float y, float w, float h, float r, int color, float width) {
+            if (w <= 0f || h <= 0f) return;
+            float rr = Math.max(0f, Math.min(r, Math.min(w, h) / 2f));
+            sp.setStyle(Paint.Style.STROKE);
+            sp.setStrokeCap(Paint.Cap.BUTT);
+            sp.setStrokeWidth(width);
+            sp.setColor(color);
+            c.drawRoundRect(x, y, x + w, y + h, rr, rr, sp);
+        }
+
+        private void fillCircle(Canvas c, float cx, float cy, float r, int color) {
+            fp.setShader(null);
+            fp.setStyle(Paint.Style.FILL);
+            fp.setColor(color);
+            c.drawCircle(cx, cy, r, fp);
+        }
+
+        private void strokeCircle(Canvas c, float cx, float cy, float r, int color, float width) {
+            sp.setStyle(Paint.Style.STROKE);
+            sp.setStrokeCap(Paint.Cap.BUTT);
+            sp.setStrokeWidth(width);
+            sp.setColor(color);
+            c.drawCircle(cx, cy, r, sp);
+        }
+
+        private void strokeLine(Canvas c, float x1, float y1, float x2, float y2, int color, float width) {
+            sp.setStyle(Paint.Style.STROKE);
+            sp.setStrokeCap(Paint.Cap.BUTT);
+            sp.setStrokeWidth(width);
+            sp.setColor(color);
+            c.drawLine(x1, y1, x2, y2, sp);
+        }
+
+        private void strokeArc(Canvas c, float cx, float cy, float r, float a0, float sweep,
+                               int color, float width, boolean round) {
+            sp.setStyle(Paint.Style.STROKE);
+            sp.setStrokeCap(round ? Paint.Cap.ROUND : Paint.Cap.BUTT);
+            sp.setStrokeJoin(Paint.Join.ROUND);
+            sp.setStrokeWidth(width);
+            sp.setColor(color);
+            RectF o = new RectF(cx - r, cy - r, cx + r, cy + r);
+            c.drawArc(o, (float) Math.toDegrees(a0), (float) Math.toDegrees(sweep), false, sp);
+        }
+
+        private void fillRoundGrad(Canvas c, float x, float y, float w, float h,
+                                   float tl, float tr, float br, float bl, int top, int bottom) {
+            if (w <= 0f || h <= 0f) return;
+            float maxr = Math.max(0f, Math.min(w, h) / 2f);
+            tl = Math.max(0f, Math.min(tl, maxr)); tr = Math.max(0f, Math.min(tr, maxr));
+            br = Math.max(0f, Math.min(br, maxr)); bl = Math.max(0f, Math.min(bl, maxr));
+            Path p = new Path();
+            p.addRoundRect(new RectF(x, y, x + w, y + h),
+                    new float[] { tl, tl, tr, tr, br, br, bl, bl }, Path.Direction.CW);
+            fp.setShader(new LinearGradient(x, y, x, y + h, new int[] { top, bottom },
+                    new float[] { 0f, 1f }, Shader.TileMode.CLAMP));
+            fp.setStyle(Paint.Style.FILL);
+            c.drawPath(p, fp);
+            fp.setShader(null);
+        }
+
+        /* Gradient face of a 3D button. */
+        private void drawBtnFace(Canvas c, float x, float y, float w, float h, float r, int face) {
+            if (w <= 0f || h <= 0f) return;
+            float rr = Math.max(0f, Math.min(r, Math.min(w, h) / 2f));
+            LinearGradient g = new LinearGradient(x, y, x, y + h,
+                    new int[] { blend(face, 0xFFFFFFFF, 0.14f), face, blend(face, 0xFF000000, 0.08f) },
+                    new float[] { 0f, 0.45f, 1f }, Shader.TileMode.CLAMP);
+            fp.setShader(g);
+            fp.setStyle(Paint.Style.FILL);
+            c.drawRoundRect(x, y, x + w, y + h, rr, rr, fp);
+            fp.setShader(null);
+        }
+
+        private void drawBtn3d(Canvas c, float x, float y, float w, float h, float r, int face, int edge, float depth) {
+            float rr = Math.min(r, Math.min(w, h) / 2f);
+            fillRound(c, x, y + depth, w, h, rr, edge);
+            drawBtnFace(c, x, y, w, h, rr, face);
+        }
+        /* ---- vector icons (same shapes as Rust draw_icon) ---------------- */
+        private void strokePath(Canvas c, Path p, int color, float width) {
+            sp.setStyle(Paint.Style.STROKE);
+            sp.setStrokeCap(Paint.Cap.ROUND);
+            sp.setStrokeJoin(Paint.Join.ROUND);
+            sp.setStrokeWidth(width);
+            sp.setColor(color);
+            c.drawPath(p, sp);
+        }
+
+        private void drawIcon(Canvas c, int kind, float cx, float cy, float size, int color, float width) {
+            float s = size * 0.5f;
+            if (kind == IC_PAD) {
+                strokeRound(c, cx - s, cy - s * 0.66f, s * 2f, s * 1.34f, s * 0.55f, color, width);
+                Path p = new Path();
+                p.moveTo(cx - s * 0.46f, cy); p.lineTo(cx - s * 0.14f, cy);
+                p.moveTo(cx - s * 0.30f, cy - s * 0.16f); p.lineTo(cx - s * 0.30f, cy + s * 0.16f);
+                strokePath(c, p, color, width);
+                fillCircle(c, cx + s * 0.24f, cy - s * 0.10f, width * 0.85f, color);
+                fillCircle(c, cx + s * 0.44f, cy + s * 0.10f, width * 0.85f, color);
+            } else if (kind == IC_LOOK) {
+                strokeCircle(c, cx, cy, s * 0.82f, color, width);
+                fillCircle(c, cx, cy, s * 0.26f, color);
+                fillCircle(c, cx - s * 0.36f, cy - s * 0.36f, width * 0.8f, color);
+                fillCircle(c, cx + s * 0.42f, cy - s * 0.30f, width * 0.8f, color);
+            } else if (kind == IC_FEEL) {
+                Path p = new Path();
+                float[] ks = { -0.36f, 0f, 0.36f };
+                for (int i = 0; i < 3; i++) {
+                    p.moveTo(cx - s * 0.78f, cy + s * ks[i]);
+                    p.lineTo(cx + s * 0.78f, cy + s * ks[i]);
+                }
+                strokePath(c, p, color, width);
+                float[] xo = { -0.22f, 0.28f, -0.06f };
+                for (int i = 0; i < 3; i++) fillCircle(c, cx + s * xo[i], cy + s * ks[i], s * 0.16f, color);
+            } else if (kind == IC_SYSTEM || kind == IC_SETTINGS) {
+                Path p = new Path();
+                for (int i = 0; i < 8; i++) {
+                    double a = i * Math.PI / 4.0;
+                    p.moveTo(cx + (float) Math.cos(a) * s * 0.42f, cy + (float) Math.sin(a) * s * 0.42f);
+                    p.lineTo(cx + (float) Math.cos(a) * s * 0.80f, cy + (float) Math.sin(a) * s * 0.80f);
+                }
+                strokePath(c, p, color, width);
+                strokeCircle(c, cx, cy, s * 0.34f, color, width);
+                fillCircle(c, cx, cy, s * 0.12f, color);
+            } else if (kind == IC_PAIR) {
+                Path p = new Path();
+                p.moveTo(cx, cy - s * 0.86f);
+                p.lineTo(cx, cy + s * 0.86f);
+                p.moveTo(cx, cy - s * 0.86f);
+                p.lineTo(cx + s * 0.50f, cy - s * 0.42f);
+                p.lineTo(cx - s * 0.34f, cy);
+                p.lineTo(cx + s * 0.50f, cy + s * 0.42f);
+                p.lineTo(cx, cy + s * 0.86f);
+                strokePath(c, p, color, width);
+            } else if (kind == IC_UPDATE) {
+                Path p = new Path();
+                p.moveTo(cx, cy - s * 0.86f);
+                p.lineTo(cx, cy + s * 0.34f);
+                p.moveTo(cx - s * 0.42f, cy - s * 0.10f);
+                p.lineTo(cx, cy + s * 0.34f);
+                p.lineTo(cx + s * 0.42f, cy - s * 0.10f);
+                p.moveTo(cx - s * 0.78f, cy + s * 0.72f);
+                p.lineTo(cx + s * 0.78f, cy + s * 0.72f);
+                strokePath(c, p, color, width);
+            } else if (kind == IC_VIBRATE) {
+                strokeRound(c, cx - s * 0.26f, cy - s * 0.62f, s * 0.52f, s * 1.24f, s * 0.16f, color, width);
+                strokeArc(c, cx, cy, s * 0.58f, -0.9f, 1.8f, color, width, true);
+                strokeArc(c, cx, cy, s * 0.58f, (float) Math.PI - 0.9f, 1.8f, color, width, true);
+            } else if (kind == IC_MOON) {
+                strokeArc(c, cx, cy, s * 0.54f, 0.55f, 5.18f, color, width * 1.55f, true);
+                strokeArc(c, cx, cy, s * 0.86f, 0.2f, 0.8f, color, width * 0.8f, true);
+            } else if (kind == IC_HELP) {
+                strokeCircle(c, cx, cy, s * 0.84f, color, width);
+                Path p = new Path();
+                p.moveTo(cx, cy - s * 0.12f);
+                p.lineTo(cx, cy + s * 0.34f);
+                strokePath(c, p, color, width);
+                fillCircle(c, cx, cy - s * 0.40f, width * 0.95f, color);
+            }
+        }
+
+        private void drawSpinner(Canvas c, float cx, float cy, float r, float d) {
+            int track = lightPanel() ? 0x22000000 : 0x33FFFFFF;
+            strokeCircle(c, cx, cy, r, track, Math.max(2f, 2.6f * d));
+            double t = System.currentTimeMillis() / 1000.0;
+            float a0 = (float) ((t * 4.6) % (Math.PI * 2.0));
+            strokeArc(c, cx, cy, r, a0, (float) (Math.PI * 2.0 * 0.70), themeCacheAccent,
+                    Math.max(2.2f, 2.8f * d), true);
+        }
+
+        private Path roundPath(float x, float y, float w, float h, float r) {
+            Path p = new Path();
+            float rr = Math.max(0f, Math.min(r, Math.min(w, h) / 2f));
+            p.addRoundRect(new RectF(x, y, x + w, y + h), rr, rr, Path.Direction.CW);
+            return p;
+        }
+
+        /* ---- widget drawing (same as Rust draw_widget) -------------------- */
+        private void drawWidget(Canvas c, Wd w, float dx, float dy) {
+            float x = w.x + dx, y = w.y + dy;
+            switch (w.kind) {
+                case W_RECT: {
+                    if (w.col1 != 0) fillRound(c, x, y, w.w, w.h, w.r, w.col1);
+                    if (w.col2 != 0 && w.width > 0f) strokeRound(c, x, y, w.w, w.h, w.r, w.col2, w.width);
+                    break;
+                }
+                case W_TEXT:
+                    drawText(c, w.s, x, y, w.size, w.col1, w.align, w.bold);
+                    break;
+                case W_CIRCLE: {
+                    if (w.col1 != 0) fillCircle(c, x, y, w.r, w.col1);
+                    if (w.col2 != 0 && w.width > 0f) strokeCircle(c, x, y, w.r, w.col2, w.width);
+                    break;
+                }
+                case W_BTN:
+                    drawBtn3d(c, x, y, w.w, w.h, w.r, w.col1, w.col2, w.depth);
+                    break;
+                case W_CHEV: {
+                    float s = w.size / 2f;
+                    float d = w.dir >= 0 ? 1f : -1f;
+                    Path p = new Path();
+                    p.moveTo(x - s * d, y - s);
+                    p.lineTo(x + s * d, y);
+                    p.lineTo(x - s * d, y + s);
+                    strokePath(c, p, w.col1, w.width);
+                    break;
+                }
+                case W_XICON: {
+                    float s = w.size / 2f;
+                    Path p = new Path();
+                    p.moveTo(x - s, y - s); p.lineTo(x + s, y + s);
+                    p.moveTo(x - s, y + s); p.lineTo(x + s, y - s);
+                    strokePath(c, p, w.col1, w.width);
+                    break;
+                }
+                case W_GRAD: {
+                    Paint.Style oldStyle = fp.getStyle();
+                    fp.setStyle(Paint.Style.FILL);
+                    fp.setShader(new LinearGradient(x - w.r, y - w.r, x + w.r, y + w.r,
+                            new int[] { w.col1, w.col2 }, new float[] { 0f, 1f }, Shader.TileMode.CLAMP));
+                    c.drawCircle(x, y, w.r, fp);
+                    fp.setShader(null);
+                    fp.setStyle(oldStyle);
+                    if (w.width > 0f) strokeCircle(c, x, y, w.r, w.col3, w.width);
+                    break;
+                }
+                case W_LINE:
+                    strokeLine(c, x, y, x + w.w, y + w.h, w.col1, w.width);
+                    break;
+                case W_SWITCH: {
+                    float sw = w.w, sh = w.h;
+                    float rad = sh / 2f;
+                    if (w.on) {
+                        fillRound(c, x, y, sw, sh, rad, w.col1);
+                    } else {
+                        fillRound(c, x, y, sw, sh, rad, blend(w.col2, 0xFFFFFFFF, 0.16f));
+                    }
+                    float tr = sh / 2f - 3.2f * dp;
+                    float tcx = w.on ? x + sw - sh / 2f : x + sh / 2f;
+                    float tcy = y + sh / 2f;
+                    if (w.on) {
+                        fillCircle(c, tcx, tcy + 1f * dp, tr + 0.8f * dp, 0x33000000);
+                        fillCircle(c, tcx, tcy, tr, 0xFFFFFFFF);
+                    } else {
+                        fillCircle(c, tcx, tcy, tr, blend(w.col3, w.col2, 0.45f));
+                    }
+                    break;
+                }
+                case W_SLIDER: {
+                    float r = w.h / 2f;
+                    fillRound(c, x, y, w.w, w.h, r, blend(w.col2, 0xFFFFFFFF, 0.20f));
+                    float thumbR = w.h * 2.25f;
+                    float ratio = w.ratio;
+                    float tcx = isRtlLang() ? x + w.w * (1f - ratio) : x + w.w * ratio;
+                    float px0 = isRtlLang() ? tcx : x;
+                    float px1 = isRtlLang() ? x + w.w : tcx;
+                    if (px1 > px0) fillRound(c, px0, y, px1 - px0, w.h, r, w.col1);
+                    float tcy = y + w.h / 2f;
+                    fillCircle(c, tcx, tcy + thumbR * 0.22f, thumbR, 0x44000000);
+                    fillCircle(c, tcx, tcy, thumbR, 0xFFFFFFFF);
+                    strokeCircle(c, tcx, tcy, thumbR - 1f * dp, w.col1, Math.max(2f * dp, w.h * 0.20f));
+                    fillCircle(c, tcx, tcy, thumbR * 0.28f, w.col1);
+                    break;
+                }
+                case W_CHECK: {
+                    float s = w.size;
+                    Path p = new Path();
+                    p.moveTo(x - s * 0.42f, y + s * 0.02f);
+                    p.lineTo(x - s * 0.10f, y + s * 0.32f);
+                    p.lineTo(x + s * 0.44f, y - s * 0.30f);
+                    strokePath(c, p, w.col1, s * 0.16f);
+                    break;
+                }
+                case W_ICON:
+                    drawIcon(c, w.icon, x, y, w.size, w.col1, w.width);
+                    break;
+                default:
+                    break;
+            }
+        }
+        /* ---- layout builder (port of Rust struct B) ------------------------ */
+        private class B {
+            float x, cw, d, y;
+            boolean rtl;
+            int lang;
+            ArrayList<Wd> ws = new ArrayList<>();
+            ArrayList<Hot> hits = new ArrayList<>();
+            boolean spinner;
+            float spinX, spinY, spinR;
+
+            float dp(float v) { return v * d; }
+            String t(String en, String ar) { return T.tr(lang, en, ar); }
+            String themeName(int i) { return T.themeName(lang, Math.min(i, 7)); }
+            String buttonStyleName(int i) { return T.buttonStyleName(lang, Math.min(i, 2)); }
+
+            void textAt(float px, float py, float size, int color, String s, int align, boolean bold) {
+                Wd w = new Wd();
+                w.kind = W_TEXT; w.x = px; w.y = py; w.size = size; w.col1 = color;
+                w.s = s == null ? "" : s; w.align = align; w.bold = bold;
+                ws.add(w);
+            }
+            void rectW(float px, float py, float pw, float ph, float r, int fill) {
+                Wd w = new Wd();
+                w.kind = W_RECT; w.x = px; w.y = py; w.w = pw; w.h = ph; w.r = r; w.col1 = fill;
+                ws.add(w);
+            }
+            void circleW(float cx, float cy, float r, int fill, int border, float bw) {
+                Wd w = new Wd();
+                w.kind = W_CIRCLE; w.x = cx; w.y = cy; w.r = r; w.col1 = fill; w.col2 = border; w.width = bw;
+                ws.add(w);
+            }
+            void btn3dW(float px, float py, float pw, float ph, float r, int face, int edge, float depth) {
+                Wd w = new Wd();
+                w.kind = W_BTN; w.x = px; w.y = py; w.w = pw; w.h = ph; w.r = r;
+                w.col1 = face; w.col2 = edge; w.depth = depth;
+                ws.add(w);
+            }
+            void lineW(float x1, float y1, float x2, float y2, int color, float width) {
+                Wd w = new Wd();
+                w.kind = W_LINE; w.x = x1; w.y = y1; w.w = x2 - x1; w.h = y2 - y1; w.col1 = color; w.width = width;
+                ws.add(w);
+            }
+            void iconW(int kind, float cx, float cy, float size, int color, float width) {
+                Wd w = new Wd();
+                w.kind = W_ICON; w.icon = kind; w.x = cx; w.y = cy; w.size = size; w.col1 = color; w.width = width;
+                ws.add(w);
+            }
+            void chevW(float cx, float cy, float size, int color, float width, int dir) {
+                Wd w = new Wd();
+                w.kind = W_CHEV; w.x = cx; w.y = cy; w.size = size; w.col1 = color; w.width = width; w.dir = dir;
+                ws.add(w);
+            }
+            void xiconW(float cx, float cy, float size, int color, float width) {
+                Wd w = new Wd();
+                w.kind = W_XICON; w.x = cx; w.y = cy; w.size = size; w.col1 = color; w.width = width;
+                ws.add(w);
+            }
+            void gradW(float cx, float cy, float r, int c1, int c2, int ring, float ringW) {
+                Wd w = new Wd();
+                w.kind = W_GRAD; w.x = cx; w.y = cy; w.r = r; w.col1 = c1; w.col2 = c2; w.col3 = ring; w.width = ringW;
+                ws.add(w);
+            }
+            void switchW(float px, float py, float pw, float ph, boolean on, int accent, int panel, int text) {
+                Wd w = new Wd();
+                w.kind = W_SWITCH; w.x = px; w.y = py; w.w = pw; w.h = ph; w.on = on;
+                w.col1 = accent; w.col2 = panel; w.col3 = text;
+                ws.add(w);
+            }
+            void sliderW(float px, float py, float pw, float ph, float ratio, int accent, int panel) {
+                Wd w = new Wd();
+                w.kind = W_SLIDER; w.x = px; w.y = py; w.w = pw; w.h = ph; w.ratio = ratio;
+                w.col1 = accent; w.col2 = panel;
+                ws.add(w);
+            }
+            void checkW(float cx, float cy, float size, int color) {
+                Wd w = new Wd();
+                w.kind = W_CHECK; w.x = cx; w.y = cy; w.size = size; w.col1 = color;
+                ws.add(w);
+            }
+            void hot(float px, float py, float pw, float ph, int action, int arg) {
+                Hot h = new Hot();
+                h.kind = 0; h.x = px; h.y = py; h.w = pw; h.h = ph; h.action = action; h.arg = arg;
+                hits.add(h);
+            }
+            void hotClick(float px, float py, float pw, float ph, int action, int arg, String sarg) {
+                Hot h = new Hot();
+                h.kind = 0; h.x = px; h.y = py; h.w = pw; h.h = ph; h.action = action; h.arg = arg; h.sarg = sarg;
+                hits.add(h);
+            }
+
+            int cardStart() { return ws.size(); }
+            void cardEnd(int start, float top) {
+                float h = y - top;
+                if (h <= 0f) return;
+                Wd w = new Wd();
+                w.kind = W_RECT; w.x = x; w.y = top; w.w = cw; w.h = h; w.r = dp(16f); w.col1 = surface();
+                ws.add(Math.min(start, ws.size()), w);
+            }
+
+            void section(String title) {
+                y += dp(16f);
+                float size = dp(12.5f);
+                float cy = y + size * 0.45f + dp(1f);
+                float dotR = dp(3f);
+                if (rtl) {
+                    circleW(x + cw - dp(4f), cy, dotR, themeCacheAccent, 0, 0f);
+                    textAt(x + cw - dp(15f), cy + size * 0.36f, size, labelText(), title, AL_R, true);
+                } else {
+                    circleW(x + dp(4f), cy, dotR, themeCacheAccent, 0, 0f);
+                    textAt(x + dp(15f), cy + size * 0.36f, size, labelText(), title, AL_L, true);
+                }
+                y += size + dp(11f);
+            }
+
+            void hint(String s) {
+                float size = dp(11.5f);
+                float maxw = cw - dp(6f);
+                int color = quietText();
+                ArrayList<String> lines = wrapText(s, size, rtl, lang == 2, maxw);
+                for (int i = 0; i < lines.size(); i++) {
+                    float base = y + size * 0.92f;
+                    if (rtl) textAt(x + cw - dp(3f), base, size, color, lines.get(i), AL_R, false);
+                    else textAt(x + dp(3f), base, size, color, lines.get(i), AL_L, false);
+                    y += size * 1.55f;
+                }
+                y += dp(8f);
+            }
+
+            void navRow(String label, String value, int action, int arg, boolean chevron, int lead, int iconKind) {
+                float h = dp(54f);
+                float depth = dp(2.5f);
+                float top = y;
+                float fx = x + dp(6f), fy = top + dp(4f), fw = cw - dp(12f), fh = h - dp(8f) - depth;
+                btn3dW(fx, fy, fw, fh, dp(13f), neutralFace(), neutralEdge(), depth);
+                float left = fx + dp(14f);
+                float right = fx + fw - dp(14f);
+                float cy = fy + fh / 2f;
+                float size = dp(15f);
+                float base = cy + size * 0.35f;
+                int labelColor = labelText();
+                int valueColor = themeCacheAccent;
+                float chevW = chevron ? dp(16f) : 0f;
+                float chevHalf = dp(4.5f);
+                int chevCol = blend(themeCacheText, themeCacheBg, 0.45f);
+                float chevWidth = dp(2f);
+                float leadW = lead != LEAD_NONE ? dp(26f) : 0f;
+                if (lead != LEAD_NONE) {
+                    float lcx = rtl ? right - dp(9f) : left + dp(9f);
+                    if (lead == LEAD_BADGE) {
+                        float r = dp(10f);
+                        circleW(lcx, cy, r, 0xFFFFC21A, blend(0xFFFFC21A, 0xFF000000, 0.28f), dp(1.2f));
+                        float es = dp(13.5f);
+                        textAt(lcx, cy + es * 0.36f, es, 0xFF1B1200, "!", AL_C, true);
+                    } else if (lead == LEAD_SPINNER) {
+                        spinner = true; spinX = lcx; spinY = cy; spinR = dp(9.5f);
+                    } else {
+                        iconW(iconKind, lcx, cy, dp(17f), labelColor, dp(1.9f));
+                    }
+                }
+                if (rtl) {
+                    textAt(right - leadW, base, size, labelColor, label, AL_R, false);
+                    if (chevron) chevW(left + chevHalf, cy, dp(7.5f), chevCol, chevWidth, -1);
+                    textAt(left + chevW, base, dp(14f), valueColor, value, AL_L, false);
+                } else {
+                    textAt(left + leadW, base, size, labelColor, label, AL_L, false);
+                    if (chevron) chevW(right - chevHalf, cy, dp(7.5f), chevCol, chevWidth, 1);
+                    textAt(right - chevW, base, dp(14f), valueColor, value, AL_R, false);
+                }
+                hot(x, top, cw, h, action, arg);
+                y += h;
+            }
+
+            void infoRow(String label, String value, boolean first) {
+                float h = dp(50f);
+                float top = y;
+                float left = x + dp(16f), right = x + cw - dp(16f);
+                if (!first) lineW(left, top, right, top, dividerColor(), 1.5f);
+                float size = dp(15f);
+                float base = top + h / 2f + size * 0.35f;
+                if (rtl) {
+                    textAt(right, base, size, labelText(), label, AL_R, false);
+                    textAt(left, base, dp(14f), quietText(), value, AL_L, false);
+                } else {
+                    textAt(left, base, size, labelText(), label, AL_L, false);
+                    textAt(right, base, dp(14f), quietText(), value, AL_R, false);
+                }
+                y += h;
+            }
+
+            void toggleRow(String label, boolean on, int action, int arg) {
+                float h = dp(54f);
+                float depth = dp(2.5f);
+                float top = y;
+                float fx = x + dp(6f), fy = top + dp(4f), fw = cw - dp(12f), fh = h - dp(8f) - depth;
+                btn3dW(fx, fy, fw, fh, dp(13f), neutralFace(), neutralEdge(), depth);
+                float left = fx + dp(14f), right = fx + fw - dp(14f);
+                float cy = fy + fh / 2f;
+                float size = dp(15f);
+                float base = cy + size * 0.35f;
+                float sw = dp(50f), sh = dp(29f);
+                float sy = cy - sh / 2f;
+                float sx = rtl ? left : right - sw;
+                if (rtl) textAt(right, base, size, labelText(), label, AL_R, false);
+                else textAt(left, base, size, labelText(), label, AL_L, false);
+                switchW(sx, sy, sw, sh, on, themeCacheAccent, themeCachePanel, themeCacheText);
+                hot(x, top, cw, h, action, arg);
+                y += h;
+            }
+
+            void choiceRow(String label, String[] opts, int[] acts, int[] args, boolean[] sel, boolean first) {
+                float h = dp(66f);
+                float depth = dp(4f);
+                float top = y;
+                float left = x + dp(16f), right = x + cw - dp(16f);
+                if (!first) lineW(left, top, right, top, dividerColor(), 1.5f);
+                float size = dp(15f);
+                float base = top + h / 2f + size * 0.35f;
+                int labelColor = labelText();
+                if (rtl) textAt(right, base, size, labelColor, label, AL_R, false);
+                else textAt(left, base, size, labelColor, label, AL_L, false);
+                float osize = dp(12f);
+                float pillH = dp(32f);
+                float pad = dp(10f);
+                float gap = dp(6f);
+                int n = opts.length;
+                float[] widths = new float[n];
+                float total = 0f;
+                for (int i = 0; i < n; i++) {
+                    widths[i] = txtW(opts[i], osize, sel[i]) + pad * 2f;
+                    total += widths[i];
+                }
+                total += gap * Math.max(0, n - 1);
+                if (total > right - left) { y += h; return; }
+                float py = top + (h - pillH - depth) / 2f;
+                float baseY = py + pillH / 2f + osize * 0.35f;
+                float rad = pillH / 2f;
+                if (rtl) {
+                    float cur = left + total;
+                    for (int i = 0; i < n; i++) {
+                        float w = widths[i];
+                        float px = cur - w;
+                        cur -= w + gap;
+                        drawPill(px, py, w, pillH, rad, depth, opts[i], osize, baseY, sel[i], labelColor);
+                        Hot hot = new Hot();
+                        hot.kind = 0; hot.x = px; hot.y = top; hot.w = w; hot.h = h;
+                        hot.action = acts[i]; hot.arg = args[i];
+                        hits.add(hot);
+                    }
+                } else {
+                    float cur = right - total;
+                    for (int i = 0; i < n; i++) {
+                        float w = widths[i];
+                        float px = cur;
+                        cur += w + gap;
+                        drawPill(px, py, w, pillH, rad, depth, opts[i], osize, baseY, sel[i], labelColor);
+                        Hot hot = new Hot();
+                        hot.kind = 0; hot.x = px; hot.y = top; hot.w = w; hot.h = h;
+                        hot.action = acts[i]; hot.arg = args[i];
+                        hits.add(hot);
+                    }
+                }
+                y += h;
+            }
+
+            void drawPill(float px, float py, float w, float pillH, float rad, float depth,
+                          String s, float osize, float baseY, boolean on, int labelColor) {
+                if (on) {
+                    btn3dW(px, py, w, pillH, rad, accentFace(), accentEdge(), depth);
+                    textAt(px + w / 2f, baseY, osize, onAccent(), s, AL_C, true);
+                } else {
+                    btn3dW(px, py, w, pillH, rad, neutralFace(), neutralEdge(), depth);
+                    textAt(px + w / 2f, baseY, osize, labelColor, s, AL_C, false);
+                }
+            }
+
+            void sliderRow(String label, int field, String suffix, boolean first) {
+                float h = dp(78f);
+                float top = y;
+                float left = x + dp(16f), right = x + cw - dp(16f);
+                if (!first) lineW(left, top, right, top, dividerColor(), 1.5f);
+                int[] spec = sliderSpec(field);
+                int min = spec[0], max = spec[1], step = spec[2];
+                int value = Math.max(min, Math.min(max, sliderValue(field)));
+                float ratio = (float) (value - min) / (float) Math.max(1, max - min);
+                float size = dp(15f);
+                float base = top + dp(28f);
+                int labelColor = labelText();
+                String suf = suffix;
+                if (suffix.equals(" ms")) suf = T.msSuffix(lang);
+                else if (suffix.equals(" min")) suf = T.minSuffix(lang);
+                String valueStr = value + suf;
+                float vsize = dp(13.5f);
+                if (rtl) {
+                    textAt(right, base, size, labelColor, label, AL_R, false);
+                    textAt(left, base, vsize, themeCacheAccent, valueStr, AL_L, true);
+                } else {
+                    textAt(left, base, size, labelColor, label, AL_L, false);
+                    textAt(right, base, vsize, themeCacheAccent, valueStr, AL_R, true);
+                }
+                float tx = left, ty = top + dp(46f), tw = right - left, th = dp(4f);
+                sliderW(tx, ty, tw, th, ratio, themeCacheAccent, themeCachePanel);
+                Hot hot = new Hot();
+                hot.kind = 1; hot.x = left - dp(10f); hot.y = top + dp(8f);
+                hot.w = right - left + dp(20f); hot.h = h - dp(10f);
+                hot.field = field; hot.tx = tx; hot.ty = ty; hot.tw = tw; hot.th = th;
+                hot.action = 0; hot.arg = 0;
+                hits.add(hot);
+                y += h;
+            }
+            void themeRows() {
+                int start = cardStart();
+                float top = y;
+                float rowH = dp(52f);
+                int accent = themeCacheAccent;
+                int textCol = themeCacheText;
+                int panel = themeCachePanel;
+                for (int i = 0; i < 8; i++) {
+                    boolean on = themeIndex == i;
+                    float ty = y;
+                    float left = x + dp(10f);
+                    float right = x + cw - dp(10f);
+                    if (i > 0) lineW(left + dp(6f), ty, right - dp(6f), ty, dividerColor(), 1.5f);
+                    if (on) {
+                        float hlR = dp(12f);
+                        rectW(left, ty + dp(3f), right - left, rowH - dp(6f), hlR, blend(accent, panel, 0.88f));
+                    }
+                    float r = dp(13f);
+                    float cx = rtl ? right - dp(10f) - r : left + dp(10f) + r;
+                    float cy = ty + rowH / 2f;
+                    String name = themeName(i);
+                    float nameSize = dp(14.5f);
+                    gradW(cx, cy, r,
+                            blend(THEME_BG[i], THEME_ACCENT[i], 0.18f), THEME_ACCENT[i],
+                            blend(THEME_ACCENT[i], 0xFFFFFFFF, 0.35f), dp(3f));
+                    int dotCol = lightSurface(THEME_BG[i]) ? THEME_BG[i] : 0xFFFFFFFF;
+                    circleW(cx, cy, r * 0.30f, dotCol, 0, 0f);
+                    int color = blend(textCol, themeCacheBg, on ? 0f : 0.12f);
+                    if (rtl) {
+                        textAt(cx - r - dp(12f), cy + nameSize * 0.35f, nameSize, color, name, AL_R, on);
+                        if (on) checkW(left + dp(18f), cy, dp(16f), accent);
+                    } else {
+                        textAt(cx + r + dp(12f), cy + nameSize * 0.35f, nameSize, color, name, AL_L, on);
+                        if (on) checkW(right - dp(18f), cy, dp(16f), accent);
+                    }
+                    hot(x, ty, cw, rowH, A_THEME, i);
+                    y += rowH;
+                }
+                cardEnd(start, top);
+            }
+
+            void presetGrid() {
+                int start = cardStart();
+                float top = y;
+                float pad = dp(12f);
+                float gap = dp(12f);
+                float depth = dp(4f);
+                float cellW = (cw - 2f * pad - gap) / 2f;
+                float cellH = dp(42f);
+                String[] labels = {
+                        t("Default", "افتراضي"), t("FPS", "FPS"), t("Racing", "سباق"),
+                        t("Casual", "عادي"), t("Fighting", "قتال"), t("Retro", "ريترو"),
+                        t("MOBA", "موبا"), t("Platformer", "منصات")
+                };
+                int rows = (labels.length + 1) / 2;
+                float size = dp(14f);
+                float rad = cellH / 2f;
+                for (int i = 0; i < labels.length; i++) {
+                    int row = i / 2, col = i % 2;
+                    float px = x + pad + col * (cellW + gap);
+                    float py = top + pad + row * (cellH + depth + gap);
+                    btn3dW(px, py, cellW, cellH, rad, neutralFace(), neutralEdge(), depth);
+                    textAt(px + cellW / 2f, py + cellH / 2f + size * 0.35f, size, labelText(), labels[i], AL_C, true);
+                    Hot h = new Hot();
+                    h.kind = 0; h.x = px - dp(2f); h.y = py - dp(2f);
+                    h.w = cellW + dp(4f); h.h = cellH + depth + dp(4f);
+                    h.action = A_PRESET; h.arg = i;
+                    hits.add(h);
+                }
+                y = top + pad + rows * (cellH + depth + gap) - gap + pad;
+                cardEnd(start, top);
+            }
+
+            void profileRows() {
+                int start = cardStart();
+                float top = y;
+                float pad = dp(12f);
+                float gap = dp(8f);
+                float depth = dp(4f);
+                float rowH = dp(52f);
+                float pillH = dp(34f);
+                float pillPad = dp(13f);
+                float size = dp(14f);
+                float osize = dp(12.5f);
+                String saveLbl = t("Save", "حفظ");
+                String loadLbl = t("Load", "تحميل");
+                String delLbl = t("Del", "حذف");
+                float sw = txtW(saveLbl, osize, true) + pillPad * 2f;
+                float lw = txtW(loadLbl, osize, true) + pillPad * 2f;
+                float dw = txtW(delLbl, osize, true) + pillPad * 2f;
+                float left = x + pad, right = x + cw - pad;
+                for (int i = 0; i < 5; i++) {
+                    float py0 = top + pad + i * (rowH + gap);
+                    if (i > 0) lineW(left, py0 - gap / 2f, right, py0 - gap / 2f, dividerColor(), 1.5f);
+                    float base = py0 + rowH / 2f + size * 0.35f;
+                    String lbl = profileLabel(i);
+                    float maxLblW = (right - left) - sw - lw - dw - gap * 3f - dp(10f);
+                    lbl = fitLabel(lbl, size, maxLblW);
+                    float saveX, loadX, delX;
+                    if (rtl) {
+                        saveX = left; loadX = left + sw + gap; delX = left + sw + gap + lw + gap;
+                        textAt(right, base, size, labelText(), lbl, AL_R, false);
+                    } else {
+                        saveX = right - sw;
+                        loadX = right - sw - gap - lw;
+                        delX = right - sw - gap - lw - gap - dw;
+                        textAt(left, base, size, labelText(), lbl, AL_L, false);
+                    }
+                    float py = py0 + (rowH - pillH - depth) / 2f;
+                    float baseY = py + pillH / 2f + osize * 0.35f;
+                    float rad = pillH / 2f;
+                    btn3dW(saveX, py, sw, pillH, rad, accentFace(), accentEdge(), depth);
+                    textAt(saveX + sw / 2f, baseY, osize, onAccent(), saveLbl, AL_C, true);
+                    btn3dW(loadX, py, lw, pillH, rad, neutralFace(), neutralEdge(), depth);
+                    textAt(loadX + lw / 2f, baseY, osize, labelText(), loadLbl, AL_C, true);
+                    btn3dW(delX, py, dw, pillH, rad, neutralFace(), neutralEdge(), depth);
+                    textAt(delX + dw / 2f, baseY, osize, labelText(), delLbl, AL_C, true);
+                    hot(saveX, py0, sw, rowH, A_SAVE_PROFILE, i);
+                    hot(loadX, py0, lw, rowH, A_LOAD_PROFILE, i);
+                    hot(delX, py0, dw, rowH, A_DELETE_PROFILE, i);
+                    float lblX = rtl ? right - sw - lw - dw - gap * 3f - dp(10f) : left;
+                    hot(lblX, py0, Math.max(dp(20f), maxLblW), rowH, A_RENAME_PROFILE, i);
+                }
+                y = top + pad + 5f * rowH + 4f * gap + pad;
+                cardEnd(start, top);
+            }
+
+            void languageGrid() {
+                int start = cardStart();
+                float top = y;
+                float pad = dp(12f);
+                float gap = dp(8f);
+                int cols = 3;
+                float cellW = (cw - 2f * pad - gap * (cols - 1f)) / cols;
+                float cellH = dp(42f);
+                float depth = dp(3f);
+                float faceH = cellH - depth;
+                int rows = (T.LANG_NAMES.length + cols - 1) / cols;
+                float size = dp(13.5f);
+                float rad = faceH / 2f;
+                int cur = Strings.lang;
+                for (int i = 0; i < T.LANG_NAMES.length; i++) {
+                    int row = i / cols;
+                    int col = rtl ? cols - 1 - (i % cols) : i % cols;
+                    float px = x + pad + col * (cellW + gap);
+                    float py = top + pad + row * (cellH + gap);
+                    boolean on = i == cur;
+                    if (on) btn3dW(px, py, cellW, faceH, rad, accentFace(), accentEdge(), depth);
+                    else btn3dW(px, py, cellW, faceH, rad, neutralFace(), neutralEdge(), depth);
+                    int color = on ? onAccent() : labelText();
+                    textAt(px + cellW / 2f, py + faceH / 2f + size * 0.35f, size, color,
+                            T.LANG_NAMES[i], AL_C, on);
+                    Hot h = new Hot();
+                    h.kind = 0; h.x = px - dp(2f); h.y = py - dp(2f);
+                    h.w = cellW + dp(4f); h.h = cellH + dp(4f);
+                    h.action = A_LANGUAGE; h.arg = i;
+                    hits.add(h);
+                }
+                y = top + pad + rows * (cellH + gap) - gap + pad;
+                cardEnd(start, top);
+            }
+
+            void actionButton(String label, int action, int arg, boolean primary) {
+                actionButtonIcon(label, action, arg, primary, -1, false);
+            }
+
+            void actionButtonIcon(String label, int action, int arg, boolean primary, int iconKind, boolean badge) {
+                float h = dp(50f);
+                float depth = dp(5f);
+                float rx = x, ry = y + dp(2f), rw = cw, rh = h;
+                float rad = h / 2f;
+                if (primary) btn3dW(rx, ry, rw, rh, rad, accentFace(), accentEdge(), depth);
+                else btn3dW(rx, ry, rw, rh, rad, neutralFace(), neutralEdge(), depth);
+                int color = primary ? onAccent() : labelText();
+                float size = primary ? dp(15f) : dp(14.5f);
+                float cy = ry + h / 2f;
+                if (iconKind >= 0) {
+                    float iw = dp(18f), gap = dp(9f);
+                    float tw = txtW(label, size, true);
+                    float total = iw + gap + tw;
+                    float start = rx + (rw - total) / 2f;
+                    iconW(iconKind, start + iw / 2f, cy, iw, color, dp(1.9f));
+                    textAt(start + iw + gap, cy + size * 0.35f, size, color, label, AL_L, true);
+                } else {
+                    textAt(rx + rw / 2f, cy + size * 0.35f, size, color, label, AL_C, true);
+                }
+                if (badge) {
+                    float cx = rtl ? rx + dp(22f) : rx + rw - dp(22f);
+                    circleW(cx, cy, dp(10.5f), 0xFFFFC21A, blend(0xFFFFC21A, 0xFF000000, 0.28f), dp(1.2f));
+                    float es = dp(14f);
+                    textAt(cx, cy + es * 0.36f, es, 0xFF1B1200, "!", AL_C, true);
+                }
+                Hot hot = new Hot();
+                hot.kind = 0; hot.x = rx - dp(2f); hot.y = ry - dp(2f);
+                hot.w = rw + dp(4f); hot.h = h + depth + dp(4f);
+                hot.action = action; hot.arg = arg;
+                hits.add(hot);
+                y += h + depth + dp(14f);
+            }
+        }
+        private boolean isRtlLang() { return Strings.lang == 0; }
+
+        private boolean lightSurface(int c) { return lum(c) > 145.0; }
+
+        private ArrayList<String> wrapText(String s, float size, boolean rtl, boolean zh, float maxw) {
+            ArrayList<String> lines = new ArrayList<>();
+            if (s == null) return lines;
+            if (zh) {
+                StringBuilder cur = new StringBuilder();
+                for (int i = 0; i < s.length(); i++) {
+                    char ch = s.charAt(i);
+                    String trial = cur.toString() + ch;
+                    if (cur.length() > 0 && txtW(trial, size, false) > maxw) {
+                        if ("，。、；：！？）】》”’".indexOf(ch) >= 0) {
+                            cur.append(ch);
+                            lines.add(cur.toString());
+                            cur.setLength(0);
+                        } else {
+                            lines.add(cur.toString());
+                            cur.setLength(0);
+                            cur.append(ch);
+                        }
+                    } else {
+                        cur.append(ch);
+                    }
+                }
+                if (cur.length() > 0) lines.add(cur.toString());
+                return lines;
+            }
+            String[] words = s.trim().split("\\s+");
+            StringBuilder cur = new StringBuilder();
+            for (int i = 0; i < words.length; i++) {
+                String word = words[i];
+                if (word.length() == 0) continue;
+                String trial = cur.length() == 0 ? word : cur.toString() + " " + word;
+                if (cur.length() > 0 && txtW(trial, size, false) > maxw) {
+                    lines.add(cur.toString());
+                    cur.setLength(0);
+                    cur.append(word);
+                } else {
+                    cur.setLength(0);
+                    cur.append(trial);
+                }
+            }
+            if (cur.length() > 0) lines.add(cur.toString());
+            return lines;
+        }
+
+        private String fitLabel(String s, float size, float maxw) {
+            if (s == null) s = "";
+            if (maxw <= 0f || txtW(s, size, false) <= maxw) return s;
+            String ell = "…";
+            String t = s;
+            while (t.length() > 1) {
+                t = t.substring(0, t.length() - 1);
+                String trial = t.trim() + ell;
+                if (txtW(trial, size, false) <= maxw) return trial;
+            }
+            return ell;
+        }
+
+        /* ---- menu content (port of Rust build_menu) ----------------------- */
+        private void buildMenu(B b) {
+            float headerH = b.dp(46f);
+            float top = b.y;
+            float titleSize = b.dp(23f);
+            float closeD = b.dp(42f);
+            float closeDepth = b.dp(3f);
+            float closeCx = b.rtl ? b.x + closeD / 2f : b.x + b.cw - closeD / 2f;
+            float closeCy = top + headerH / 2f;
+            if (b.rtl) b.textAt(b.x + b.cw, closeCy + titleSize * 0.35f, titleSize, themeCacheText,
+                    b.t("MENU", "القائمة"), AL_R, true);
+            else b.textAt(b.x, closeCy + titleSize * 0.35f, titleSize, themeCacheText,
+                    b.t("MENU", "القائمة"), AL_L, true);
+            float crx = closeCx - closeD / 2f, cry = closeCy - closeD / 2f;
+            b.btn3dW(crx, cry, closeD, closeD, closeD / 2f, neutralFace(), neutralEdge(), closeDepth);
+            b.xiconW(closeCx, closeCy, closeD * 0.34f, labelText(), b.dp(2.4f));
+            Hot ch = new Hot();
+            ch.kind = 0; ch.action = A_CLOSE_MENU;
+            ch.x = crx - b.dp(3f); ch.y = cry - b.dp(3f);
+            ch.w = closeD + b.dp(6f); ch.h = closeD + closeDepth + b.dp(6f);
+            b.hits.add(ch);
+            b.y += headerH + b.dp(12f);
+
+            int cstate = connState();
+            String hname = connectedHostName();
+            int start = b.cardStart();
+            float cardTop = b.y;
+            float pad = b.dp(14f);
+            float left = b.x + pad, right = b.x + b.cw - pad;
+            float statusSize = b.dp(13.5f);
+            float dotR = b.dp(4f);
+            float row1Cy = cardTop + b.dp(16f) + pad;
+            String statusText;
+            int dotColor;
+            switch (cstate) {
+                case 4: statusText = b.t("Connected - gamepad ready", "متصل - اليد جاهزة"); dotColor = 0xFF34D399; break;
+                case 3: statusText = b.t("Ready - pair from the PC", "جاهز - اقترن من الكمبيوتر"); dotColor = themeCacheAccent; break;
+                case 0: case 1: case 2:
+                    statusText = b.t("Starting Bluetooth...", "جارٍ تشغيل البلوتوث..."); dotColor = themeCacheAccent; break;
+                case 5: statusText = b.t("Disconnected - reconnecting", "انقطع الاتصال - جارٍ إعادة المحاولة"); dotColor = 0xFFFFB020; break;
+                case 6: statusText = b.t("Bluetooth is off", "البلوتوث مغلق"); dotColor = 0xFFFFB020; break;
+                case 7: statusText = b.t("Allow Nearby devices permission", "اسمح بإذن الأجهزة القريبة"); dotColor = 0xFFFFB020; break;
+                case 8: statusText = b.t("No Bluetooth on this phone", "لا يوجد بلوتوث في هذا الهاتف"); dotColor = 0xFFFF5C6C; break;
+                default: statusText = b.t("Bluetooth error - retrying", "خطأ في البلوتوث - إعادة المحاولة"); dotColor = 0xFFFF5C6C; break;
+            }
+            if (b.rtl) {
+                b.circleW(right - dotR, row1Cy, dotR, dotColor, 0, 0f);
+                b.textAt(right - dotR * 2f - b.dp(8f), row1Cy + statusSize * 0.35f, statusSize,
+                        labelText(), statusText, AL_R, true);
+            } else {
+                b.circleW(left + dotR, row1Cy, dotR, dotColor, 0, 0f);
+                b.textAt(left + dotR * 2f + b.dp(8f), row1Cy + statusSize * 0.35f, statusSize,
+                        labelText(), statusText, AL_L, true);
+            }
+            float infoSize = b.dp(12f);
+            int quiet = quietText();
+            String line1;
+            if (cstate == 4) line1 = b.t("Bluetooth HID link is active", "اتصال البلوتوث نشط");
+            else if (cstate == 3) line1 = b.t("Open Bluetooth on the PC and pair", "افتح البلوتوث في الكمبيوتر واقترن");
+            else if (cstate == 7) line1 = b.t("Bluetooth permissions are needed", "أذونات البلوتوث مطلوبة");
+            else line1 = b.t("Connection is automatic after pairing", "الاتصال تلقائي بعد الاقتران");
+            ArrayList<String> lines = new ArrayList<>();
+            lines.add(line1);
+            if (cstate == 4 && hname.length() > 0) lines.add("PC: " + hname);
+            float ly = row1Cy + b.dp(24f) + infoSize;
+            for (int i = 0; i < lines.size(); i++) {
+                if (b.rtl) b.textAt(right, ly, infoSize, quiet, lines.get(i), AL_R, false);
+                else b.textAt(left, ly, infoSize, quiet, lines.get(i), AL_L, false);
+                ly += infoSize * 1.6f;
+            }
+            b.y = ly - infoSize * 1.6f + infoSize * 0.4f + pad;
+            b.cardEnd(start, cardTop);
+            b.y += b.dp(14f);
+
+            if (cstate == 7) {
+                b.actionButton(b.t("Allow Bluetooth permission", "اسمح بإذن البلوتوث"), A_GRANT_PERMISSION, 0, true);
+            }
+            boolean hasUpdate = UpdateBridge.state() == UpdateBridge.ST_AVAILABLE;
+            b.actionButtonIcon(b.t("SETTINGS", "الإعدادات"), A_OPEN_SETTINGS, 1, true, IC_SETTINGS, hasUpdate);
+            b.actionButtonIcon(b.t("PAIR A PC", "اقترن بجهاز كمبيوتر"), A_PAIRING, 0, false, IC_PAIR, false);
+            b.actionButtonIcon(b.t("PC has no Bluetooth?", "الكمبيوتر لا يوجد به بلوتوث؟"), A_OPEN_HELP, 0, false, IC_HELP, false);
+
+            ArrayList<String[]> bts = bondedList();
+            if (!bts.isEmpty()) {
+                b.section(b.t("Paired PCs", "الأجهزة المقترنة"));
+                int cstart = b.cardStart();
+                float ctop = b.y;
+                for (int i = 0; i < bts.size(); i++) {
+                    String addr = bts.get(i)[0];
+                    String name = bts.get(i)[1] == null ? "" : bts.get(i)[1].trim();
+                    String shown = name.length() == 0 ? addr : name;
+                    float maxw = b.cw - b.dp(130f);
+                    String lbl = fitLabel(shown, b.dp(14f), Math.max(b.dp(60f), maxw));
+                    String val = (cstate == 4 && hname.equals(name)) ? b.t("Connected", "متصل")
+                            : b.t("Connect", "اتصال");
+                    b.navRow(lbl, val, A_CONNECT_BT, 0, false, LEAD_NONE, 0);
+                    b.hits.get(b.hits.size() - 1).sarg = addr;
+                }
+                b.cardEnd(cstart, ctop);
+                b.y += b.dp(10f);
+            }
+            b.y += b.dp(14f);
+            float footSize = b.dp(11f);
+            b.textAt(b.x + b.cw / 2f, b.y + footSize, footSize,
+                    blend(themeCacheText, themeCacheBg, 0.50f), "Controlatron 9.20-Java", AL_C, false);
+            b.y += footSize * 2f + b.dp(6f);
+        }
+
+        /* ---- settings content (port of Rust build_settings) --------------- */
+        private void buildSettings(B b, int tab) {
+            if (tab == 0) {
+                b.section(b.t("Game presets", "إعدادات اللعب الجاهزة"));
+                b.presetGrid();
+                b.y += b.dp(6f);
+                b.section(b.t("Size", "الحجم"));
+                int start = b.cardStart();
+                float top = b.y;
+                b.sliderRow(b.t("Pad scale", "حجم اللوحة"), SF_UI, "%", true);
+                b.sliderRow(b.t("Stick size", "حجم العصا"), SF_STICK_SCALE, "%", false);
+                b.sliderRow(b.t("Button size", "حجم الأزرار"), SF_BUTTON, "%", false);
+                b.sliderRow(b.t("Menu button size", "حجم زر القائمة"), SF_MENU, "%", false);
+                b.cardEnd(start, top);
+                b.y += b.dp(6f);
+                b.actionButton(b.t("Edit layout", "تعديل أماكن الأزرار"), A_OPEN_LAYOUT, 0, false);
+                b.hint(b.t("Drag a button to move it. Select a button, then use - and + to change its size.",
+                        "اسحب الزر لتحريكه. اختر زراً ثم استعمل - و + لتغيير حجمه."));
+            } else if (tab == 1) {
+                b.section(b.t("Theme", "السمة"));
+                b.themeRows();
+                b.y += b.dp(6f);
+                b.section(b.t("Stick style", "شكل العصا"));
+                int start = b.cardStart();
+                float top = b.y;
+                String autoLbl = b.t("Auto", "تلقائي");
+                int curStick = stickStyleOverride;
+                String[] stickOpts = { autoLbl, b.buttonStyleName(0), b.buttonStyleName(1), b.buttonStyleName(2) };
+                int[] stickActs = { A_STICK_STYLE, A_STICK_STYLE, A_STICK_STYLE, A_STICK_STYLE };
+                int[] stickArgs = { -1, 0, 1, 2 };
+                boolean[] stickSel = { curStick < 0, curStick == 0, curStick == 1, curStick == 2 };
+                b.choiceRow(b.t("Style", "الشكل"), stickOpts, stickActs, stickArgs, stickSel, true);
+                int bs = buttonStyle;
+                String[] faceOpts = { b.buttonStyleName(0), b.buttonStyleName(1), b.buttonStyleName(2) };
+                int[] faceActs = { A_BUTTON_STYLE, A_BUTTON_STYLE, A_BUTTON_STYLE };
+                int[] faceArgs = { 0, 1, 2 };
+                boolean[] faceSel = { bs == 0, bs == 1, bs == 2 };
+                b.choiceRow(b.t("Button style", "شكل الأزرار"), faceOpts, faceActs, faceArgs, faceSel, false);
+                b.toggleRow(b.t("3D buttons (experimental)", "أزرار ثلاثية الأبعاد (تجريبي)"), buttons3d, A_TOGGLE_3D, 0);
+                b.cardEnd(start, top);
+                if (buttons3d) {
+                    b.hint(b.t("Experimental - not finished yet. The 3D look is a preview; some shapes are still simple.",
+                            "تجريبي - غير مكتمل بعد. المظهر ثلاثي الأبعاد معاينة؛ بعض الأشكال ما زالت بسيطة."));
+                }
+            } else if (tab == 2) {
+                b.section(b.t("Stick", "العصا"));
+                int start = b.cardStart();
+                float top = b.y;
+                boolean floating = floatingStick;
+                b.choiceRow(b.t("Stick mode", "نمط العصا"),
+                        new String[] { b.t("Mobile", "متحرك"), b.t("Fixed", "ثابت") },
+                        new int[] { A_TOGGLE_FLOATING, A_TOGGLE_FLOATING },
+                        new int[] { 0, 0 },
+                        new boolean[] { floating, !floating }, true);
+                b.sliderRow(b.t("Stick travel", "مدى العصا"), SF_RANGE, "%", false);
+                b.sliderRow(b.t("Knob travel", "حركة المقبض"), SF_FREE, "%", false);
+                b.sliderRow(b.t("Deadzone", "المنطقة الميتة"), SF_DEAD, "%", false);
+                b.toggleRow(b.t("Invert X", "اعكس المحور الأفقي"), invertX, A_TOGGLE_INVERT_X, 0);
+                b.toggleRow(b.t("Invert Y", "اعكس المحور العمودي"), invertY, A_TOGGLE_INVERT_Y, 0);
+                b.cardEnd(start, top);
+                b.y += b.dp(4f);
+
+                b.section(b.t("Haptics", "الاهتزاز"));
+                start = b.cardStart();
+                top = b.y;
+                b.toggleRow(b.t("Touch haptics", "اهتزاز اللمس"), hapticsOn, A_TOGGLE_HAPTICS, 0);
+                b.sliderRow(b.t("Haptic strength", "قوة الاهتزاز"), SF_HAP_PCT, "%", false);
+                b.sliderRow(b.t("Haptic length", "مدة الاهتزاز"), SF_HAP_MS, " ms", false);
+                b.cardEnd(start, top);
+                b.y += b.dp(6f);
+                b.actionButtonIcon(b.t("Test vibration", "اختبار الاهتزاز"), A_TEST_HAPTIC, 0, false, IC_VIBRATE, false);
+
+                b.section(b.t("Buttons", "الأزرار"));
+                start = b.cardStart();
+                top = b.y;
+                b.toggleRow(b.t("Swap A/B and X/Y", "بدّل A/B و X/Y"), swapFace, A_TOGGLE_SWAP_FACE, 0);
+                b.toggleRow(b.t("Swap left and right sticks", "بدّل العصا اليسرى واليمنى"), swapSticks, A_TOGGLE_SWAP_STICKS, 0);
+                b.toggleRow(b.t("Swap L/R and ZL/ZR", "بدّل L/R و ZL/ZR"), swapTriggers, A_TOGGLE_SWAP_TRIGGERS, 0);
+                b.toggleRow(b.t("Menu button on the left", "زر القائمة على اليسار"), menuLeft, A_TOGGLE_MENU_LEFT, 0);
+                String[] turboEn = { "Turbo A", "Turbo B", "Turbo X", "Turbo Y" };
+                String[] turboAr = { "توربو A", "توربو B", "توربو X", "توربو Y" };
+                for (int bit = 0; bit < 4; bit++) {
+                    boolean on = (turboMask & (1 << bit)) != 0;
+                    b.toggleRow(b.t(turboEn[bit], turboAr[bit]), on, A_TOGGLE_TURBO, bit);
+                }
+                b.sliderRow(b.t("Turbo speed", "سرعة التوربو"), SF_TURBO, " Hz", false);
+                b.cardEnd(start, top);
+                b.y += b.dp(4f);
+
+                b.section(b.t("Performance", "الأداء"));
+                start = b.cardStart();
+                top = b.y;
+                String[] curveNames = { b.t("Linear", "خطي"), b.t("Precision", "دقيق"),
+                        b.t("Responsive", "سريع"), b.t("Turbo", "توربو") };
+                int curCurve = Math.max(0, Math.min(3, curve));
+                boolean[] curveSel = { curCurve == 0, curCurve == 1, curCurve == 2, curCurve == 3 };
+                b.choiceRow(b.t("Response curve", "منحنى الاستجابة"), curveNames,
+                        new int[] { A_CURVE, A_CURVE, A_CURVE, A_CURVE },
+                        new int[] { 0, 1, 2, 3 }, curveSel, true);
+                int curRate = Math.max(0, Math.min(2, reportRateIndex));
+                b.choiceRow(b.t("Report rate", "معدل الإرسال"),
+                        new String[] { "125 Hz", "250 Hz", "500 Hz" },
+                        new int[] { A_REPORT_RATE, A_REPORT_RATE, A_REPORT_RATE },
+                        new int[] { 0, 1, 2 },
+                        new boolean[] { curRate == 0, curRate == 1, curRate == 2 }, false);
+                b.cardEnd(start, top);
+            } else {
+                // System tab: language, update, diagnostics, startup, profiles, about, reset.
+                int cstate = connState();
+                String hname = connectedHostName();
+                b.section(b.t("Language", "اللغة"));
+                b.languageGrid();
+
+                b.section(b.t("Update", "التحديث"));
+                int start = b.cardStart();
+                float top = b.y;
+                boolean clickable = true, chevron = true, hintOn = false;
+                String updLbl, updVal;
+                int st = UpdateBridge.state();
+                int prog = UpdateBridge.progress();
+                String upVer = UpdateBridge.version();
+                String upAsset = UpdateBridge.asset();
+                String upNotes = UpdateBridge.notes();
+                if (st == UpdateBridge.ST_CHECKING) {
+                    updLbl = b.t("Checking for updates", "جارٍ التحقق من التحديثات"); updVal = "…";
+                    clickable = false; chevron = false;
+                } else if (st == UpdateBridge.ST_UP_TO_DATE) {
+                    updLbl = b.t("Check for updates", "التحقق من التحديثات"); updVal = b.t("Up to date", "محدّث");
+                } else if (st == UpdateBridge.ST_AVAILABLE) {
+                    updLbl = b.t("Update available", "يتوفر تحديث");
+                    updVal = (upAsset == null || upAsset.isEmpty()) ? upVer : (upVer + " · " + upAsset);
+                    hintOn = true;
+                } else if (st == UpdateBridge.ST_DOWNLOADING) {
+                    updLbl = b.t("Downloading update", "جارٍ تنزيل التحديث");
+                    updVal = Math.max(0, Math.min(100, prog)) + "%";
+                    clickable = false; chevron = false; hintOn = true;
+                } else if (st == UpdateBridge.ST_INSTALLING) {
+                    updLbl = b.t("Installing update", "جارٍ تثبيت التحديث"); updVal = "…";
+                    clickable = false; chevron = false; hintOn = true;
+                } else if (st == UpdateBridge.ST_FAILED) {
+                    updLbl = b.t("Update failed", "فشل التحديث"); updVal = b.t("Tap to retry", "اضغط لإعادة المحاولة");
+                } else if (st == UpdateBridge.ST_NEED_PERMISSION) {
+                    updLbl = b.t("Allow app installs", "اسمح بتثبيت التطبيقات"); updVal = b.t("Tap to open", "اضغط للفتح");
+                } else if (st == UpdateBridge.ST_NEED_OVERLAY) {
+                    updLbl = b.t("Allow display over other apps", "اسمح بالعرض فوق التطبيقات الأخرى");
+                    updVal = b.t("Tap to open", "اضغط للفتح");
+                } else if (st == UpdateBridge.ST_NEED_UNINSTALL) {
+                    updLbl = b.t("Update needs a fresh install", "التحديث يحتاج تثبيتًا جديدًا");
+                    updVal = b.t("Tap to remove old app", "اضغط لإزالة التطبيق القديم");
+                    hintOn = true;
+                } else {
+                    updLbl = b.t("Checking for updates", "جارٍ التحقق من التحديثات"); updVal = "…";
+                    clickable = false; chevron = false;
+                }
+                int updAct = clickable ? A_UPDATE_NOW : A_SET_TAB;
+                int updArg = clickable ? 0 : 3;
+                int lead = LEAD_ICON, leadIcon = IC_UPDATE;
+                if (st == UpdateBridge.ST_AVAILABLE) lead = LEAD_BADGE;
+                else if (st == UpdateBridge.ST_CHECKING || st == UpdateBridge.ST_DOWNLOADING
+                        || st == UpdateBridge.ST_INSTALLING) lead = LEAD_SPINNER;
+                b.navRow(updLbl, updVal, updAct, updArg, chevron, lead, leadIcon);
+                b.cardEnd(start, top);
+                if (hintOn) {
+                    if (st == UpdateBridge.ST_NEED_UNINSTALL) {
+                        b.hint(b.t("The new update is saved in Downloads. Android cannot install it over the old version because the signing key changed. Tap the row, confirm removal, then open Downloads and install the new APK.",
+                                "حُفظ التحديث الجديد في مجلد التنزيلات. لا يستطيع أندرويد تثبيته فوق النسخة القديمة لأن مفتاح التوقيع تغيّر. اضغط الصف، وأكّد الإزالة، ثم افتح التنزيلات وثبّت ملف APK الجديد."));
+                    } else if (st == UpdateBridge.ST_AVAILABLE) {
+                        String notes = upNotes == null ? "" : upNotes.trim();
+                        if (notes.length() > 0) {
+                            String n = notes.length() > 700 ? notes.substring(0, 700) + "…" : notes;
+                            StringBuilder flat = new StringBuilder();
+                            String[] ls = n.split("\n");
+                            for (int i = 0; i < ls.length; i++) {
+                                String l = ls[i].trim();
+                                while (l.startsWith("#")) l = l.substring(1).trim();
+                                if (l.length() == 0) continue;
+                                if (flat.length() > 0) flat.append(' ');
+                                flat.append(l);
+                            }
+                            b.hint(flat.toString());
+                        }
+                        b.hint(b.t("The app downloads the APK that matches this build: universal, arm64 or armv7.",
+                                "ينزّل التطبيق ملف APK المطابق لهذه النسخة: شامل أو arm64 أو armv7."));
+                    } else {
+                        b.hint(b.t("Android asks you to confirm the install. Controlatron reopens after the update.",
+                                "يطلب أندرويد تأكيد التثبيت. يعيد Controlatron فتحه بعد التحديث."));
+                    }
+                } else if (st == UpdateBridge.ST_NEED_OVERLAY) {
+                    b.hint(b.t("Needed so Controlatron can reopen itself after the update.",
+                            "مطلوب لكي يعيد Controlatron فتح نفسه بعد التحديث."));
+                } else if (st == UpdateBridge.ST_FAILED) {
+                    b.hint(b.t("Could not check or download the update. Check the internet connection and tap again.",
+                            "تعذّر التحقق أو تنزيل التحديث. تحقق من اتصال الإنترنت واضغط مرة أخرى."));
+                }
+
+                b.section(b.t("Diagnostics", "التشخيص"));
+                start = b.cardStart();
+                top = b.y;
+                String linkTxt;
+                switch (cstate) {
+                    case 4: linkTxt = b.t("Connected", "متصل"); break;
+                    case 3: linkTxt = b.t("Ready", "جاهز"); break;
+                    case 5: linkTxt = b.t("Reconnecting", "إعادة المحاولة"); break;
+                    case 6: linkTxt = b.t("Bluetooth off", "البلوتوث مغلق"); break;
+                    case 7: linkTxt = b.t("Permission needed", "إذن مطلوب"); break;
+                    case 0: case 1: case 2: linkTxt = b.t("Starting", "جارٍ التشغيل"); break;
+                    default: linkTxt = b.t("Bluetooth error - retrying", "خطأ في البلوتوث - إعادة المحاولة"); break;
+                }
+                b.infoRow(b.t("Link", "الاتصال"), linkTxt, true);
+                String pcVal = (cstate == 4 && hname.length() > 0) ? hname : b.t("No PC connected", "لا يوجد كمبيوتر متصل");
+                b.infoRow(b.t("PC", "الكمبيوتر"), pcVal, false);
+                long tsec = 0;
+                if (cstate == 4 && connectedAt > 0) tsec = Math.max(0L, (System.currentTimeMillis() - connectedAt) / 1000L);
+                String linkTime;
+                if (cstate == 4 && tsec > 0) {
+                    linkTime = tsec >= 3600 ? String.format("%d:%02d:%02d", tsec / 3600, (tsec % 3600) / 60, tsec % 60)
+                            : String.format("%02d:%02d", tsec / 60, tsec % 60);
+                } else linkTime = "—";
+                b.infoRow(b.t("Link time", "مدة الاتصال"), linkTime, false);
+                int latMs = (int) Math.max(0L, latencyNs / 1_000_000L);
+                b.infoRow(b.t("Latency", "زمن الاستجابة"), latMs + " ms", false);
+                b.infoRow(b.t("Mode", "الوضع"), b.t("Gamepad", "يد اللعب"), false);
+                int rateHz = reportRateIndex == 0 ? 125 : reportRateIndex == 1 ? 250 : 500;
+                b.infoRow(b.t("Report rate", "معدل الإرسال"), rateHz + " Hz", false);
+                b.infoRow(b.t("Reports sent", "التقارير المرسلة"), String.valueOf(reportsSent), false);
+                b.infoRow(b.t("Send failures", "فشل الإرسال"), String.valueOf(reportsFailed), false);
+                b.infoRow(b.t("Reconnects", "إعادة الاتصال"), String.valueOf(reconnects), false);
+                b.cardEnd(start, top);
+                b.y += b.dp(6f);
+                b.actionButton(b.t("Share diagnostics", "مشاركة التشخيص"), A_SHARE_DIAG, 0, false);
+                b.actionButton(b.t("Reset counters", "تصفير العدادات"), A_RESET_STATS, 0, false);
+
+                b.section(b.t("Startup", "بدء التشغيل"));
+                start = b.cardStart();
+                top = b.y;
+                b.toggleRow(b.t("Show splash screen", "إظهار شاشة البداية"), showSplash, A_TOGGLE_SPLASH, 0);
+                b.toggleRow(b.t("Keep screen on", "إبقاء الشاشة مضاءة"), keepScreenOn, A_TOGGLE_KEEP_ON, 0);
+                b.toggleRow(b.t("Snooze when idle", "الوضع الخفيف عند الخمول"), idleSnooze, A_TOGGLE_IDLE_SNOOZE, 0);
+                b.sliderRow(b.t("Snooze after", "الخمول بعد"), SF_IDLE, " min", false);
+                b.cardEnd(start, top);
+                b.y += b.dp(4f);
+                b.hint(b.t("Snooze stops input reports when you do not touch the pad for a while, to save battery. Tap the screen to wake.",
+                        "الوضع الخفيف يوقف إرسال تقارير الإدخال عند عدم لمس اللوحة لمدة، لتوفير البطارية. اضغط على الشاشة للإيقاظ."));
+                b.hint(b.t("Snooze also lets the screen turn off, to save battery.",
+                        "الوضع الخفيف يسمح أيضاً بإطفاء الشاشة لتوفير البطارية."));
+                b.y += b.dp(6f);
+                b.actionButton(b.t("Show tutorial again", "إظهار الشرح مرة أخرى"), A_SHOW_TUTORIAL, 0, false);
+
+                b.section(b.t("Profiles", "الملفات الشخصية"));
+                b.profileRows();
+                b.hint(b.t("A slot saved while a PC is connected remembers that PC and loads when it connects. Tap a name to rename it, or Del to remove the slot.",
+                        "الخانة التي تحفظها أثناء اتصال كمبيوتر تتذكر ذلك الكمبيوتر وتُحمَّل عند اتصاله. اضغط على الاسم لإعادة تسميته، أو حذف لإزالة الخانة."));
+
+                b.section(b.t("About", "حول التطبيق"));
+                start = b.cardStart();
+                top = b.y;
+                b.infoRow(b.t("App", "التطبيق"), "Controlatron", true);
+                b.infoRow(b.t("Developer", "المطوّر"), "Mouhamed Dhia Chemkhi", false);
+                b.infoRow(b.t("Publisher", "الناشر"), "Xoventic", false);
+                b.infoRow(b.t("Version", "الإصدار"), "9.20-Java", false);
+                b.cardEnd(start, top);
+
+                b.section(b.t("Reset", "إعادة الضبط"));
+                b.actionButton(b.t("Reset all settings", "إعادة ضبط كل الإعدادات"), A_RESET_ALL, 0, false);
+            }
+        }
+        /* ---- content cache (same keys/geometry as Rust ui.rs) -------------- */
+        private String buildKey() {
+            StringBuilder k = new StringBuilder();
+            k.append(scr).append('|').append(tab).append('|');
+            k.append(themeIndex).append('|').append(buttonStyle).append('|').append(buttons3d).append('|');
+            k.append(stickStyleOverride).append('|').append(Strings.lang).append('|');
+            k.append(floatingStick).append(',').append(stickFree).append(',').append(stickFreePct).append(',');
+            k.append(stickRangePct).append(',').append(invertX).append(',').append(invertY).append(',');
+            k.append(deadzonePct).append(',').append(curve).append(',').append(reportRateIndex).append(',');
+            k.append(hapticsOn).append(',').append(hapticPct).append(',').append(hapticMs).append(',');
+            k.append(swapFace).append(',').append(swapSticks).append(',').append(swapTriggers).append(',');
+            k.append(keepScreenOn).append(',').append(menuLeft).append(',').append(showSplash).append(',');
+            k.append(uiScalePct).append(',').append(stickScalePct).append(',').append(buttonPct).append(',');
+            k.append(menuScalePct).append(',').append(turboMask).append(',').append(turboHz).append(',');
+            k.append(idleSnooze).append(',').append(idleMinutes).append('|');
+            k.append(connState()).append('|').append(connectedHostName()).append('|');
+            k.append(reportsSent).append(',').append(reportsFailed).append(',').append(reconnects).append(',');
+            k.append((int) (latencyNs / 1_000_000L)).append(',');
+            k.append((connectedAt > 0 && host != null) ? (System.currentTimeMillis() - connectedAt) / 1000L : 0L).append('|');
+            k.append(UpdateBridge.state()).append(',').append(UpdateBridge.progress()).append(',');
+            k.append(UpdateBridge.version()).append(',').append(UpdateBridge.asset()).append(',');
+            k.append(UpdateBridge.notes()).append('|');
+            k.append((int) W).append('x').append((int) H).append('|');
+            ArrayList<String> profiles = new ArrayList<>();
+            JSONArray pa = readProfiles();
+            for (int i = 0; i < 5; i++) {
+                JSONObject o = pa.optJSONObject(i);
+                profiles.add(o == null ? "" : o.optString("name", ""));
+            }
+            k.append(profiles.toString()).append('|');
+            ArrayList<String[]> bts = bondedList();
+            for (int i = 0; i < bts.size(); i++) k.append(bts.get(i)[0]).append(':').append(bts.get(i)[1]).append(';');
+            return k.toString();
+        }
+
+        private void ensureContent() {
+            refreshThemeCache();
+            String key = buildKey();
+            if (!dirty && key.equals(cacheKey)) return;
+            cacheKey = key;
+            dirty = false;
+            B b = new B();
+            b.d = dp;
+            b.rtl = isRtlLang();
+            b.lang = Strings.lang;
+            b.spinner = false;
+            float mm = Math.min(W, H);
+            if (scr == SCR_MENU) {
+                float dw = Math.min(Math.max(W * 0.44f, 320f * dp), W * 0.50f);
+                float pad = 16f * dp;
+                cAreaX = 0f;
+                cAreaY = 12f * dp;
+                cAreaW = dw - 2f * pad;
+                cAreaH = H - cAreaY - 18f * dp;
+                b.x = 0f; b.cw = cAreaW; b.y = 0f;
+                buildMenu(b);
+                cContentH = Math.max(1f, (float) Math.ceil(b.y));
+                cScrollMax = Math.max(0f, cContentH - cAreaH);
+            } else {
+                float colW = Math.min(W, 620f * dp);
+                float colX = (W - colW) / 2f;
+                float padX = colX + 16f * dp;
+                float cw = colW - 32f * dp;
+                b.x = padX; b.cw = cw; b.y = 14f * dp;
+                // Back pill.
+                float pillH = 38f * dp, pillDepth = 3f * dp, pillFaceH = pillH - pillDepth;
+                String backTxt = T.tr(b.lang, "Back", "رجوع");
+                float backSize = 13.5f * dp, backArrow = 12f * dp;
+                float backTw = txtW(backTxt, backSize, false);
+                float backW = backTw + backArrow + 34f * dp;
+                float pillX = b.rtl ? padX + cw - backW : padX;
+                float pillY = b.y;
+                b.btn3dW(pillX, pillY, backW, pillFaceH, pillFaceH / 2f, neutralFace(), neutralEdge(), pillDepth);
+                float groupW = backArrow + backTw;
+                float groupX = pillX + (backW - groupW) / 2f;
+                float pillCy = pillY + pillFaceH / 2f;
+                float chevCx, textX;
+                if (b.rtl) { chevCx = groupX + backTw + backArrow / 2f; textX = groupX; }
+                else { chevCx = groupX + backArrow / 2f; textX = groupX + backArrow; }
+                b.chevW(chevCx, pillCy, 8f * dp, labelText(), 2f * dp, b.rtl ? 1 : -1);
+                b.textAt(textX, pillCy + backSize * 0.35f, backSize, labelText(), backTxt, AL_L, false);
+                Hot hb = new Hot();
+                hb.kind = 0; hb.action = A_GO_MENU;
+                hb.x = pillX - 4f * dp; hb.y = pillY - 4f * dp;
+                hb.w = backW + 8f * dp; hb.h = pillH + 8f * dp;
+                b.hits.add(hb);
+                // Title.
+                float titleSize = 26f * dp;
+                float titleBase = pillY + pillH + 36f * dp;
+                String titleTxt = T.tr(b.lang, "Settings", "الإعدادات");
+                if (b.rtl) b.textAt(padX + cw, titleBase, titleSize, themeCacheText, titleTxt, AL_R, true);
+                else b.textAt(padX, titleBase, titleSize, themeCacheText, titleTxt, AL_L, true);
+                // Breadcrumb.
+                float subSize = 11.5f * dp;
+                float subBase = titleBase + 22f * dp;
+                int subCol = quietText();
+                String themeName = T.themeName(b.lang, Math.min(themeIndex, 7));
+                if (b.rtl) {
+                    String[] pieces = { "Controlatron", " / السمة", " " + themeName };
+                    float px = padX + cw;
+                    for (int i = 0; i < pieces.length; i++) {
+                        float pw = txtW(pieces[i], subSize, false);
+                        b.textAt(px - pw, subBase, subSize, subCol, pieces[i], AL_L, false);
+                        px -= pw;
+                    }
+                } else {
+                    b.textAt(padX, subBase, subSize, subCol, "Controlatron  /  " + themeName, AL_L, false);
+                }
+                // Tabs.
+                float tabsY = subBase + 13f * dp;
+                float tabsH = 46f * dp;
+                b.rectW(padX, tabsY, cw, tabsH, tabsH / 2f, blend(themeCachePanel, 0xFFFFFFFF, 0.06f));
+                String[] tabLabels = {
+                        T.tr(b.lang, "Pad", "اليد"), T.tr(b.lang, "Look", "المظهر"),
+                        T.tr(b.lang, "Feel", "الإحساس"), T.tr(b.lang, "System", "النظام")
+                };
+                float slotW = cw / 4f, tabSize = 13.5f * dp, tabDepth = 2.5f * dp, tabInset = 3f * dp;
+                float tabFaceH = tabsH - 2f * tabInset - tabDepth;
+                int[] tabIcons = { IC_PAD, IC_LOOK, IC_FEEL, IC_SYSTEM };
+                for (int i = 0; i < 4; i++) {
+                    int slot = b.rtl ? 3 - i : i;
+                    float sx = padX + slot * slotW;
+                    boolean on = tab == i;
+                    float fx = sx + tabInset, fy = tabsY + tabInset, fw = slotW - 2f * tabInset;
+                    if (on) {
+                        b.btn3dW(fx, fy, fw, tabFaceH, tabFaceH / 2f, accentFace(), accentEdge(), tabDepth);
+                    } else {
+                        b.btn3dW(fx, fy, fw, tabFaceH, tabFaceH / 2f, idleTabFace(), idleTabEdge(), tabDepth * 0.6f);
+                    }
+                    int color = on ? onAccent() : labelText();
+                    float faceCy = tabsY + tabInset + tabFaceH / 2f;
+                    float baseY = faceCy + tabSize * 0.35f;
+                    float isz = 14f * dp, igap = 6f * dp;
+                    float tw = txtW(tabLabels[i], tabSize, on);
+                    float stx = sx + (slotW - (isz + igap + tw)) / 2f;
+                    b.iconW(tabIcons[i], stx + isz / 2f, faceCy, isz, color, 1.7f * dp);
+                    b.textAt(stx + isz + igap, baseY, tabSize, color, tabLabels[i], AL_L, on);
+                    Hot ht = new Hot();
+                    ht.kind = 0; ht.x = sx; ht.y = tabsY; ht.w = slotW; ht.h = tabsH;
+                    ht.action = A_SET_TAB; ht.arg = i;
+                    b.hits.add(ht);
+                }
+                b.y = tabsY + tabsH + 12f * dp;
+                buildSettings(b, tab);
+                cContentH = Math.max(1f, (float) Math.ceil(b.y + 18f * dp));
+                cScrollMax = Math.max(0f, cContentH - H);
+                cAreaX = 0f; cAreaY = 0f; cAreaW = W; cAreaH = H;
+            }
+            cws = b.ws;
+            chits = b.hits;
+            cSpinner = b.spinner;
+            cSpinX = b.spinX;
+            cSpinY = b.spinY;
+            cSpinR = b.spinR;
+            cbtns = collectBtns(cws);
+            cHitBtns = collectHitBtns(cbtns, chits);
+        }
+
+        private ArrayList<BtnFace> collectBtns(ArrayList<Wd> ws) {
+            ArrayList<BtnFace> out = new ArrayList<>();
+            for (int i = 0; i < ws.size(); i++) {
+                Wd w = ws.get(i);
+                if (w.kind != W_BTN) continue;
+                BtnFace bf = new BtnFace();
+                bf.x = w.x; bf.y = w.y; bf.w = w.w; bf.h = w.h;
+                bf.radius = w.r; bf.face = w.col1; bf.edge = w.col2; bf.depth = w.depth;
+                for (int j = i + 1; j < ws.size(); j++) {
+                    Wd w2 = ws.get(j);
+                    if (w2.kind == W_BTN || w2.kind == W_RECT || w2.kind == W_LINE || w2.kind == W_SLIDER) break;
+                    boolean in = false;
+                    if (w2.kind == W_SWITCH) {
+                        float cx = w2.x + w2.w / 2f, cy = w2.y + w2.h / 2f;
+                        in = cx >= w.x && cx <= w.x + w.w && cy >= w.y && cy <= w.y + w.h + bf.depth;
+                    } else if (w2.kind == W_TEXT) {
+                        in = w2.x >= w.x && w2.x <= w.x + w.w && w2.y >= w.y
+                                && w2.y <= w.y + w.h + bf.depth + w2.size * 0.6f;
+                    } else if (w2.kind == W_XICON || w2.kind == W_CHEV || w2.kind == W_CIRCLE || w2.kind == W_ICON) {
+                        in = w2.x >= w.x && w2.x <= w.x + w.w && w2.y >= w.y && w2.y <= w.y + w.h + bf.depth;
+                    }
+                    if (in) bf.parts.add(w2);
+                }
+                out.add(bf);
+            }
+            return out;
+        }
+
+        private int[] collectHitBtns(ArrayList<BtnFace> btns, ArrayList<Hot> hs) {
+            int[] out = new int[hs.size()];
+            for (int i = 0; i < hs.size(); i++) {
+                out[i] = -1;
+                Hot h = hs.get(i);
+                float cx = h.x + h.w / 2f, cy = h.y + h.h / 2f;
+                for (int j = 0; j < btns.size(); j++) {
+                    BtnFace b = btns.get(j);
+                    if (cx >= b.x - 2f && cx <= b.x + b.w + 2f && cy >= b.y - 2f && cy <= b.y + b.h + b.depth + 2f) {
+                        out[i] = j;
+                        break;
+                    }
+                }
+            }
+            return out;
+        }
+
+        /* ---- hit areas and geometry --------------------------------------- */
+        private void updateGeometry() {
+            if (W <= 0f || H <= 0f) { W = getWidth(); H = getHeight(); dp = Math.min(W, H) / 411.43f; }
+            if (scr == SCR_MENU) {
+                float dw = Math.min(Math.max(W * 0.44f, 320f * dp), W * 0.50f);
+                float pad = 16f * dp;
+                contentAreaX = dw; /* scrim left of drawer */
+                contentAreaY = 0f; contentAreaW = W - dw; contentAreaH = H;
+            } else {
+                contentAreaX = 0f; contentAreaY = 0f; contentAreaW = W; contentAreaH = H;
+            }
+        }
+
+        private void rebuildHits() {
+            hits.clear();
+            ensureContent();
+            updateGeometry();
+            if (scr == SCR_MENU) {
+                Hot scrim = new Hot();
+                scrim.kind = 0; scrim.action = A_CLOSE_MENU; scrim.x = 0; scrim.y = 0; scrim.w = W; scrim.h = H;
+                hits.add(scrim);
+                scrollMaxNow = cScrollMax;
+                menuScroll = Math.max(0f, Math.min(cScrollMax, menuScroll));
+                float dw = Math.min(Math.max(W * 0.44f, 320f * dp), W * 0.50f);
+                float dx = isRtlLang() ? W - dw : 0f;
+                float pad = 16f * dp;
+                float ox = dx + pad, oy = 12f * dp - menuScroll;
+                contentAreaX = ox; contentAreaY = 12f * dp;
+                contentAreaW = dw - 2f * pad; contentAreaH = H - 12f * dp - 18f * dp;
+                for (int i = 0; i < chits.size(); i++) hits.add(shiftHot(chits.get(i), ox, oy));
+            } else if (scr == SCR_SETTINGS) {
+                scrollMaxNow = cScrollMax;
+                scroll[tab] = Math.max(0f, Math.min(cScrollMax, scroll[tab]));
+                float oy = -scroll[tab];
+                for (int i = 0; i < chits.size(); i++) hits.add(shiftHot(chits.get(i), 0f, oy));
+            }
+        }
+
+        private Hot shiftHot(Hot h, float ox, float oy) {
+            Hot n = new Hot();
+            n.kind = h.kind; n.action = h.action; n.arg = h.arg; n.field = h.field; n.sarg = h.sarg;
+            n.x = h.x + ox; n.y = h.y + oy; n.w = h.w; n.h = h.h;
+            n.tx = h.tx + ox; n.ty = h.ty + oy; n.tw = h.tw; n.th = h.th;
+            return n;
+        }
+
+        private Hot hitAt(float x, float y) {
+            for (int i = hits.size() - 1; i >= 0; i--) {
+                if (hits.get(i).has(x, y)) return hits.get(i);
+            }
+            return null;
+        }
+
+        /* ---- drawing: menu / settings / press / toast --------------------- */
+        private void drawPress(Canvas c, float ox, float oy, float clipX, float clipY, float clipW, float clipH) {
+            if (press == null) return;
+            Press p = press;
+            float t = Math.min(1f, Math.max(0f, (System.nanoTime() - p.start) / 1e6f / Math.max(0.001f, p.dur)));
+            boolean done = t >= 1f;
+            float v = p.value();
+            if (done && p.to <= 0f) { press = null; return; }
+            if (Math.abs(v) <= 0.002f) return;
+            BtnFace btn = null;
+            if (p.btn >= 0 && p.btn < cbtns.size()) {
+                BtnFace b = cbtns.get(p.btn);
+                if (Math.abs(b.x - p.x) < 1f && Math.abs(b.y - p.y) < 1f
+                        && Math.abs(b.w - p.w) < 1f && Math.abs(b.h - p.h) < 1f) btn = b;
+            }
+            if (btn == null) { press = null; return; }
+            float rx = btn.x + ox, ry = btn.y + oy, rw = btn.w, rh = btn.h;
+            float rad = Math.min(btn.radius, Math.min(rw, rh) / 2f);
+            float vv = Math.max(-0.18f, Math.min(1.15f, v));
+            float offX = btn.depth * p.dx * 0.70f * vv;
+            float offY = btn.depth * (p.dy * 0.70f + 0.22f) * vv;
+            c.save();
+            c.clipRect(clipX, clipY, clipX + clipW, clipY + clipH);
+            float glowA = Math.max(0f, Math.min(1f, Math.max(0f, v) * 0.45f));
+            if ((int) (glowA * 255f) > 2) {
+                int gc = blend(btn.face, 0xFFFFFFFF, 0.55f);
+                int ga = (gc & 0x00FFFFFF) | (((int) (glowA * 255f)) << 24);
+                strokeRound(c, rx - 2f, ry - 2f, rw + 4f, rh + btn.depth + 4f, rad + 2f, ga, 2f);
+            }
+            fillRound(c, rx, ry, rw, rh + btn.depth, rad, btn.edge);
+            int face = blend(btn.face, 0xFF000000, 0.10f * Math.max(0f, v));
+            float fx = rx + offX, fy = ry + offY;
+            drawBtnFace(c, fx, fy, rw, rh, rad, face);
+            if (Math.max(0f, v) > 0.05f) {
+                fillRound(c, fx + rad * 0.6f, fy + 1.2f, Math.max(1f, rw - rad * 1.2f), 1.4f, 0.7f, 0x26FFFFFF);
+            }
+            for (int i = 0; i < btn.parts.size(); i++) {
+                drawWidget(c, btn.parts.get(i), ox + offX, oy + offY);
+            }
+            c.restore();
+        }
+
+        private void drawMenu(Canvas c, float ease) {
+            boolean rtl = isRtlLang();
+            float mm = Math.min(W, H);
+            int a0 = (int) (0xE0 * ease), a1 = (int) (0xB4 * ease);
+            Paint p = new Paint();
+            p.setShader(new LinearGradient(0f, 0f, W, H, (a0 << 24), (a1 << 24), Shader.TileMode.CLAMP));
+            c.drawRect(0f, 0f, W, H, p);
+            float dw = Math.min(Math.max(W * 0.44f, 320f * dp), W * 0.50f);
+            float dx = rtl ? W - dw * ease : -(dw * (1f - ease));
+            float r = mm * 0.030f;
+            float tl = rtl ? r : 0f, tr = rtl ? 0f : r, br = rtl ? 0f : r, bl = rtl ? r : 0f;
+            int top = blend(themeCachePanel, 0xFFFFFFFF, 0.06f);
+            int bot = blend(themeCachePanel, 0xFF000000, 0.28f);
+            float maxr = Math.max(0f, Math.min(dw, H) / 2f);
+            Path pp = new Path();
+            pp.addRoundRect(new RectF(dx, 0f, dx + dw, H),
+                    new float[] { Math.min(tl, maxr), Math.min(tl, maxr), Math.min(tr, maxr), Math.min(tr, maxr),
+                            Math.min(br, maxr), Math.min(br, maxr), Math.min(bl, maxr), Math.min(bl, maxr) },
+                    Path.Direction.CW);
+            Paint gp = new Paint(Paint.ANTI_ALIAS_FLAG);
+            gp.setShader(new LinearGradient(dx + dw, 0f, dx, H, top, bot, Shader.TileMode.CLAMP));
+            c.drawPath(pp, gp);
+
+            float pad = 16f * dp;
+            float areaX = dx + pad;
+            float areaW = dw - 2f * pad;
+            float areaY = 12f * dp;
+            float areaH = H - areaY - 18f * dp;
+            float scroll = Math.max(0f, Math.min(cScrollMax, menuScroll));
+            menuScroll = scroll;
+            float oy = areaY - scroll;
+            c.save();
+            c.clipRect(areaX, areaY, areaX + areaW, areaY + areaH);
+            for (int i = 0; i < cws.size(); i++) drawWidget(c, cws.get(i), areaX, oy);
+            drawPress(c, areaX, oy, areaX, areaY, areaW, areaH);
+            c.restore();
+        }
+
+        private void drawSettings(Canvas c, float ease) {
+            Paint bp = new Paint();
+            bp.setShader(new LinearGradient(W, 0f, 0f, H,
+                    blend(themeCachePanel, 0xFFFFFFFF, 0.06f), blend(themeCachePanel, 0xFF000000, 0.28f),
+                    Shader.TileMode.CLAMP));
+            c.drawRect(0f, 0f, W, H, bp);
+            float slide = (1f - ease) * 26f * dp;
+            float sc = Math.max(0f, Math.min(cScrollMax, scroll[tab]));
+            scroll[tab] = sc;
+            float oy = slide - sc;
+            int st = UpdateBridge.state();
+            if (cSpinner && (st == UpdateBridge.ST_CHECKING || st == UpdateBridge.ST_DOWNLOADING
+                    || st == UpdateBridge.ST_INSTALLING)) {
+                drawSpinner(c, cSpinX, cSpinY + oy, cSpinR, dp);
+            }
+            for (int i = 0; i < cws.size(); i++) drawWidget(c, cws.get(i), 0f, oy);
+            drawPress(c, 0f, oy, 0f, 0f, W, H);
+        }
+
+        private int withAlpha(int color, float alpha) {
+            int a = (int) Math.round(((color >>> 24) & 0xFF) * alpha);
+            if (a < 0) a = 0;
+            if (a > 255) a = 255;
+            return (color & 0x00FFFFFF) | (a << 24);
+        }
+
+        private void drawToast(Canvas c) {
+            if (toastMsg == null) return;
+            float elapsed = (System.currentTimeMillis() - toastAt) / 1000f;
+            if (elapsed >= 1.6f) { toastMsg = null; return; }
+            float alpha = elapsed > 1.25f ? Math.max(0f, Math.min(1f, (1.6f - elapsed) / 0.35f)) : 1f;
+            boolean rtl = isRtlLang();
+            float d = dp;
+            float size = 14f * d;
+            float tw = txtW(toastMsg, size, true);
+            float padX = 18f * d;
+            float bh = size + 20f * d;
+            float bw = Math.min(tw + padX * 2f, W - 32f * d);
+            float bx = (W - bw) / 2f;
+            float by = H - bh - 26f * d;
+            fillRound(c, bx, by, bw, bh, bh / 2f, withAlpha(blend(themeCachePanel, themeCacheAccent, 0.22f), alpha));
+            drawText(c, toastMsg, bx + bw / 2f, by + bh / 2f + size * 0.35f, size,
+                    withAlpha(themeCacheText, alpha), AL_C, true);
+        }
+
+        /* ---- overlay cards (crash / help / tutorial) ---------------------- */
+        private void drawCard(Canvas c, String title, String body, boolean share) {
+            boolean rtl = isRtlLang();
+            boolean zh = Strings.lang == 2;
+            float d = Math.min(W, H) / 411.43f;
+            Paint p = new Paint();
+            p.setColor(0xE6000000);
+            c.drawRect(0f, 0f, W, H, p);
+            float padX = 22f * d, padTop = 20f * d;
+            float cardW = Math.min(380f * d, W * 0.86f);
+            float maxTextW = cardW - 2f * padX;
+            float titleSize = 21f * d, bodySize = 14f * d;
+            float lineH = bodySize + 6f * d;
+            ArrayList<String> lines = wrapText(body, bodySize, rtl, zh, maxTextW);
+            float bodyH = lines.isEmpty() ? bodySize : lines.size() * lineH - 6f * d;
+            float gap = 14f * d, buttonH = 46f * d, depth = 4f * d;
+            float cardH = padTop + titleSize + gap + bodyH + gap + buttonH + padTop;
+            float cardX = (W - cardW) / 2f;
+            float cardY = (H - cardH) / 2f;
+            float rad = 24f * d;
+            Path path = roundPath(cardX, cardY, cardW, cardH, rad);
+            Paint cp = new Paint(Paint.ANTI_ALIAS_FLAG);
+            cp.setShader(new LinearGradient(cardX, cardY, cardX, cardY + cardH,
+                    blend(themeCachePanel, 0xFFFFFFFF, 0.09f), blend(themeCachePanel, 0xFF000000, 0.16f),
+                    Shader.TileMode.CLAMP));
+            c.drawPath(path, cp);
+            float anchorX = rtl ? cardX + cardW - padX : cardX + padX;
+            int align = rtl ? AL_R : AL_L;
+            float y = cardY + padTop;
+            drawText(c, title, anchorX, y + titleSize * 0.9f, titleSize, themeCacheText, align, true);
+            y += titleSize + gap;
+            int bodyCol = labelText();
+            for (int i = 0; i < lines.size(); i++) {
+                drawText(c, lines.get(i), anchorX, y + bodySize + i * lineH, bodySize, bodyCol, align, false);
+            }
+            y += bodyH + gap;
+            float fullW = cardW - 2f * padX;
+            float br = 14f * d;
+            int edge = lightPanel() ? blend(themeCachePanel, 0xFF000000, 0.22f) : blend(themeCachePanel, 0xFF000000, 0.42f);
+            float lsize = 15f * d;
+            hits.clear();
+            Hot outside = new Hot();
+            outside.kind = 0; outside.action = A_CLOSE_HELP; outside.x = 0; outside.y = 0;
+            outside.w = W; outside.h = H;
+            hits.add(outside);
+            int lang = Strings.lang;
+            if (share) {
+                float gapB = 10f * d;
+                float bw = (fullW - gapB) / 2f;
+                float x1 = cardX + padX, x2 = cardX + padX + bw + gapB;
+                String[] lbls = { T.tr(lang, "GOT IT", "فهمت"), T.tr(lang, "SEND LOG", "أرسل السجل") };
+                int[] acts = { A_CLOSE_HELP, A_SHARE_CRASH };
+                boolean[] primary = { false, true };
+                for (int i = 0; i < 2; i++) {
+                    float rx = i == 0 ? x1 : x2;
+                    fillRound(c, rx, y + depth, bw, buttonH, br, edge);
+                    if (primary[i]) drawBtnFace(c, rx, y, bw, buttonH, br, themeCacheAccent);
+                    else drawBtnFace(c, rx, y, bw, buttonH, br, themeCachePanel);
+                    int color = primary[i] ? onAccent() : labelText();
+                    drawText(c, lbls[i], rx + bw / 2f, y + buttonH / 2f + lsize * 0.35f, lsize, color, AL_C, true);
+                    Hot h = new Hot();
+                    h.kind = 0; h.action = acts[i];
+                    h.x = rx - 4f * d; h.y = y - 4f * d; h.w = bw + 8f * d; h.h = buttonH + 8f * d;
+                    hits.add(h);
+                }
+            } else {
+                float bx = cardX + padX;
+                fillRound(c, bx, y + depth, fullW, buttonH, br, edge);
+                drawBtnFace(c, bx, y, fullW, buttonH, br, themeCacheAccent);
+                String lbl = T.tr(lang, "GOT IT", "فهمت");
+                drawText(c, lbl, bx + fullW / 2f, y + buttonH / 2f + lsize * 0.35f, lsize, onAccent(), AL_C, true);
+                Hot h = new Hot();
+                h.kind = 0; h.action = A_CLOSE_HELP;
+                h.x = bx - 4f * d; h.y = y - 4f * d; h.w = fullW + 8f * d; h.h = buttonH + 8f * d;
+                hits.add(h);
+            }
+        }
+
+        private void drawTutorial(Canvas c) {
+            int lang = Strings.lang;
+            boolean rtl = (lang == 0);
+            boolean zh = lang == 2;
+            int step = Math.max(0, Math.min(3, tutorialStep));
+            float d = Math.min(W, H) / 411.43f;
+            Paint p = new Paint();
+            p.setColor(0xE6000000);
+            c.drawRect(0f, 0f, W, H, p);
+            String title = T.tutorialTitle(lang, step);
+            String body = T.tutorialBody(lang, step);
+            float padX = 20f * d, padTop = 18f * d, padBottom = 16f * d;
+            float cardW = Math.min(380f * d, W * 0.86f);
+            float maxTextW = cardW - 2f * padX;
+            float countSize = 11f * d, titleSize = 24f * d, bodySize = 14f * d;
+            float lineH = bodySize + 5f * d;
+            ArrayList<String> lines = wrapText(body, bodySize, rtl, zh, maxTextW);
+            float bodyH = lines.isEmpty() ? bodySize : lines.size() * lineH - 5f * d;
+            float dotsH = 7f * d, btnDepth = 4f * d, buttonH = 50f * d;
+            float cardH = padTop + countSize + 6f * d + titleSize + 10f * d + bodyH
+                    + 16f * d + dotsH + 16f * d + buttonH + padBottom;
+            float cardX = (W - cardW) / 2f;
+            float cardY = (H - cardH) / 2f;
+            Path path = roundPath(cardX, cardY, cardW, cardH, 26f * d);
+            Paint cp = new Paint(Paint.ANTI_ALIAS_FLAG);
+            cp.setShader(new LinearGradient(cardX, cardY, cardX, cardY + cardH,
+                    blend(themeCachePanel, 0xFFFFFFFF, 0.09f), blend(themeCachePanel, 0xFF000000, 0.16f),
+                    Shader.TileMode.CLAMP));
+            c.drawPath(path, cp);
+            float anchorX = rtl ? cardX + cardW - padX : cardX + padX;
+            int align = rtl ? AL_R : AL_L;
+            float y = cardY + padTop;
+            drawText(c, (step + 1) + " / 4", anchorX, y + countSize, countSize, themeCacheAccent, align, true);
+            y += countSize + 6f * d;
+            drawText(c, title, anchorX, y + titleSize, titleSize, themeCacheText, align, true);
+            y += titleSize + 10f * d;
+            int quiet = quietText();
+            for (int i = 0; i < lines.size(); i++) {
+                drawText(c, lines.get(i), anchorX, y + bodySize + i * lineH, bodySize, quiet, align, false);
+            }
+            y += bodyH + 16f * d;
+            float dx = rtl ? cardX + cardW - padX : cardX + padX;
+            for (int i = 0; i < 4; i++) {
+                float dw2 = i == step ? 18f * d : 7f * d;
+                float x0 = rtl ? dx - dw2 : dx;
+                int col = i == step ? themeCacheAccent : blend(themeCacheText, themeCacheBg, 0.72f);
+                fillRound(c, x0, y, dw2, dotsH, 3.5f * d, col);
+                dx += rtl ? -(dw2 + 5f * d) : (dw2 + 5f * d);
+            }
+            y += dotsH + 16f * d;
+            float gap = 8f * d;
+            float totalW = cardW - 2f * padX;
+            float skipW = (totalW - gap) * 0.4f;
+            float nextW = (totalW - gap) * 0.6f;
+            float contentLeft = cardX + padX, contentRight = cardX + cardW - padX;
+            float skipX = rtl ? contentRight - skipW : contentLeft;
+            float nextX = rtl ? contentLeft : contentLeft + skipW + gap;
+            float skipY = y, nextY = y;
+            float srh = buttonH - btnDepth;
+            float br = 14f * d;
+            int skipEdge = lightPanel() ? blend(themeCachePanel, 0xFF000000, 0.22f) : blend(themeCachePanel, 0xFF000000, 0.42f);
+            fillRound(c, skipX, skipY + btnDepth, skipW, srh, br, skipEdge);
+            fillRound(c, skipX, skipY, skipW, srh, br, surface());
+            fillRound(c, nextX, nextY + btnDepth, nextW, srh, br, accentEdge());
+            fillRound(c, nextX, nextY, nextW, srh, br, themeCacheAccent);
+            float skipSize = 14.5f * d, nextSize = 15f * d;
+            drawText(c, T.tutorialSkip(lang), skipX + skipW / 2f, skipY + srh / 2f + skipSize * 0.35f,
+                    skipSize, accentBright(), AL_C, true);
+            drawText(c, T.tutorialNext(lang, step == 3), nextX + nextW / 2f, nextY + srh / 2f + nextSize * 0.35f,
+                    nextSize, onAccent(), AL_C, true);
+            hits.clear();
+            Hot hs = new Hot();
+            hs.kind = 0; hs.action = A_TUTORIAL_SKIP;
+            hs.x = skipX - 4f * d; hs.y = skipY - 4f * d; hs.w = skipW + 8f * d; hs.h = srh + 8f * d;
+            hits.add(hs);
+            Hot hn = new Hot();
+            hn.kind = 0; hn.action = A_TUTORIAL_NEXT;
+            hn.x = nextX - 4f * d; hn.y = nextY - 4f * d; hn.w = nextW + 8f * d; hn.h = srh + 8f * d;
+            hits.add(hn);
+        }
+
+        @Override
+        protected void onDraw(Canvas canvas) {
+            ensureFonts();
+            refreshThemeCache();
+            W = getWidth();
+            H = getHeight();
+            if (W <= 0f || H <= 0f) return;
+            dp = Math.min(W, H) / 411.43f;
+            if (overlay == OV_CRASH) {
+                drawCard(canvas,
+                        T.tr(Strings.lang, "Recovered from a crash", "تم التعافي من خطأ"),
+                        T.tr(Strings.lang,
+                                "The last run closed because of an error. A log file was saved in the app folder. If it happens again, send that log to the developer.",
+                                "أُغلق التشغيل السابق بسبب خطأ. حُفظ ملف سجل في مجلد التطبيق. إن تكرر الأمر فأرسل ذلك السجل إلى المطوّر."),
+                        true);
+                return;
+            }
+            if (overlay == OV_HELP) {
+                drawCard(canvas,
+                        T.tr(Strings.lang, "PC has no Bluetooth?", "الكمبيوتر لا يوجد به بلوتوث؟"),
+                        T.tr(Strings.lang,
+                                "Use a USB Bluetooth dongle. Windows has its driver built in, so the PC needs no software or app. Plug the dongle in, tap PAIR A PC, then on Windows open Settings > Bluetooth & devices > Add device and pick Controlatron.",
+                                "استعمل دونغل بلوتوث USB. تعريفه موجود داخل ويندوز، فلا يحتاج الكمبيوتر أي برنامج أو تطبيق. أدخل الدونغل، واضغط اقترن بجهاز كمبيوتر، ثم في ويندوز افتح الإعدادات > Bluetooth والأجهزة > إضافة جهاز واختر Controlatron."),
+                        false);
+                return;
+            }
+            if (overlay == OV_TUTORIAL) {
+                drawTutorial(canvas);
+                return;
+            }
+            if (scr == SCR_NONE) { hits.clear(); return; }
+            stepFling();
+            if (animDur <= 0f) anim = 1f;
+            else anim = Math.min(1f, Math.max(0f, (System.nanoTime() - animStart) / 1e6f / animDur));
+            float ease = 1f - (float) Math.pow(1f - anim, 3.0);
+            ensureContent();
+            if (scr == SCR_MENU) drawMenu(canvas, ease);
+            else drawSettings(canvas, ease);
+            drawToast(canvas);
+            rebuildHits();
+            scheduleNextFrame();
+        }
+
+        private void scheduleNextFrame() {
+            boolean busy = press != null || overlay != OV_NONE || scr == SCR_NONE
+                    || Math.abs(fling) >= 1f || anim < 1f || toastMsg != null;
+            int st = UpdateBridge.state();
+            if (st == UpdateBridge.ST_CHECKING || st == UpdateBridge.ST_DOWNLOADING
+                    || st == UpdateBridge.ST_INSTALLING) busy = true;
+            if (busy) postInvalidateOnAnimation();
+            else postInvalidateDelayed(500);
+        }
+        /* ---- touch handling (port of Rust Ui::on_touch) ------------------- */
+        private void resetDrag() {
+            activePtr = -1;
+            downHit = null;
+            downPid = -1;
+            downSarg = null;
+            sliderField = -1;
+            sliderPid = -1;
+            scrollDrag = null;
+            fling = 0f;
+            press = null;
+        }
+
+        private void setScroll(float v) {
+            if (scr == SCR_MENU) menuScroll = v;
+            else if (scr == SCR_SETTINGS) scroll[Math.min(3, tab)] = v;
+        }
+
+        private float getScroll() {
+            if (scr == SCR_MENU) return menuScroll;
+            if (scr == SCR_SETTINGS) return scroll[Math.min(3, tab)];
+            return 0f;
+        }
+
+        private void stepFling() {
+            if (fling == 0f || scrollDrag != null || sliderField >= 0 || scr == SCR_NONE) return;
+            long now = System.nanoTime();
+            float dt = Math.min(0.05f, Math.max(0f, (now - flingLast) / 1e9f));
+            flingLast = now;
+            if (dt <= 0f) return;
+            float cur = getScroll();
+            float raw = cur + fling * dt;
+            float ns = Math.max(0f, Math.min(scrollMaxNow, raw));
+            setScroll(ns);
+            if (Math.abs(ns - raw) > 0.5f) { fling = 0f; return; }
+            fling *= (float) Math.exp(-3.5f * dt);
+            if (Math.abs(fling) < 20f) fling = 0f;
+        }
+
+        @Override
+        public boolean onTouchEvent(MotionEvent ev) {
+            ensureFonts();
+            W = getWidth();
+            H = getHeight();
+            dp = Math.min(W, H) / 411.43f;
+            int action = ev.getActionMasked();
+            int idx = ev.getActionIndex();
+            int pid = ev.getPointerId(idx);
+            float x = ev.getX(idx), y = ev.getY(idx);
+            if (overlay != OV_NONE) {
+                if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_POINTER_DOWN) {
+                    if (activePtr == -1) {
+                        activePtr = pid;
+                        downHit = hitAt(x, y);
+                        downPid = pid;
+                        downSarg = downHit == null ? null : downHit.sarg;
+                    }
+                } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_POINTER_UP
+                        || action == MotionEvent.ACTION_CANCEL) {
+                    if (downHit != null && downPid == pid) {
+                        Hot h = downHit;
+                        downHit = null; downPid = -1; activePtr = -1;
+                        if (action != MotionEvent.ACTION_CANCEL && h.has(x, y)) doAction(h.action, h.arg, h.sarg);
+                    } else {
+                        activePtr = -1;
+                    }
+                    invalidate();
+                }
+                return true;
+            }
+            if (scr == SCR_NONE) return false;
+            if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_POINTER_DOWN) {
+                rebuildHits();
+                fling = 0f;
+                if (activePtr != -1) return true;
+                activePtr = pid;
+                Hot h = hitAt(x, y);
+                if (h != null && h.kind == 1) {
+                    sliderField = h.field; sliderPid = pid; sliderX = h.tx; sliderW = h.tw;
+                    sliderApplyX(x);
+                } else if (h != null) {
+                    int hi = hits.indexOf(h);
+                    int btn = (hi >= 0 && hi < cHitBtns.length) ? cHitBtns[hi] : -1;
+                    if (btn >= 0) beginPress(btn, x, y);
+                    downHit = h; downPid = pid; downSarg = h.sarg;
+                    if (x >= contentAreaX && x <= contentAreaX + contentAreaW
+                            && y >= contentAreaY && y <= contentAreaY + contentAreaH) {
+                        Drag d = new Drag();
+                        d.pid = pid; d.startY = y; d.startScroll = getScroll();
+                        d.lastY = y; d.lastT = System.nanoTime();
+                        scrollDrag = d;
+                    }
+                } else if (x >= contentAreaX && x <= contentAreaX + contentAreaW
+                        && y >= contentAreaY && y <= contentAreaY + contentAreaH) {
+                    Drag d = new Drag();
+                    d.pid = pid; d.startY = y; d.startScroll = getScroll();
+                    d.lastY = y; d.lastT = System.nanoTime();
+                    scrollDrag = d;
+                }
+            } else if (action == MotionEvent.ACTION_MOVE) {
+                boolean cancelPress = false;
+                if (sliderField >= 0 && sliderPid == pid) {
+                    sliderApplyX(x);
+                } else if (scrollDrag != null && scrollDrag.pid == pid) {
+                    Drag d = scrollDrag;
+                    long now = System.nanoTime();
+                    float dt = (now - d.lastT) / 1e9f;
+                    if (dt > 0.0005f) {
+                        float inst = (d.lastY - y) / dt;
+                        if (Math.abs(inst) < 12000f) d.vel = d.vel * 0.55f + inst * 0.45f;
+                        d.lastY = y;
+                        d.lastT = now;
+                    }
+                    float dy = d.startY - y;
+                    float slop = 8f * Math.max(1f, dp);
+                    if (Math.abs(dy) > slop) { d.moved = true; cancelPress = true; }
+                    float ns = Math.max(0f, Math.min(scrollMaxNow, d.startScroll + dy));
+                    setScroll(ns);
+                }
+                if (cancelPress) { downHit = null; downPid = -1; endPress(); }
+            } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_POINTER_UP
+                    || action == MotionEvent.ACTION_CANCEL) {
+                if (scrollDrag != null) {
+                    Drag d = scrollDrag;
+                    if (d.pid == pid) {
+                        scrollDrag = null;
+                        activePtr = -1;
+                        if (d.moved) {
+                            downHit = null; downPid = -1;
+                            boolean fresh = (System.nanoTime() - d.lastT) < 90_000_000L;
+                            float v = Math.max(-8000f, Math.min(8000f, d.vel));
+                            fling = (fresh && Math.abs(v) >= 150f) ? v : 0f;
+                            flingLast = System.nanoTime();
+                            invalidate();
+                            return true;
+                        }
+                    }
+                }
+                if (sliderField >= 0) {
+                    if (sliderPid == pid) {
+                        sliderField = -1; sliderPid = -1; activePtr = -1; downHit = null; downPid = -1;
+                        saveConfig();
+                        invalidate();
+                        return true;
+                    }
+                }
+                if (downHit != null && downPid == pid) {
+                    Hot h = downHit;
+                    downHit = null; downPid = -1; activePtr = -1;
+                    if (action != MotionEvent.ACTION_CANCEL && h.has(x, y)) {
+                        endPress();
+                        doAction(h.action, h.arg, h.sarg);
+                    } else {
+                        endPress();
+                    }
+                } else {
+                    activePtr = -1;
+                    endPress();
+                }
+            }
+            invalidate();
+            return true;
+        }
+
+        private void beginPress(int btn, float x, float y) {
+            if (btn < 0 || btn >= cbtns.size()) return;
+            BtnFace b = cbtns.get(btn);
+            float cx = b.x + b.w * 0.5f, cy = b.y + b.h * 0.5f;
+            float dx = Math.max(-1f, Math.min(1f, (x - cx) / Math.max(1f, b.w * 0.5f)));
+            float dy = Math.max(-1f, Math.min(1f, (y - cy) / Math.max(1f, b.h * 0.5f)));
+            Press p = new Press();
+            p.btn = btn; p.x = b.x; p.y = b.y; p.w = b.w; p.h = b.h;
+            p.start = System.nanoTime(); p.from = 0f; p.to = 1f; p.dur = 90f;
+            p.overshoot = false; p.dx = dx; p.dy = dy;
+            press = p;
+        }
+
+        private void endPress() {
+            if (press == null) return;
+            Press p = press;
+            if (p.to <= 0f) return;
+            Press n = new Press();
+            n.btn = p.btn; n.x = p.x; n.y = p.y; n.w = p.w; n.h = p.h;
+            n.start = System.nanoTime();
+            n.from = Math.max(0f, p.value());
+            n.to = 0f; n.dur = 150f; n.overshoot = true; n.dx = p.dx; n.dy = p.dy;
+            press = n;
+        }
+
+        /* ---- sliders ------------------------------------------------------ */
+        private int[] sliderSpec(int field) {
+            switch (field) {
+                case SF_UI: return new int[] { 60, 160, 5 };
+                case SF_STICK_SCALE: return new int[] { 60, 160, 5 };
+                case SF_BUTTON: return new int[] { 60, 160, 5 };
+                case SF_MENU: return new int[] { 60, 160, 5 };
+                case SF_RANGE: return new int[] { 60, 150, 5 };
+                case SF_FREE: return new int[] { 0, 40, 2 };
+                case SF_DEAD: return new int[] { 0, 30, 1 };
+                case SF_HAP_PCT: return new int[] { 20, 100, 10 };
+                case SF_HAP_MS: return new int[] { 5, 60, 5 };
+                case SF_TURBO: return new int[] { 2, 20, 1 };
+                case SF_IDLE: return new int[] { 1, 60, 1 };
+                default: return new int[] { 0, 100, 1 };
+            }
+        }
+
+        private int sliderValue(int field) {
+            switch (field) {
+                case SF_UI: return uiScalePct;
+                case SF_STICK_SCALE: return stickScalePct;
+                case SF_BUTTON: return buttonPct;
+                case SF_MENU: return menuScalePct;
+                case SF_RANGE: return stickRangePct;
+                case SF_FREE: return stickFreePct;
+                case SF_DEAD: return deadzonePct;
+                case SF_HAP_PCT: return hapticPct;
+                case SF_HAP_MS: return hapticMs;
+                case SF_TURBO: return turboHz;
+                case SF_IDLE: return idleMinutes;
+                default: return 0;
+            }
+        }
+
+        private void sliderApply(int field, int v) {
+            switch (field) {
+                case SF_UI: uiScalePct = v; break;
+                case SF_STICK_SCALE: stickScalePct = v; break;
+                case SF_BUTTON: buttonPct = v; break;
+                case SF_MENU: menuScalePct = v; break;
+                case SF_RANGE: stickRangePct = v; break;
+                case SF_FREE: stickFreePct = v; stickFree = v > 0; break;
+                case SF_DEAD: deadzonePct = v; break;
+                case SF_HAP_PCT: hapticPct = v; break;
+                case SF_HAP_MS: hapticMs = v; break;
+                case SF_TURBO: turboHz = v; break;
+                case SF_IDLE: idleMinutes = v; break;
+                default: break;
+            }
+        }
+
+        private void sliderApplyX(float x) {
+            if (sliderField < 0 || sliderW <= 0f) return;
+            int[] spec = sliderSpec(sliderField);
+            int min = spec[0], max = spec[1], step = spec[2];
+            float ratio = Math.max(0f, Math.min(1f, (x - sliderX) / sliderW));
+            if (isRtlLang()) ratio = 1f - ratio;
+            float raw = min + ratio * (max - min);
+            int snapped = min + Math.round((raw - min) / step) * step;
+            snapped = Math.max(min, Math.min(max, snapped));
+            if (sliderValue(sliderField) != snapped) {
+                sliderApply(sliderField, snapped);
+                cfgChanged();
+            }
+        }
+
+        /* ---- config helpers ----------------------------------------------- */
+        private void cfgChanged() {
+            saveConfig();
+            refreshThemeCache();
+            refreshCurveLut();
+            if (view != null) {
+                view.recompute();
+                view.markStaticDirty();
+                view.invalidate();
+            }
+            dirty = true;
+            invalidate();
+        }
+
+        private void applyRustPreset(int idx) {
+            int dead, cv, range, freePct, rate; boolean floating;
+            switch (idx) {
+                case 1: dead = 5; cv = 1; range = 100; freePct = 18; floating = true; rate = 2; break;
+                case 2: dead = 3; cv = 0; range = 120; freePct = 30; floating = false; rate = 2; break;
+                case 3: dead = 12; cv = 2; range = 90; freePct = 25; floating = true; rate = 1; break;
+                case 4: dead = 6; cv = 1; range = 95; freePct = 20; floating = false; rate = 2; break;
+                case 5: dead = 10; cv = 0; range = 110; freePct = 26; floating = true; rate = 1; break;
+                case 6: dead = 4; cv = 2; range = 105; freePct = 24; floating = true; rate = 2; break;
+                case 7: dead = 7; cv = 1; range = 100; freePct = 20; floating = false; rate = 2; break;
+                default: dead = 8; cv = 2; range = 100; freePct = 22; floating = true; rate = 2; break;
+            }
+            deadzonePct = dead;
+            curve = cv;
+            stickRangePct = range;
+            stickFreePct = freePct;
+            stickFree = true;
+            floatingStick = floating;
+            invertX = false;
+            invertY = false;
+            swapFace = false;
+            swapSticks = false;
+            swapTriggers = false;
+            reportRateIndex = rate;
+            cfgChanged();
+        }
+
+        /* ---- connection helpers ------------------------------------------- */
+        private int connState() {
+            if (host != null) return 4;
+            if (Build.VERSION.SDK_INT >= 31 && !bluetoothPermissionsGranted()) return 7;
+            BluetoothAdapter a = BluetoothAdapter.getDefaultAdapter();
+            if (a == null) return 8;
+            try {
+                if (!a.isEnabled()) return 6;
+            } catch (Throwable ignored) { }
+            String s = status == null ? "" : status.toLowerCase(java.util.Locale.US);
+            if (s.contains("error") || s.contains("failed")) return 8;
+            if (s.contains("reconnect") || s.contains("link lost") || s.contains("disconnected")) return 5;
+            if (registered || s.contains("ready")) return 3;
+            return 2;
+        }
+
+        private String connectedHostName() {
+            if (host == null) return "";
+            try {
+                String n = safeName(host);
+                return n == null ? "" : n;
+            } catch (Throwable ignored) {
+                return "";
+            }
+        }
+
+        private ArrayList<String[]> bondedList() {
+            ArrayList<String[]> out = new ArrayList<>();
+            try {
+                BluetoothAdapter a = BluetoothAdapter.getDefaultAdapter();
+                if (a == null) return out;
+                if (Build.VERSION.SDK_INT >= 31 && checkSelfPermission(
+                        android.Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) return out;
+                java.util.Set<BluetoothDevice> bonded = a.getBondedDevices();
+                if (bonded == null) return out;
+                for (BluetoothDevice d : bonded) {
+                    if (d == null) continue;
+                    String addr = d.getAddress();
+                    String nm = "";
+                    try { nm = d.getName(); } catch (Throwable ignored) { }
+                    if (nm == null) nm = "";
+                    out.add(new String[] { addr, nm });
+                }
+            } catch (Throwable ignored) { }
+            return out;
+        }
+
+        private void connectBonded(String addr) {
+            if (addr == null) return;
+            try {
+                BluetoothAdapter a = BluetoothAdapter.getDefaultAdapter();
+                if (a != null) {
+                    for (BluetoothDevice d : a.getBondedDevices()) {
+                        if (d != null && addr.equals(d.getAddress())) {
+                            hostBonded(d);
+                            break;
+                        }
+                    }
+                }
+            } catch (Throwable ignored) { }
+            closeAll();
+        }
+
+        /* ---- profile slots (5 rows, mapped onto the Java profile list) ---- */
+        private String profileLabel(int i) {
+            JSONArray a = readProfiles();
+            if (i < a.length()) {
+                JSONObject o = a.optJSONObject(i);
+                if (o != null) {
+                    String n = o.optString("name", "");
+                    if (n.length() > 0) return n;
+                }
+            }
+            return T.tr(Strings.lang, "Slot", "خانة") + " " + (i + 1);
+        }
+
+        private void ensureSlots(JSONArray a, int idx) {
+            while (a.length() <= idx && a.length() < 5) {
+                String pad = uniqueProfileName(a, T.tr(Strings.lang, "Slot", "خانة") + " " + (a.length() + 1), -1);
+                a.put(snapshotProfile(pad));
+            }
+        }
+
+        private void saveSlot(int i) {
+            int idx = Math.max(0, Math.min(4, i));
+            JSONArray a = readProfiles();
+            ensureSlots(a, idx);
+            JSONObject old = a.optJSONObject(idx);
+            String name = old == null ? "" : old.optString("name", "");
+            if (name.length() == 0) name = T.tr(Strings.lang, "Slot", "خانة") + " " + (idx + 1);
+            try { a.put(idx, snapshotProfile(name)); } catch (Throwable ignored) { }
+            writeProfiles(a);
+            activeProfile = name;
+            selectedProfile = idx;
+            saveConfig();
+            dirty = true;
+            toastMsg = T.toastSaved(Strings.lang, idx + 1);
+            toastAt = System.currentTimeMillis();
+        }
+
+        private void loadSlot(int i) {
+            int idx = Math.max(0, Math.min(4, i));
+            JSONArray a = readProfiles();
+            if (idx < a.length()) {
+                loadProfileAt(idx);
+                toastMsg = T.toastLoaded(Strings.lang, idx + 1);
+            } else {
+                toastMsg = T.toastEmpty(Strings.lang);
+            }
+            toastAt = System.currentTimeMillis();
+            dirty = true;
+        }
+
+        private void deleteSlot(int i) {
+            int idx = Math.max(0, Math.min(4, i));
+            JSONArray a = readProfiles();
+            if (idx < a.length()) {
+                a.remove(idx);
+                writeProfiles(a);
+                if (selectedProfile >= a.length()) selectedProfile = Math.max(0, a.length() - 1);
+                saveConfig();
+            }
+            dirty = true;
+        }
+
+        private void renameSlot(final int i) {
+            final int idx = Math.max(0, Math.min(4, i));
+            final JSONArray a = readProfiles();
+            final EditText e = new EditText(MainActivity.this);
+            e.setSingleLine(true);
+            String cur = "";
+            if (idx < a.length()) {
+                JSONObject o = a.optJSONObject(idx);
+                if (o != null) cur = o.optString("name", "");
+            }
+            e.setText(cur);
+            new AlertDialog.Builder(MainActivity.this)
+                    .setTitle(T.tr(Strings.lang, "Rename", "إعادة التسمية"))
+                    .setView(e)
+                    .setPositiveButton(T.tr(Strings.lang, "OK", "موافق"), new DialogInterface.OnClickListener() {
+                        @Override public void onClick(DialogInterface d, int which) {
+                            String name = e.getText().toString().trim();
+                            if (name.length() == 0) return;
+                            ensureSlots(a, idx);
+                            JSONObject o = a.optJSONObject(idx);
+                            if (o == null) o = snapshotProfile(name);
+                            try { o.put("name", name); } catch (Throwable ignored) { }
+                            try { a.put(idx, o); } catch (Throwable ignored) { }
+                            writeProfiles(a);
+                            if (idx == selectedProfile) activeProfile = name;
+                            saveConfig();
+                            dirty = true;
+                            invalidate();
+                        }
+                    })
+                    .setNegativeButton(T.tr(Strings.lang, "Cancel", "إلغاء"), null)
+                    .show();
+        }
+
+        /* ---- open / close ------------------------------------------------- */
+        private void showPanelOverlay() {
+            if (MainActivity.this.overlay != null) {
+                MainActivity.this.overlay.setVisibility(View.VISIBLE);
+                MainActivity.this.overlay.setAlpha(1f);
+            }
+            invalidate();
+        }
+
+        private void hideIfEmpty() {
+            if (scr == SCR_NONE && overlay == OV_NONE) {
+                screen = SCREEN_PAD;
+                if (MainActivity.this.overlay != null) {
+                    MainActivity.this.overlay.setVisibility(View.GONE);
+                }
+            }
+            invalidate();
+        }
+
+        void openMenu() {
+            scr = SCR_MENU;
+            overlay = OV_NONE;
+            anim = 0f; animDur = 90f; animStart = System.nanoTime();
+            resetDrag();
+            dirty = true;
+            screen = SCREEN_MENU;
+            settingsPage = tab;
+            showPanelOverlay();
+        }
+
+        private void goMenu() {
+            scr = SCR_MENU;
+            overlay = OV_NONE;
+            anim = 1f; animDur = 0f;
+            resetDrag();
+            dirty = true;
+            screen = SCREEN_MENU;
+            settingsPage = tab;
+            showPanelOverlay();
+        }
+
+        void openSettings(int t) {
+            tab = Math.max(0, Math.min(3, t));
+            scr = SCR_SETTINGS;
+            overlay = OV_NONE;
+            anim = 0f; animDur = 90f; animStart = System.nanoTime();
+            resetDrag();
+            dirty = true;
+            screen = SCREEN_SETTINGS;
+            settingsPage = tab;
+            showPanelOverlay();
+        }
+
+        void closeAll() {
+            saveConfig();
+            scr = SCR_NONE;
+            overlay = OV_NONE;
+            anim = 0f; animDur = 0f;
+            resetDrag();
+            dirty = true;
+            screen = SCREEN_PAD;
+            if (MainActivity.this.overlay != null) {
+                MainActivity.this.overlay.setVisibility(View.GONE);
+            }
+            invalidate();
+        }
+
+        void showCrashCard() {
+            overlay = OV_CRASH;
+            resetDrag();
+            dirty = true;
+            showPanelOverlay();
+        }
+
+        void openTutorial() {
+            tutorialStep = 0;
+            overlay = OV_TUTORIAL;
+            resetDrag();
+            dirty = true;
+            showPanelOverlay();
+        }
+
+        boolean handleBack() {
+            if (overlay == OV_CRASH || overlay == OV_HELP) {
+                overlay = OV_NONE;
+                resetDrag();
+                dirty = true;
+                hideIfEmpty();
+                return true;
+            }
+            if (overlay == OV_TUTORIAL) {
+                overlay = OV_NONE;
+                prefs.edit().putBoolean("seen_intro", true).apply();
+                resetDrag();
+                dirty = true;
+                hideIfEmpty();
+                return true;
+            }
+            if (scr == SCR_SETTINGS) { goMenu(); return true; }
+            if (scr == SCR_MENU) { closeAll(); return true; }
+            return false;
+        }
+
+        /* ---- actions (port of Rust apply_action + Java wiring) ------------ */
+        private void doAction(int a, int arg, String sarg) {
+            switch (a) {
+                case A_CLOSE_MENU: closeAll(); return;
+                case A_GO_MENU: goMenu(); return;
+                case A_OPEN_SETTINGS: openSettings(arg); return;
+                case A_SET_TAB:
+                    if (tab != Math.max(0, Math.min(3, arg))) {
+                        tab = Math.max(0, Math.min(3, arg));
+                        resetDrag();
+                        dirty = true;
+                    }
+                    break;
+                case A_THEME: themeIndex = Math.max(0, Math.min(7, arg)); cfgChanged(); break;
+                case A_BUTTON_STYLE:
+                    buttonStyle = Math.max(0, Math.min(2, arg));
+                    cfgChanged();
+                    if (identityFollowsPreset) republishIdentity();
+                    break;
+                case A_TOGGLE_3D: buttons3d = !buttons3d; cfgChanged(); break;
+                case A_STICK_STYLE: stickStyleOverride = Math.max(-1, Math.min(2, arg)); cfgChanged(); break;
+                case A_LANGUAGE:
+                    if (arg >= 0 && arg < Strings.CODES.length && arg != Strings.lang) {
+                        setLanguage(Strings.CODES[arg]);
+                        return;
+                    }
+                    break;
+                case A_PRESET: applyRustPreset(arg); break;
+                case A_SAVE_PROFILE: saveSlot(arg); break;
+                case A_LOAD_PROFILE: loadSlot(arg); break;
+                case A_RENAME_PROFILE: renameSlot(arg); break;
+                case A_DELETE_PROFILE: deleteSlot(arg); break;
+                case A_CONNECT_BT: connectBonded(sarg); return;
+                case A_SHARE_CRASH:
+                    overlay = OV_NONE;
+                    shareLastCrash();
+                    resetDrag();
+                    dirty = true;
+                    hideIfEmpty();
+                    return;
+                case A_SHARE_DIAG: shareDiagnostics(); break;
+                case A_TOGGLE_TURBO: turboMask ^= 1 << Math.max(0, Math.min(3, arg)); cfgChanged(); break;
+                case A_TOGGLE_IDLE_SNOOZE:
+                    idleSnooze = !idleSnooze;
+                    if (!idleSnooze) wakeFromSnooze();
+                    else lastActivityMs = SystemClock.uptimeMillis();
+                    cfgChanged();
+                    break;
+                case A_SHOW_TUTORIAL:
+                    prefs.edit().putBoolean("seen_intro", false).apply();
+                    openTutorial();
+                    return;
+                case A_RESET_STATS: resetCounters(); dirty = true; break;
+                case A_TEST_HAPTIC: tick(0.9f); break;
+                case A_TOGGLE_FLOATING: floatingStick = !floatingStick; cfgChanged(); break;
+                case A_TOGGLE_INVERT_X: invertX = !invertX; cfgChanged(); break;
+                case A_TOGGLE_INVERT_Y: invertY = !invertY; cfgChanged(); break;
+                case A_RESET_ALL:
+                    resetEverything();
+                    dirty = true;
+                    openSettings(3);
+                    return;
+                case A_PAIRING: startPairingMode(); break;
+                case A_GRANT_PERMISSION: permissionsDenied = false; requestPermissionsIfNeeded(); break;
+                case A_OPEN_HELP:
+                    overlay = OV_HELP;
+                    resetDrag();
+                    dirty = true;
+                    showPanelOverlay();
+                    return;
+                case A_CLOSE_HELP:
+                    overlay = OV_NONE;
+                    resetDrag();
+                    dirty = true;
+                    hideIfEmpty();
+                    return;
+                case A_UPDATE_NOW: UpdateBridge.install(); break;
+                case A_CURVE: curve = Math.max(0, Math.min(3, arg)); cfgChanged(); break;
+                case A_REPORT_RATE: reportRateIndex = Math.max(0, Math.min(2, arg)); cfgChanged(); break;
+                case A_TOGGLE_HAPTICS: hapticsOn = !hapticsOn; cfgChanged(); break;
+                case A_TOGGLE_SWAP_FACE: swapFace = !swapFace; cfgChanged(); break;
+                case A_TOGGLE_SWAP_STICKS: swapSticks = !swapSticks; cfgChanged(); break;
+                case A_TOGGLE_SWAP_TRIGGERS: swapTriggers = !swapTriggers; cfgChanged(); break;
+                case A_TOGGLE_KEEP_ON:
+                    keepScreenOn = !keepScreenOn;
+                    applyKeepScreenOn();
+                    cfgChanged();
+                    break;
+                case A_TOGGLE_MENU_LEFT: menuLeft = !menuLeft; cfgChanged(); break;
+                case A_TOGGLE_SPLASH:
+                    showSplash = !showSplash;
+                    prefs.edit().putBoolean("splash", showSplash).apply();
+                    dirty = true;
+                    break;
+                case A_OPEN_LAYOUT: enterLayoutEdit(); return;
+                case A_TUTORIAL_NEXT:
+                    if (tutorialStep + 1 >= 4) {
+                        overlay = OV_NONE;
+                        prefs.edit().putBoolean("seen_intro", true).apply();
+                        resetDrag();
+                        dirty = true;
+                        hideIfEmpty();
+                    } else {
+                        tutorialStep++;
+                        dirty = true;
+                    }
+                    return;
+                case A_TUTORIAL_SKIP:
+                    overlay = OV_NONE;
+                    prefs.edit().putBoolean("seen_intro", true).apply();
+                    resetDrag();
+                    dirty = true;
+                    hideIfEmpty();
+                    return;
+                default: break;
+            }
+            dirty = true;
+            invalidate();
+        }
+
+        /* ---- snooze overlay pill (same look as Rust draw_snooze) ---------- */
+        private class SnoozeView extends View {
+            SnoozeView(Context c) { super(c); setClickable(true); }
+            @Override protected void onDraw(Canvas canvas) {
+                ensureFonts();
+                refreshThemeCache();
+                float w = getWidth(), h = getHeight();
+                float d = Math.min(w, h) / 411.43f;
+                boolean rtl = isRtlLang();
+                Paint p = new Paint();
+                p.setColor(0x6E000000);
+                canvas.drawRect(0f, 0f, w, h, p);
+                String msg = T.tr(Strings.lang, "Snooze - tap to wake", "الوضع الخفيف - اضغط للإيقاظ");
+                float size = 15f * d;
+                float tw = txtW(msg, size, true);
+                float iconW = 22f * d, gap = 10f * d, padX = 18f * d;
+                float bw = Math.min(tw + iconW + gap + padX * 2f, w - 32f * d);
+                float bh = 46f * d;
+                float bx = (w - bw) / 2f;
+                float by = h - bh - 30f * d;
+                fillRound(canvas, bx, by, bw, bh, bh / 2f, blend(themeCachePanel, themeCacheAccent, 0.20f));
+                strokeRound(canvas, bx, by, bw, bh, bh / 2f,
+                        blend(themeCacheAccent, 0xFFFFFFFF, 0.35f), 1.5f * d);
+                float icx = rtl ? bx + bw - padX - iconW / 2f : bx + padX + iconW / 2f;
+                drawIcon(canvas, IC_MOON, icx, by + bh / 2f, iconW, accentBright(), 2f * d);
+                float tx = rtl ? bx + bw - padX - iconW - gap : bx + padX + iconW + gap;
+                drawText(canvas, msg, tx, by + bh / 2f + size * 0.35f, size, themeCacheText,
+                        rtl ? AL_R : AL_L, true);
+            }
+        }
+    }
+
+}
