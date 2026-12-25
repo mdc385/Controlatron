@@ -8,12 +8,12 @@
 
 هذا المستودع فيه تطبيقان: **Controlatron** (تطبيق أندرويد عادي بلغة Java) و**R-Controlatron** (بلغة Rust).
 
-[![آخر إصدار](https://img.shields.io/badge/release-v9.25--rust-6C5CE7?style=for-the-badge&logo=github)](https://github.com/mdc385/Controlatron/releases/tag/v9.25-rust)
+[![آخر إصدار](https://img.shields.io/badge/release-v9.26--rust-6C5CE7?style=for-the-badge&logo=github)](https://github.com/mdc385/Controlatron/releases/tag/v9.26-rust)
 [![المنصة](https://img.shields.io/badge/Android-9%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white)](#-التحميل)
 [![المحرك](https://img.shields.io/badge/engine-Rust%20%C2%B7%20tiny--skia%20%C2%B7%20rustybuzz-FF7043?style=for-the-badge&logo=rust&logoColor=white)](docs/ARCHITECTURE.md)
 [![بدون روت](https://img.shields.io/badge/root-not%20needed-00B894?style=for-the-badge&logo=android&logoColor=white)](#-الأسئلة-الشائعة-وحل-المشاكل)
 [![بدون برنامج للكمبيوتر](https://img.shields.io/badge/PC%20app-not%20needed-0984E3?style=for-the-badge&logo=windows&logoColor=white)](#-رابط-bluetooth-hid)
-[![اللغات](https://img.shields.io/badge/languages-11-00B894?style=for-the-badge&logo=googletranslate&logoColor=white)](#-اللغات)
+[![اللغات](https://img.shields.io/badge/languages-5-00B894?style=for-the-badge&logo=googletranslate&logoColor=white)](#-اللغات)
 [![الرخصة](https://img.shields.io/badge/license-Source--Available%20%C2%B7%20No%20Resale-E17055?style=for-the-badge)](LICENSE)
 [![المالك](https://img.shields.io/badge/owner-Mouhamed%20Dhia%20Chemkhi%20%C2%B7%20Xoventic-2D3436?style=for-the-badge)](https://github.com/mdc385)
 
@@ -54,7 +54,7 @@
 <td align="center"><img src="docs/images/screenshots/feel.png" alt="إعدادات الإحساس" width="420" /><br/><b>🎛️ الإحساس</b><br/><sub>المنطقة الميتة والمنحنيات والتبديل ومعدل الإرسال</sub></td>
 </tr>
 <tr>
-<td align="center"><img src="docs/images/screenshots/languages.png" alt="قائمة اللغات" width="420" /><br/><b>🌍 اللغات</b><br/><sub>11 لغة مع دعم كامل للعربية من اليمين لليسار</sub></td>
+<td align="center"><img src="docs/images/screenshots/languages.png" alt="قائمة اللغات" width="420" /><br/><b>🌍 اللغات</b><br/><sub>5 لغات مع دعم كامل للعربية من اليمين لليسار</sub></td>
 <td align="center"><img src="docs/images/screenshots/system.png" alt="تبويب النظام" width="420" /><br/><b>⚙️ النظام</b><br/><sub>بدء التشغيل والخفوت والملفات وحول التطبيق</sub></td>
 </tr>
 </table>
@@ -110,7 +110,7 @@ WebView وبدون إعلانات أو حسابات أو متتبّعات. ال�
 </td>
 <td valign="top">
 
-### 🌍 11 لغة
+### 🌍 5 لغات
 العربية · English · 中文 · Español · Français · Deutsch · Português ·
 Русский · Türkçe · Italiano · Nederlands. العربية كاملة من اليمين إلى اليسار
 مع شاشة بداية بخط عربي خطّي جميل.
@@ -163,14 +163,14 @@ USB (تعريفه موجود داخل ويندوز).
 
 ## 📥 التحميل
 
-احصل على أحدث ملفات APK من [**إصدار v9.16-rust**](https://github.com/mdc385/Controlatron/releases/tag/v9.25-rust) (Rust) و[**إصدار v9.16**](https://github.com/mdc385/Controlatron/releases/tag/v9.25) (Java).
+احصل على أحدث ملفات APK من [**إصدار v9.16-rust**](https://github.com/mdc385/Controlatron/releases/tag/v9.26-rust) (Rust) و[**إصدار v9.16**](https://github.com/mdc385/Controlatron/releases/tag/v9.26) (Java).
 
 | الملف | المكتبات الأصلية | يُستخدم على |
 | --- | --- | --- |
-| [**R-Controlatron-v9.16.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.25-rust/R-Controlatron-v9.25.apk) | `arm64-v8a` + `armeabi-v7a` | كل الهواتف — **موصى به** (Rust) |
-| [**Controlatron-v9.16.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.25/Controlatron-v9.25.apk) | Java خالص، بدون مكتبات أصلية | كل الهواتف والمحاكيات (Java) |
-| [**R-Controlatron-v9.16-arm64.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.25-rust/R-Controlatron-v9.25-arm64.apk) | `arm64-v8a` | الهواتف الحديثة 64-بت (حجم أصغر) |
-| [**R-Controlatron-v9.16-armv7.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.25-rust/R-Controlatron-v9.25-armv7.apk) | `armeabi-v7a` | الهواتف القديمة 32-بت |
+| [**R-Controlatron-v9.16.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.26-rust/R-Controlatron-v9.26.apk) | `arm64-v8a` + `armeabi-v7a` | كل الهواتف — **موصى به** (Rust) |
+| [**Controlatron-v9.16.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.26/Controlatron-v9.26.apk) | Java خالص، بدون مكتبات أصلية | كل الهواتف والمحاكيات (Java) |
+| [**R-Controlatron-v9.16-arm64.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.26-rust/R-Controlatron-v9.26-arm64.apk) | `arm64-v8a` | الهواتف الحديثة 64-بت (حجم أصغر) |
+| [**R-Controlatron-v9.16-armv7.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.26-rust/R-Controlatron-v9.26-armv7.apk) | `armeabi-v7a` | الهواتف القديمة 32-بت |
 
 كل ملف موقّع (v1 + v2 + v3) بمفتاح إصدار Controlatron ومُحاذى بـ
 `zipalign -P 16`.
@@ -265,7 +265,7 @@ USB (تعريفه موجود داخل ويندوز).
 </div>
 
 ### ⚙️ النظام
-- 11 لغة مع تبديل فوري ودعم كامل للعربية من اليمين إلى اليسار.
+- 5 لغات مع تبديل فوري ودعم كامل للعربية من اليمين إلى اليسار.
 - إبقاء الشاشة مضاءة، مكان زر القائمة، إظهار شاشة البداية، إعادة الشرح.
 - **الوضع الخفيف عند الخمول**: يتوقف بعد 1–30 دقيقة بدون لمس (5 دقائق
   افتراضيًا). يرسل التطبيق تقريرًا محايدًا مرة واحدة، يتوقف عن إرسال تقارير
@@ -413,7 +413,7 @@ USB (تعريفه موجود داخل ويندوز).
 │  hid.rs       مُرمِّز تقرير اليد من 7 بايت + جسر الاهتزاز             │
 │  update.rs    حالة التحديث المعروضة في الإعدادات ← النظام           │
 │  platform.rs  ملء الشاشة وإبقاء الشاشة مضاءة عبر JNI                 │
-│  i18n.rs      جدول النصوص لـ 11 لغة                                  │
+│  i18n.rs      جدول النصوص لـ 5 لغات                                  │
 └───────────────┬──────────────────────────────────────────────────────┘
                 │ JNI
 ┌───────────────▼──────────────────────────────────────────────────────┐
@@ -479,9 +479,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File R-Controlatron\build.ps1
 `javac` + `d8`، ويربط الموارد عبر `aapt2`، ثم يحزم ويحاذي (`zipalign -P 16`)
 ويوقّع ويتحقق من ثلاثة ملفات APK في مجلد `release/`:
 
-- `R-Controlatron-v9.25.apk` (شامل: arm64-v8a + armeabi-v7a)
-- `R-Controlatron-v9.25-arm64.apk`
-- `R-Controlatron-v9.25-armv7.apk`
+- `R-Controlatron-v9.26.apk` (شامل: arm64-v8a + armeabi-v7a)
+- `R-Controlatron-v9.26-arm64.apk`
+- `R-Controlatron-v9.26-armv7.apk`
 
 التطبيق العادي بلغة Java يحتاج SDK فقط (بدون NDK ولا Rust ولا gcc):
 
@@ -552,7 +552,7 @@ Chemkhi (Xoventic). جميع الحقوق محفوظة.
 ---
 
 <div align="center">
-<sub>Controlatron v9.25 · صُنع بلغة Rust · <a href="README.md">Read in English</a></sub>
+<sub>Controlatron v9.26 · صُنع بلغة Rust · <a href="README.md">Read in English</a></sub>
 </div>
 
 </div>

@@ -1936,7 +1936,7 @@ public class MainActivity extends Activity {
             { "Welcome", "This phone is now a gamepad." },
             { "Play", "The pad fills the screen. The round MENU button opens this drawer." },
             { "Pair", "Tap PAIR A PC, then add the pad in Windows, Android or Linux Bluetooth." },
-            { "Make it yours", "8 themes, a photo background, 11 languages, and a grid to align the buttons." }
+            { "Make it yours", "8 themes, a photo background, 5 languages, and a grid to align the buttons." }
         };
         final int last = pages.length - 1;
 
@@ -6572,7 +6572,7 @@ public class MainActivity extends Activity {
                 b.infoRow(b.t("App", "التطبيق"), "Controlatron", true);
                 b.infoRow(b.t("Developer", "المطوّر"), "Mouhamed Dhia Chemkhi", false);
                 b.infoRow(b.t("Publisher", "الناشر"), "Xoventic", false);
-                b.infoRow(b.t("Version", "الإصدار"), "9.25-Java", false);
+                b.infoRow(b.t("Version", "الإصدار"), "9.26-Java", false);
                 b.cardEnd(start, top);
 
                 b.section(b.t("Reset", "إعادة الضبط"));

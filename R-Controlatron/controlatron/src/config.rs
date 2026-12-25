@@ -161,7 +161,7 @@ pub struct Config {
     pub theme: usize,
     pub button_style: usize, // 0 Nintendo, 1 Xbox, 2 PlayStation
     pub stick_style_override: i32, // -1 follows button style
-    pub lang: i32, // 0 Arabic, 1 English, 2 Chinese, 3 Spanish, 4 French, 5 German, 6 Portuguese, 7 Russian, 8 Turkish
+    pub lang: i32, // 0 Arabic, 1 English, 2 Chinese, 3 Spanish, 4 French
     pub focus_mode: bool,
     pub floating_stick: bool,
     pub stick_free: bool,

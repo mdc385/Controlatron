@@ -3,6 +3,19 @@
 All notable releases of Controlatron. Download the APKs from
 [GitHub Releases](../../releases).
 
+## v9.26 - 2026-12-25
+
+Both apps (Controlatron 9.26-Java, versionCode 49; R-Controlatron 9.26-Rust,
+versionCode 28).
+
+- **Only 5 languages**: Arabic, English, Chinese, Spanish and French stay.
+  German, Portuguese, Russian, Turkish, Italian and Dutch are removed from
+  both apps (picker, config and translation tables). An old saved setting for
+  a removed language opens in English.
+- The translation tables for the removed languages were deleted, so the
+  R-Controlatron APK and the Java app are smaller.
+- Tutorial text now says 5 languages.
+
 ## v9.25 - 2026-12-25
 
 Both apps (Controlatron 9.25-Java, versionCode 48; R-Controlatron 9.25-Rust,

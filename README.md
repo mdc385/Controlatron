@@ -53,7 +53,7 @@ This repository holds two apps: **Controlatron** (normal Android app, Java) and 
 <td align="center"><img src="docs/images/screenshots/feel.png" alt="Feel settings" width="420" /><br/><b>🎛️ Feel</b><br/><sub>Deadzone, curves, swaps and report rate</sub></td>
 </tr>
 <tr>
-<td align="center"><img src="docs/images/screenshots/languages.png" alt="Language grid" width="420" /><br/><b>🌍 Languages</b><br/><sub>11 languages including full Arabic RTL</sub></td>
+<td align="center"><img src="docs/images/screenshots/languages.png" alt="Language grid" width="420" /><br/><b>🌍 Languages</b><br/><sub>5 languages including full Arabic RTL</sub></td>
 <td align="center"><img src="docs/images/screenshots/system.png" alt="System tab" width="420" /><br/><b>⚙️ System</b><br/><sub>Startup, snooze, profiles and about</sub></td>
 </tr>
 </table>
@@ -112,9 +112,8 @@ tap.
 </td>
 <td valign="top">
 
-### 🌍 11 languages
-العربية · English · 中文 · Español · Français · Deutsch · Português ·
-Русский · Türkçe · Italiano · Nederlands. Arabic is fully right-to-left,
+### 🌍 5 languages
+العربية · English · 中文 · Español · Français. Arabic is fully right-to-left,
 with a calligraphic splash screen.
 
 </td>
@@ -166,15 +165,15 @@ with a USB Bluetooth dongle (Windows has the driver built in).
 
 ## 📥 Download
 
-Get the latest APKs from the [**v9.25-rust release**](https://github.com/mdc385/Controlatron/releases/tag/v9.25-rust) (Rust) and the [**v9.25 release**](https://github.com/mdc385/Controlatron/releases/tag/v9.25) (Java).
+Get the latest APKs from the [**v9.26-rust release**](https://github.com/mdc385/Controlatron/releases/tag/v9.26-rust) (Rust) and the [**v9.26 release**](https://github.com/mdc385/Controlatron/releases/tag/v9.26) (Java).
 Every release ships signed APKs:
 
 | APK | Native libraries | Use it on |
 | --- | --- | --- |
-| [**R-Controlatron-v9.25.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.25-rust/R-Controlatron-v9.25.apk) | `arm64-v8a` + `armeabi-v7a` | Any phone — **recommended** (Rust) |
-| [**Controlatron-v9.25.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.25/Controlatron-v9.25.apk) | pure Java, no native libraries | Any phone or emulator (Java) |
-| [**R-Controlatron-v9.25-arm64.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.25-rust/R-Controlatron-v9.25-arm64.apk) | `arm64-v8a` | Modern 64-bit phones (smaller download) |
-| [**R-Controlatron-v9.25-armv7.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.25-rust/R-Controlatron-v9.25-armv7.apk) | `armeabi-v7a` | Older 32-bit phones |
+| [**R-Controlatron-v9.26.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.26-rust/R-Controlatron-v9.26.apk) | `arm64-v8a` + `armeabi-v7a` | Any phone — **recommended** (Rust) |
+| [**Controlatron-v9.26.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.26/Controlatron-v9.26.apk) | pure Java, no native libraries | Any phone or emulator (Java) |
+| [**R-Controlatron-v9.26-arm64.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.26-rust/R-Controlatron-v9.26-arm64.apk) | `arm64-v8a` | Modern 64-bit phones (smaller download) |
+| [**R-Controlatron-v9.26-armv7.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.26-rust/R-Controlatron-v9.26-armv7.apk) | `armeabi-v7a` | Older 32-bit phones |
 
 Each APK is signed (v1 + v2 + v3) with the Controlatron release key and
 aligned with `zipalign -P 16`.
@@ -270,7 +269,7 @@ Older changes are listed in [CHANGELOG.md](CHANGELOG.md).
 </div>
 
 ### ⚙️ System
-- 11 languages with instant switching and full RTL for Arabic.
+- 5 languages with instant switching and full RTL for Arabic.
 - Keep screen on, menu side, show splash screen, replay tutorial.
 - **Snooze when idle**: off after 1–30 minutes without touch (5 minutes by
   default). The app sends a neutral report once, stops input reports, dims
@@ -487,9 +486,9 @@ The script compiles the Rust crate for three ABIs, compiles the Java bridges
 with `javac` + `d8`, links resources with `aapt2`, then packs, aligns
 (`zipalign -P 16`), signs and verifies three APKs in `release/`:
 
-- `R-Controlatron-v9.25.apk` (universal: arm64-v8a + armeabi-v7a)
-- `R-Controlatron-v9.25-arm64.apk`
-- `R-Controlatron-v9.25-armv7.apk`
+- `R-Controlatron-v9.26.apk` (universal: arm64-v8a + armeabi-v7a)
+- `R-Controlatron-v9.26-arm64.apk`
+- `R-Controlatron-v9.26-armv7.apk`
 
 It also builds `R-Controlatron-x86_64-test.apk` in `R-Controlatron/build/`
 for the x86_64 emulator; that APK is not released.
@@ -500,7 +499,7 @@ The normal Java app needs only the SDK (no NDK, no Rust, no gcc):
 powershell -NoProfile -ExecutionPolicy Bypass -File Controlatron\build.ps1
 ```
 
-It builds `Controlatron-v9.25.apk` into `release/`.
+It builds `Controlatron-v9.26.apk` into `release/`.
 
 No Gradle is used.
 
