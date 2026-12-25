@@ -42,192 +42,18 @@ fn round_rect_path(x: f32, y: f32, w: f32, h: f32, r: f32) -> Option<tiny_skia::
     pb.finish()
 }
 
-/// Experimental 3D pad buttons: a raised face with a coloured rim, a darker
-/// lip and a soft shadow. D-pad keys get a rounded-square base, shoulders a
-/// pill and the other keys a circle. The original glyph art sits on top so
-/// the real button face stays visible.
-fn draw_glyph_3d(
-    pix: &mut Pixmap,
-    assets: &Assets,
-    pal: &Palette,
-    ctl: i32,
-    bmp_idx: usize,
-    x: f32,
-    y: f32,
-    r: f32,
-    on: bool,
-    off: [f32; 2],
-) {
-    let (face_col, edge_col) = match ctl {
-        C_A => (0xFF34D399u32, 0xFF0E8A5Cu32),
-        C_B => (0xFFF87171u32, 0xFFB02A2Au32),
-        C_X => (0xFF60A5FAu32, 0xFF2563EBu32),
-        C_Y => (0xFFFBBF24u32, 0xFFB45309u32),
-        _ => {
-            let f = if pal.light_panel() {
-                blend(pal.panel, 0xFF000000, 0.12)
-            } else {
-                blend(pal.panel, 0xFFFFFFFF, 0.30)
-            };
-            (f, blend(f, 0xFF000000, 0.52))
-        }
-    };
-    let pill = matches!(ctl, C_L | C_R | C_ZL | C_ZR);
-    let dpad = matches!(ctl, C_UP | C_RIGHT | C_DOWN | C_LEFT);
-    let small = matches!(ctl, C_PLUS | C_MINUS | C_HOME | C_CAPTURE | C_L3 | C_R3);
-    let depth = r * if pill { 0.24 } else if dpad { 0.22 } else if small { 0.34 } else { 0.26 };
-    let depth = depth.max(2.0);
-    // Real 3D press: the face tilts toward the side of the touch point.
-    // Pressing the top edge sends the top edge in; the dark lip stays below
-    // and shows on the opposite side. A centre touch sinks straight down.
-    let press = if on { depth * 0.62 } else { 0.0 };
-    let (ox, oy) = if on {
-        let l = (off[0] * off[0] + off[1] * off[1]).sqrt();
-        if l > 0.05 {
-            let k = l.min(1.0) / l;
-            (off[0] * k * press, off[1] * k * press)
-        } else {
-            (0.0, press * 0.55)
-        }
-    } else {
-        (0.0, 0.0)
-    };
-    let fx = x + ox;
-    let fy = y + oy;
-    let lip_shift = if on { depth * 0.86 } else { depth };
-
-    let mut shadow = Paint::default();
-    shadow.anti_alias = true;
-    shadow.set_color(Color::from_rgba8(0, 0, 0, if on { 0x40 } else { 0x60 }));
-
-    let top_hi = if on { 0.08 } else { 0.38 };
-    let bot_dark = if on { 0.26 } else { 0.20 };
-
-    let (bw, bh, brad) = if pill {
-        (r * 2.36, r * 1.82, r * 0.84)
-    } else if dpad {
-        (r * 2.26, r * 2.26, r * 0.62)
-    } else {
-        (0.0, 0.0, 0.0)
-    };
-
-    if bw > 0.0 {
-        let base_x = x - bw / 2.0;
-        let bx = fx - bw / 2.0;
-        if let Some(path) = round_rect_path(base_x, y + depth * 1.18 - bh / 2.0, bw, bh, brad) {
-            pix.fill_path(&path, &shadow, FillRule::Winding, Transform::identity(), None);
-        }
-        if let Some(path) = round_rect_path(base_x, y + lip_shift - bh / 2.0, bw, bh, brad) {
-            let mut lp = Paint::default();
-            lp.anti_alias = true;
-            lp.set_color(argb(edge_col));
-            pix.fill_path(&path, &lp, FillRule::Winding, Transform::identity(), None);
-        }
-        if let Some(path) = round_rect_path(bx, fy - bh / 2.0, bw, bh, brad) {
-            let mut fp = Paint::default();
-            fp.anti_alias = true;
-            if let Some(sh) = LinearGradient::new(
-                Point::from_xy(fx, fy - bh / 2.0),
-                Point::from_xy(fx, fy + bh / 2.0),
-                vec![
-                    GradientStop::new(0.0, argb(blend(face_col, 0xFFFFFFFF, top_hi))),
-                    GradientStop::new(0.52, argb(face_col)),
-                    GradientStop::new(1.0, argb(blend(face_col, 0xFF000000, bot_dark))),
-                ],
-                SpreadMode::Pad,
-                Transform::identity(),
-            ) {
-                fp.shader = sh;
-            }
-            pix.fill_path(&path, &fp, FillRule::Winding, Transform::identity(), None);
-            // Thin light rim inset along the face edge.
-            let inset = r * 0.07;
-            if let Some(rim) = round_rect_path(
-                bx + inset,
-                fy - bh / 2.0 + inset,
-                bw - inset * 2.0,
-                bh - inset * 2.0,
-                (brad - inset).max(0.0),
-            ) {
-                let mut rp = Paint::default();
-                rp.anti_alias = true;
-                rp.set_color(Color::from_rgba8(255, 255, 255, if on { 0x24 } else { 0x3C }));
-                let stroke = Stroke {
-                    width: 1.3f32.max(r * 0.045),
-                    line_cap: LineCap::Round,
-                    ..Default::default()
-                };
-                pix.stroke_path(&rim, &rp, &stroke, Transform::identity(), None);
-            }
-        }
-    } else {
-        let br = r * 1.22;
-        fill_circle(pix, x, y + depth * 1.18, br * 1.02, &shadow);
-        let mut lp = Paint::default();
-        lp.anti_alias = true;
-        lp.set_color(argb(edge_col));
-        fill_circle(pix, x, y + lip_shift, br, &lp);
-        let mut fp = Paint::default();
-        fp.anti_alias = true;
-        if let Some(sh) = RadialGradient::new(
-            Point::from_xy(fx - br * 0.38, fy - br * 0.46),
-            Point::from_xy(fx, fy),
-            br * 1.75,
-            vec![
-                GradientStop::new(0.0, argb(blend(face_col, 0xFFFFFFFF, if on { 0.10 } else { 0.44 }))),
-                GradientStop::new(0.55, argb(face_col)),
-                GradientStop::new(1.0, argb(blend(face_col, 0xFF000000, bot_dark))),
-            ],
-            SpreadMode::Pad,
-            Transform::identity(),
-        ) {
-            fp.shader = sh;
-        }
-        fill_circle(pix, fx, fy, br, &fp);
-        // Soft specular dot near the top-left of the cap.
-        let mut spec = Paint::default();
-        spec.anti_alias = true;
-        spec.set_color(Color::from_rgba8(255, 255, 255, if on { 0x20 } else { 0x40 }));
-        fill_circle(pix, fx - br * 0.36, fy - br * 0.42, br * 0.17, &spec);
-    }
-
-    if let Some(b) = assets.get(bmp_idx) {
-        let size = r * 2.06;
-        draw_bitmap(
-            pix,
-            b,
-            fx,
-            fy,
-            size,
-            FilterQuality::Bilinear,
-            if on { 0.88 } else { 1.0 },
-        );
-    }
-    if on {
-        let mut ring = Paint::default();
-        ring.anti_alias = true;
-        ring.set_color(Color::from_rgba8(255, 255, 255, 0x48));
-        stroke_circle(pix, fx, fy, r * 0.98, &ring, 1.5f32.max(r * 0.06));
-    }
-}
-
 fn draw_glyph(
     pix: &mut Pixmap,
     assets: &Assets,
     g: &Geometry,
-    cfg: &Config,
-    pal: &Palette,
+    _cfg: &Config,
+    _pal: &Palette,
     ctl: i32,
     bmp_idx: usize,
     on: bool,
-    off: [f32; 2],
 ) {
     let p = g.pc[ctl as usize];
     let (x, y, r) = (p[0], p[1], p[2]);
-    if cfg.buttons3d {
-        draw_glyph_3d(pix, assets, pal, ctl, bmp_idx, x, y, r, on, off);
-        return;
-    }
     if on {
         let mut white = Paint::default();
         white.anti_alias = true;
@@ -473,7 +299,7 @@ impl Renderer {
 
         // Buttons: D-pad, face, shoulders, system keys, L3/R3.
         for (ctl, bmp) in button_list(&self.asset_store, &cfg) {
-            draw_glyph(&mut pixmap, &self.asset_store, g, &cfg, &pal, ctl, bmp, false, [0.0, 0.0]);
+            draw_glyph(&mut pixmap, &self.asset_store, g, &cfg, &pal, ctl, bmp, false);
         }
 
         // MENU button: raised 3D gradient disc with a darker lip and white bars.
@@ -618,7 +444,6 @@ impl Renderer {
                         ctl,
                         bmp,
                         true,
-                        input.press_off[ctl as usize],
                     );
                 }
             }
@@ -698,7 +523,6 @@ impl Renderer {
                     ctl,
                     bmp,
                     true,
-                    input.press_off[i],
                 );
             }
         }

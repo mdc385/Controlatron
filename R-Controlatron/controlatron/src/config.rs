@@ -160,7 +160,6 @@ impl Palette {
 pub struct Config {
     pub theme: usize,
     pub button_style: usize, // 0 Nintendo, 1 Xbox, 2 PlayStation
-    pub buttons3d: bool, // experimental raised pad buttons
     pub stick_style_override: i32, // -1 follows button style
     pub lang: i32, // 0 Arabic, 1 English, 2 Chinese, 3 Spanish, 4 French, 5 German, 6 Portuguese, 7 Russian, 8 Turkish
     pub focus_mode: bool,
@@ -203,7 +202,6 @@ impl Default for Config {
         Self {
             theme: 0,
             button_style: 0,
-            buttons3d: false,
             stick_style_override: 2,
             lang: 0,
             focus_mode: false,
@@ -269,7 +267,6 @@ impl Config {
     pub fn copy_tuning_from(&mut self, other: &Config) {
         self.theme = other.theme;
         self.button_style = other.button_style;
-        self.buttons3d = other.buttons3d;
         self.stick_style_override = other.stick_style_override;
         self.focus_mode = other.focus_mode;
         self.floating_stick = other.floating_stick;
@@ -345,7 +342,6 @@ impl Config {
             match key {
                 "theme" => cfg.theme = v.clamp(0, THEME_COUNT as i64 - 1) as usize,
                 "button_style" => cfg.button_style = v.clamp(0, 2) as usize,
-                "buttons3d" => cfg.buttons3d = v != 0,
                 "stick_style_override" => cfg.stick_style_override = v.clamp(-1, 2) as i32,
                 "lang" => {
                     cfg.lang = i18n::clamp_lang(v as i32) as i32;
@@ -400,7 +396,7 @@ impl Config {
         let b = |v: bool| if v { 1 } else { 0 };
         let body = format!(
             "version=1\n\
-             theme={}\nbutton_style={}\nbuttons3d={}\nstick_style_override={}\n\
+             theme={}\nbutton_style={}\nstick_style_override={}\n\
              lang={}\narabic={}\nchinese={}\nfocus_mode={}\nfloating_stick={}\nstick_free={}\n\
              stick_free_pct={}\nstick_range_pct={}\ninvert_x={}\ninvert_y={}\n\
              deadzone_pct={}\ncurve={}\nreport_rate={}\nhaptics={}\nhaptic_pct={}\nhaptic_ms={}\n\
@@ -408,7 +404,6 @@ impl Config {
              ui_scale_pct={}\nstick_scale_pct={}\nbutton_pct={}\nmenu_scale_pct={}\nturbo_mask={}\nturbo_hz={}\nidle_snooze={}\nidle_minutes={}\n",
             self.theme,
             self.button_style,
-            b(self.buttons3d),
             self.stick_style_override,
             self.lang(),
             b(self.rtl()),

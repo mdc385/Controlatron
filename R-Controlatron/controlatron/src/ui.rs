@@ -44,7 +44,6 @@ pub enum Action {
     SetTab(usize),
     Theme(usize),
     ButtonStyle(usize),
-    ToggleButtons3d,
     StickStyle(i32),
     Language(usize),
     Preset(usize),
@@ -1007,10 +1006,10 @@ impl<'a> B<'a> {
     }
 
     fn section(&mut self, title: &str) {
-        self.y += self.dp(16.0);
-        let size = self.dp(12.5);
+        self.y += self.dp(18.0);
+        let size = self.dp(13.5);
         let cy = self.y + size * 0.45 + self.dp(1.0);
-        let dot_r = self.dp(3.0);
+        let dot_r = self.dp(3.5);
         if self.rtl {
             let dot_cx = self.x + self.cw - self.dp(4.0);
             self.ws.push(W::Circle {
@@ -1048,7 +1047,7 @@ impl<'a> B<'a> {
                 true,
             );
         }
-        self.y += size + self.dp(11.0);
+        self.y += size + self.dp(12.0);
     }
 
     fn hint(&mut self, s: &str) {
@@ -1080,7 +1079,7 @@ impl<'a> B<'a> {
         chevron: bool,
         lead: Option<Lead>,
     ) {
-        let h = self.dp(54.0);
+        let h = self.dp(58.0);
         let depth = self.dp(2.5);
         let top = self.y;
         let face = RectF::new(
@@ -1096,8 +1095,8 @@ impl<'a> B<'a> {
             edge: self.neutral_edge(),
             depth,
         });
-        let left = face.x + self.dp(14.0);
-        let right = face.x + face.w - self.dp(14.0);
+        let left = face.x + self.dp(16.0);
+        let right = face.x + face.w - self.dp(16.0);
         let cy = face.y + face.h / 2.0;
         let size = self.dp(15.0);
         let base = cy + size * 0.35;
@@ -1203,7 +1202,7 @@ impl<'a> B<'a> {
 
 
     fn info_row(&mut self, label: &str, value: &str, first: bool) {
-        let h = self.dp(50.0);
+        let h = self.dp(54.0);
         let top = self.y;
         let left = self.x + self.dp(16.0);
         let right = self.x + self.cw - self.dp(16.0);
@@ -1232,7 +1231,7 @@ impl<'a> B<'a> {
     }
 
     fn toggle_row(&mut self, label: &str, on: bool, action: Action, _first: bool) {
-        let h = self.dp(54.0);
+        let h = self.dp(58.0);
         let depth = self.dp(2.5);
         let top = self.y;
         let face = RectF::new(
@@ -1248,8 +1247,8 @@ impl<'a> B<'a> {
             edge: self.neutral_edge(),
             depth,
         });
-        let left = face.x + self.dp(14.0);
-        let right = face.x + face.w - self.dp(14.0);
+        let left = face.x + self.dp(16.0);
+        let right = face.x + face.w - self.dp(16.0);
         let cy = face.y + face.h / 2.0;
         let size = self.dp(15.0);
         let base = cy + size * 0.35;
@@ -1270,7 +1269,7 @@ impl<'a> B<'a> {
     }
 
     fn choice_row(&mut self, label: &str, options: Vec<(String, Action, bool)>, first: bool) {
-        let h = self.dp(66.0);
+        let h = self.dp(70.0);
         let depth = self.dp(4.0);
         let top = self.y;
         let left = self.x + self.dp(16.0);
@@ -1766,7 +1765,7 @@ impl<'a> B<'a> {
         icon: Option<IconKind>,
         badge: bool,
     ) {
-        let h = self.dp(50.0);
+        let h = self.dp(54.0);
         let depth = self.dp(5.0);
         let rect = RectF::new(self.x, self.y + self.dp(2.0), self.cw, h);
         let rad = h / 2.0;
@@ -2057,7 +2056,7 @@ fn build_menu(b: &mut B) {
 
     b.y += b.dp(14.0);
     let foot_size = b.dp(11.0);
-    let foot = "R-Controlatron 9.23-Rust".to_string();
+    let foot = "R-Controlatron 9.24-Rust".to_string();
     b.text_at(
         b.x + b.cw / 2.0,
         b.y + foot_size,
@@ -2119,15 +2118,7 @@ fn build_settings(b: &mut B, tab: usize) {
                 (b.button_style_name(2), Action::ButtonStyle(2), bs == 2),
             ];
             b.choice_row(&face_lbl, face_options, false);
-            let exp_lbl = b.t("3D buttons (experimental)", "أزرار ثلاثية الأبعاد (تجريبي)");
-            b.toggle_row(&exp_lbl, b.cfg.buttons3d, Action::ToggleButtons3d, false);
             b.card_end(start, top);
-            if b.cfg.buttons3d {
-                b.hint(&b.t(
-                    "Experimental - not finished yet. The 3D look is a preview; some shapes are still simple.",
-                    "تجريبي - غير مكتمل بعد. المظهر ثلاثي الأبعاد معاينة؛ بعض الأشكال ما زالت بسيطة.",
-                ));
-            }
         }
         2 => {
             // Feel tab: stick, haptics, buttons and performance.
@@ -2456,7 +2447,7 @@ fn build_settings(b: &mut B, tab: usize) {
             let pub_lbl = b.t("Publisher", "الناشر");
             b.info_row(&pub_lbl, "Xoventic", false);
             let ver = b.t("Version", "الإصدار");
-            b.info_row(&ver, "9.13-Rust", false);
+            b.info_row(&ver, "9.24-Rust", false);
             b.card_end(start, top);
 
             b.section(&b.t("Reset", "إعادة الضبط"));
@@ -4194,6 +4185,7 @@ impl Ui {
             self.hits.push(Hot { rect: shifted, hit });
             self.hit_btns.push(c.hit_btns.get(i).copied().flatten());
         }
+        draw_scrollbar(frame, RectF::new(dx, area_y, dw, area_h), scroll, scroll_max, rtl, pal, dp);
         self.draw_press(frame, text, rtl, area_x, area_y - scroll, area);
     }
 
@@ -4308,7 +4300,53 @@ impl Ui {
             self.hits.push(Hot { rect: shifted, hit });
             self.hit_btns.push(c.hit_btns.get(i).copied().flatten());
         }
+        draw_scrollbar(
+            frame,
+            RectF::new(0.0, 12.0 * dp, w, h - 24.0 * dp),
+            scroll,
+            scroll_max,
+            cfg.rtl(),
+            pal,
+            dp,
+        );
         self.draw_press(frame, text, cfg.rtl(), 0.0, slide - scroll, RectF::new(0.0, 0.0, w, h));
+    }
+}
+
+/// Slim scroll indicator for menu and settings when the list scrolls.
+fn draw_scrollbar(
+    frame: &mut Pixmap,
+    area: RectF,
+    scroll: f32,
+    scroll_max: f32,
+    rtl: bool,
+    pal: &Palette,
+    dp: f32,
+) {
+    if scroll_max <= 1.0 || area.h <= 0.0 {
+        return;
+    }
+    let tw = 3.5 * dp;
+    let pad = 5.0 * dp;
+    let x = if rtl { area.x + pad } else { area.x + area.w - tw - pad };
+    let mut bh = (area.h * area.h / (area.h + scroll_max)).max(28.0 * dp);
+    if bh > area.h {
+        bh = area.h;
+    }
+    let frac = (scroll / scroll_max).clamp(0.0, 1.0);
+    let y = area.y + (area.h - bh) * frac;
+    let c = blend(pal.text, pal.bg, 0.55);
+    let mut p = Paint::default();
+    p.anti_alias = true;
+    p.set_color(Color::from_rgba8(
+        ((c >> 16) & 0xFF) as u8,
+        ((c >> 8) & 0xFF) as u8,
+        (c & 0xFF) as u8,
+        125,
+    ));
+    let half = tw / 2.0;
+    if let Some(path) = round_rect_path(x, y, tw, bh, [half, half, half, half]) {
+        frame.fill_path(&path, &p, tiny_skia::FillRule::Winding, Transform::identity(), None);
     }
 }
 
@@ -4789,10 +4827,6 @@ pub fn apply_action(action: &Action, cfg: &mut Config, ui: &mut Ui) -> Applied {
         }
         Action::ButtonStyle(i) => {
             cfg.button_style = (*i).min(2);
-            changed = true;
-        }
-        Action::ToggleButtons3d => {
-            cfg.buttons3d = !cfg.buttons3d;
             changed = true;
         }
         Action::StickStyle(v) => {

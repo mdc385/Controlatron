@@ -813,7 +813,7 @@ fn diag_report(cfg: &Config, h: &Hid) -> String {
         _ => 500,
     };
     format!(
-        "R-Controlatron 9.23-Rust diagnostics\nLink: {link}\nPC: {}\nLink time: {link_time}\nLatency: {} ms\nReport rate: {rate} Hz\nReports sent: {}\nSend failures: {}\nReconnects: {}\nTheme: {}\nLanguage: {}\n",
+        "R-Controlatron 9.24-Rust diagnostics\nLink: {link}\nPC: {}\nLink time: {link_time}\nLatency: {} ms\nReport rate: {rate} Hz\nReports sent: {}\nSend failures: {}\nReconnects: {}\nTheme: {}\nLanguage: {}\n",
         if h.host.is_empty() { "-" } else { h.host.as_str() },
         h.latency_ms.max(0),
         h.sent,

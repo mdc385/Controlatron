@@ -3,6 +3,24 @@
 All notable releases of Controlatron. Download the APKs from
 [GitHub Releases](../../releases).
 
+## v9.24 - 2026-12-25
+
+Both apps (Controlatron 9.24-Java, versionCode 47; R-Controlatron 9.24-Rust,
+versionCode 26).
+
+- **Removed the experimental "3D buttons" feature** from both apps: the
+  toggle, the hint and the separate drawing code are gone.
+- **Removed old unused Java menu/settings code**: about 2,400 lines of the old
+  view-based panels that were never shown (the app uses the canvas UI).
+- **GUI polish in both apps**:
+  - taller rows and larger touch targets: list rows 54 -> 58 dp, info rows
+    50 -> 54 dp, choice rows 66 -> 70 dp, action buttons 50 -> 54 dp;
+  - more horizontal padding in rows (14 -> 16 dp);
+  - section headers are larger (12.5 -> 13.5 dp) with more space above;
+  - a slim scroll bar shows in the menu and in settings when the list scrolls.
+- **Version text fixed**: the R-Controlatron About screen showed 9.13-Rust
+  and Controlatron showed 9.21-Java; both now show 9.24.
+
 ## v9.23 - 2026-12-25
 
 Both apps (Controlatron 9.23-Java, versionCode 46; R-Controlatron 9.23-Rust,

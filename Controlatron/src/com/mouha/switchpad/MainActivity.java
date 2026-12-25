@@ -205,8 +205,7 @@ public class MainActivity extends Activity {
     /* false = real-controller stick, true = normal mobile-game stick. */
     private boolean floatingStick = true;
     private int stickRangePct = 100;
-    /* v8.0 feel options. 3D buttons are experimental and off by default. */
-    private boolean buttons3d = false, stickFree = true;
+    private boolean stickFree = true;
     private boolean hapticButtons = true, hapticStick = true;
     private boolean uiSounds = true, connSounds = true;
     private boolean cutoutOn = true, focusMode = false;
@@ -458,11 +457,6 @@ public class MainActivity extends Activity {
     }
 
     /* ---- native UI (menu / settings / colour) ---------------------------- */
-    private int statusBarPx() {
-        int id = getResources().getIdentifier("status_bar_height", "dimen", "android");
-        if (id <= 0) return 0;
-        try { return getResources().getDimensionPixelSize(id); } catch (Throwable t) { return 0; }
-    }
 
     private float uiMm() {
         if (view != null && view.getWidth() > 0 && view.getHeight() > 0) {
@@ -499,21 +493,7 @@ public class MainActivity extends Activity {
     /** Every visible label goes through here, so Arabic is complete. */
     private String tr(String en) { return Strings.t(en); }
 
-    private TextView uiTitle(String s, float px) {
-        TextView t = uiText(s, dp(20f));
-        t.setTextColor(accentBright());
-        t.setTypeface(uiFace("sans-serif-medium", false));
-        t.setLetterSpacing(Strings.arabic ? 0f : 0.02f);
-        return t;
-    }
 
-    private TextView uiSub(String s, float px) {
-        TextView t = uiText(s, dp(13f));
-        t.setTextColor(blend(textColor(), bg(), 0.26f));
-        t.setLineSpacing(dp(3f), 1f);
-        if (Strings.arabic) t.setTextDirection(View.TEXT_DIRECTION_RTL);
-        return t;
-    }
 
     /** Small uppercase section label: gives the settings a grouped look. */
     private void section(LinearLayout parent, String title) {
@@ -582,13 +562,6 @@ public class MainActivity extends Activity {
         return t;
     }
 
-    private TextView uiHint(String s) {
-        TextView t = uiText(s, dp(12.5f));
-        t.setTextColor(quietText());
-        t.setLineSpacing(dp(3f), 1f);
-        if (Strings.arabic) t.setTextDirection(View.TEXT_DIRECTION_RTL);
-        return t;
-    }
 
     private void addRow(LinearLayout parent, View row) {
         addRow(parent, row, 0f);
@@ -601,58 +574,10 @@ public class MainActivity extends Activity {
         parent.addView(row, lp);
     }
 
-    private void addGap(LinearLayout parent, float heightDp) {
-        View v = new View(this);
-        parent.addView(v, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, (int) dp(heightDp)));
-    }
 
     /** Quiet grouped container: rounded surface, no heavy borders. */
-    private LinearLayout group() {
-        LinearLayout g = new LinearLayout(this);
-        g.setOrientation(LinearLayout.VERTICAL);
-        GradientDrawable gd = new GradientDrawable();
-        gd.setColor(surfaceColor());
-        gd.setCornerRadius(dp(18f));
-        gd.setStroke(1, hairline());
-        g.setBackground(gd);
-        g.setPadding((int) dp(14f), (int) dp(7f), (int) dp(14f), (int) dp(7f));
-        return g;
-    }
 
     /** Big page title, quiet version line, optional back pill. */
-    private LinearLayout pageHead(String title, String subtitle, boolean back) {
-        LinearLayout wrap = new LinearLayout(this);
-        wrap.setOrientation(LinearLayout.VERTICAL);
-        if (back) {
-            /* In English the arrow follows the word. In Arabic the same
-               arrow lands at the end of the reading order, on the left. */
-            Button b = uiOutlineAction(tr("BACK") + "  \u203A", new View.OnClickListener() {
-                @Override public void onClick(View v) { showPanel(SCREEN_MENU); }
-            });
-            b.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, dp(13f));
-            LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT, (int) dp(38f));
-            b.setLayoutParams(bp);
-            b.setMinimumHeight((int) dp(38f));
-            b.setPadding((int) dp(16f), 0, (int) dp(16f), 0);
-            wrap.addView(b);
-        }
-        TextView t = uiText(title, dp(27f));
-        t.setTextColor(textColor());
-        t.setTypeface(uiFace("sans-serif-black", false));
-        t.setLetterSpacing(Strings.arabic ? 0f : -0.01f);
-        LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        tp.topMargin = (int) dp(back ? 14f : 0f);
-        t.setLayoutParams(tp);
-        wrap.addView(t);
-        TextView s = uiText(subtitle, dp(12.5f));
-        s.setTextColor(quietText());
-        s.setLetterSpacing(Strings.arabic ? 0f : 0.02f);
-        wrap.addView(s);
-        return wrap;
-    }
 
     /** Tappable navigation row: label left, detail and chevron right. */
     private LinearLayout navRow(String label, String detail, final Runnable click) {
@@ -696,172 +621,15 @@ public class MainActivity extends Activity {
         return r;
     }
 
-    private void divider(LinearLayout parent) {
-        View v = new View(this);
-        v.setBackgroundColor(hairline());
-        parent.addView(v, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, (int) dp(0.7f))));
-    }
 
     /** Segmented control for the three settings pages. */
-    private LinearLayout tabBar() {
-        LinearLayout seg = new LinearLayout(this);
-        seg.setOrientation(LinearLayout.HORIZONTAL);
-        GradientDrawable gd = new GradientDrawable();
-        gd.setColor(lightSurface(panel()) ? blend(panel(), 0xFF000000, 0.06f)
-                : blend(panel(), 0xFF000000, 0.30f));
-        gd.setCornerRadius(dp(15f));
-        gd.setStroke(1, hairline());
-        seg.setBackground(gd);
-        seg.setPadding((int) dp(4f), (int) dp(4f), (int) dp(4f), (int) dp(4f));
-        String[] tabs = { tr("Pad"), tr("Look"), tr("Feel"), tr("System") };
-        for (int i = 0; i < tabs.length; i++) {
-            final int page = i;
-            boolean on = settingsPage == i;
-            TextView t = uiText(tabs[i], dp(13.5f));
-            t.setGravity(Gravity.CENTER);
-            t.setSingleLine(true);
-            t.setTextColor(on ? onAccent() : quietText());
-            t.setTypeface(uiFace("sans-serif-medium", false));
-            GradientDrawable bg = new GradientDrawable();
-            bg.setCornerRadius(dp(12f));
-            bg.setColor(on ? accent() : Color.TRANSPARENT);
-            t.setBackground(bg);
-            t.setPadding(0, (int) dp(9f), 0, (int) dp(9f));
-            t.setClickable(true);
-            t.setOnClickListener(new View.OnClickListener() {
-                @Override public void onClick(View v) {
-                    if (settingsPage == page) return;
-                    settingsPage = page;
-                    scrollToTopOnce = true;
-                    showPanel(SCREEN_SETTINGS);
-                }
-            });
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-            if (i > 0) lp.leftMargin = (int) dp(4f);
-            t.setLayoutParams(lp);
-            seg.addView(t);
-        }
-        return seg;
-    }
 
     /** Small round icon button: one tap, no label, no wide surface. */
-    private View iconButton(int iconRes, String desc, final Runnable click) {
-        ImageView iv = new ImageView(this);
-        int size = (int) dp(40f);
-        iv.setLayoutParams(new LinearLayout.LayoutParams(size, size));
-        iv.setImageResource(iconRes);
-        iv.setColorFilter(textColor(), PorterDuff.Mode.SRC_IN);
-        GradientDrawable gd = new GradientDrawable();
-        gd.setShape(GradientDrawable.OVAL);
-        gd.setColor(lightSurface(panel()) ? blend(panel(), 0xFF000000, 0.06f)
-                : blend(panel(), 0xFFFFFFFF, 0.07f));
-        gd.setStroke(1, hairline());
-        iv.setBackground(ripple(gd, blend(accent(), 0xFFFFFFFF, 0.18f)));
-        int ip = (int) dp(10f);
-        iv.setPadding(ip, ip, ip, ip);
-        iv.setContentDescription(desc);
-        iv.setClickable(true);
-        iv.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { click.run(); }
-        });
-        return iv;
-    }
 
     /** Round icon with a small caption, used for the two quick actions. */
-    private View iconAction(int iconRes, String label, boolean primary, final Runnable click) {
-        LinearLayout col = new LinearLayout(this);
-        col.setOrientation(LinearLayout.VERTICAL);
-        col.setGravity(Gravity.CENTER);
-        col.setPadding((int) dp(10f), (int) dp(6f), (int) dp(10f), (int) dp(6f));
-        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
-                (int) dp(104f), ViewGroup.LayoutParams.WRAP_CONTENT);
-        clp.leftMargin = (int) dp(4f);
-        clp.rightMargin = (int) dp(4f);
-        col.setLayoutParams(clp);
-
-        ImageView iv = new ImageView(this);
-        int size = (int) dp(50f);
-        iv.setLayoutParams(new LinearLayout.LayoutParams(size, size));
-        iv.setImageResource(iconRes);
-        iv.setColorFilter(primary ? onAccent() : accentBright(), PorterDuff.Mode.SRC_IN);
-        GradientDrawable gd = new GradientDrawable();
-        gd.setShape(GradientDrawable.OVAL);
-        gd.setColor(primary ? accent() : blend(accent(), panel(), 0.26f));
-        gd.setStroke(1, primary ? blend(accent(), 0xFFFFFFFF, 0.22f) : hairline());
-        iv.setBackground(ripple(gd, blend(accent(), 0xFFFFFFFF, 0.22f)));
-        int ip = (int) dp(13f);
-        iv.setPadding(ip, ip, ip, ip);
-        col.addView(iv);
-
-        TextView t = uiText(label, dp(11.5f));
-        t.setTextColor(primary ? accentBright() : quietText());
-        t.setGravity(Gravity.CENTER);
-        t.setSingleLine(true);
-        t.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        t.setTypeface(uiFace("sans-serif-medium", true));
-        LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        tp.topMargin = (int) dp(6f);
-        t.setLayoutParams(tp);
-        col.addView(t);
-
-        col.setClickable(true);
-        col.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { click.run(); }
-        });
-        return col;
-    }
 
     /** Small round action for the four top buttons in the side menu. */
-    private View roundAction(int iconRes, String label, boolean primary, final Runnable click) {
-        LinearLayout col = new LinearLayout(this);
-        col.setOrientation(LinearLayout.VERTICAL);
-        col.setGravity(Gravity.CENTER);
-        col.setPadding((int) dp(3f), (int) dp(4f), (int) dp(3f), (int) dp(4f));
-        col.setLayoutParams(new LinearLayout.LayoutParams(0,
-                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-        ImageView iv = new ImageView(this);
-        int size = (int) dp(46f);
-        iv.setLayoutParams(new LinearLayout.LayoutParams(size, size));
-        iv.setImageResource(iconRes);
-        iv.setColorFilter(primary ? onAccent() : accentBright(), PorterDuff.Mode.SRC_IN);
-        GradientDrawable gd = new GradientDrawable();
-        gd.setShape(GradientDrawable.OVAL);
-        gd.setColor(primary ? accent() : blend(accent(), panel(), 0.26f));
-        gd.setStroke(1, primary ? blend(accent(), 0xFFFFFFFF, 0.22f) : hairline());
-        iv.setBackground(ripple(gd, blend(accent(), 0xFFFFFFFF, 0.22f)));
-        int ip = (int) dp(12f);
-        iv.setPadding(ip, ip, ip, ip);
-        col.addView(iv);
-
-        TextView t = uiText(label, dp(10.5f));
-        t.setTextColor(primary ? accentBright() : quietText());
-        t.setGravity(Gravity.CENTER);
-        t.setSingleLine(true);
-        t.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        t.setTypeface(uiFace("sans-serif-medium", true));
-        LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        tp.topMargin = (int) dp(6f);
-        t.setLayoutParams(tp);
-        col.addView(t);
-
-        col.setClickable(true);
-        col.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { click.run(); }
-        });
-        return col;
-    }
-
-    private GradientDrawable rounded(int color, float radius) {
-        GradientDrawable gd = new GradientDrawable();
-        gd.setColor(color);
-        gd.setCornerRadius(radius);
-        return gd;
-    }
 
     /** Menu and drawer taps only: the controller keys stay silent.
 
@@ -947,21 +715,6 @@ public class MainActivity extends Activity {
         }).start();
     }
 
-    private LinearLayout card() {
-        LinearLayout c = new LinearLayout(this);
-        c.setOrientation(LinearLayout.VERTICAL);
-        int pad = (int) dp(16f);
-        c.setPadding(pad, pad, pad, pad);
-        GradientDrawable gd = new GradientDrawable();
-        gd.setColor(surfaceColor());
-        gd.setCornerRadius(dp(22f));
-        gd.setStroke(1, hairline());
-        c.setBackground(gd);
-        c.setElevation(dp(2f));
-        c.setLayoutParams(new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        return c;
-    }
 
     private TextView uiText(String s, float px) {
         TextView t = new TextView(this);
@@ -1009,51 +762,13 @@ public class MainActivity extends Activity {
         return b;
     }
 
-    private Button uiDangerAction(String s, View.OnClickListener click) {
-        Button b = uiOutlineAction(s, click);
-        b.setTextColor(0xFFFF8A80);
-        GradientDrawable gd = new GradientDrawable();
-        gd.setColor(lightSurface(panel()) ? 0x1AFF7B72 : 0x14FF7B72);
-        gd.setCornerRadius(dp(23f));
-        gd.setStroke(1, 0x80FF7B72);
-        b.setBackground(ripple(gd, 0x30FF7B72));
-        return b;
-    }
 
-    private View uiDangerFull(String s, View.OnClickListener click) {
-        return actionWrap(uiDangerAction(s, click));
-    }
 
     /** Full-width action button with consistent spacing inside a card. */
     /** A pill that keeps a comfortable width on a wide landscape screen.
         Spacer views take the spare room, so the label is never stretched. */
-    private View actionWrap(Button b) {
-        b.setMinWidth((int) dp(206f));
-        b.setMinimumWidth((int) dp(206f));
-        LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        row.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1f));
-        row.addView(b, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        row.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1f));
-        LinearLayout wrap = new LinearLayout(this);
-        wrap.setOrientation(LinearLayout.VERTICAL);
-        LinearLayout.LayoutParams wlp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        wlp.topMargin = (int) dp(9f);
-        wrap.setLayoutParams(wlp);
-        wrap.addView(row);
-        return wrap;
-    }
 
-    private View uiAction(String s, View.OnClickListener click) {
-        return actionWrap(uiButton(s, click));
-    }
 
-    private View uiOutlineFull(String s, View.OnClickListener click) {
-        return actionWrap(uiOutlineAction(s, click));
-    }
 
     private LinearLayout uiRow(String label, View control) {
         LinearLayout r = new LinearLayout(this);
@@ -1097,16 +812,6 @@ public class MainActivity extends Activity {
         return r;
     }
 
-    private void addCycle(LinearLayout parent, String label, String value, final Runnable next) {
-        Button b = uiButton(value, new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                next.run();
-                saveConfig();
-                showPanel(SCREEN_SETTINGS);
-            }
-        });
-        parent.addView(uiRow(label, b));
-    }
 
     private interface ChoiceState {
         int get();
@@ -1245,39 +950,7 @@ public class MainActivity extends Activity {
         parent.addView(wrap);
     }
 
-    private void attachPanel(LinearLayout c) {
-        attachClickSounds(c);
-        /* Side drawer: no sheet grabber, just the scrollable card. The rounded
-            right edge and shadow live on panelHost itself. */
-        ScrollView sv = new ScrollView(this);
-        sv.setVerticalScrollBarEnabled(false);
-        sv.setHorizontalScrollBarEnabled(false);
-        sv.setClipToPadding(false);
-        sv.setPadding(0, 0, 0, (int) dp(8f));
-        if (isFullPanel(screen)) {
-            /* A landscape phone is ~800dp wide. A settings column that wide
-                looks stretched, so the content keeps a readable width and is
-                centred instead of touching both edges. */
-            FrameLayout centre = new FrameLayout(this);
-            /* Full-screen page: keep the column phone-width and centred, so a
-               landscape screen does not stretch every row from edge to edge. */
-            int maxW = Math.min(getResources().getDisplayMetrics().widthPixels,
-                    (int) dp(620f));
-            centre.addView(c, new FrameLayout.LayoutParams(maxW,
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                    Gravity.TOP | Gravity.CENTER_HORIZONTAL));
-            sv.addView(centre, new FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        } else {
-            sv.addView(c);
-        }
-        panelHost.addView(sv, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
-    }
 
-    private View findPanelScroll() {
-        return findScrollIn(panelHost);
-    }
 
     /** Settings keep a fixed header, so the scroll view sits one level down. */
     private View findScrollIn(View v) {
@@ -1375,17 +1048,6 @@ public class MainActivity extends Activity {
         is the left side drawer. */
     private boolean isFullPanel(int which) { return which != SCREEN_MENU; }
 
-    private void stylePanelHost(boolean full) {
-        if (panelHost == null) return;
-        float r = full ? 0f : uiMm() * 0.030f;
-        GradientDrawable pd = new GradientDrawable(GradientDrawable.Orientation.TR_BL,
-                new int[] { blend(panel(), 0xFFFFFFFF, 0.06f), blend(panel(), 0xFF000000, 0.28f) });
-        if (full) pd.setCornerRadius(0f);
-        else if (isRtl()) pd.setCornerRadii(new float[] { r, r, 0f, 0f, 0f, 0f, r, r });
-        else pd.setCornerRadii(new float[] { 0f, 0f, r, r, r, r, 0f, 0f });
-        pd.setStroke(1, blend(accent(), 0xFFFFFFFF, full ? 0.08f : 0.14f));
-        panelHost.setBackground(pd);
-    }
 
     /** Restyle the floating edit toolbar after a theme change. */
     private void styleEditBar() {
@@ -1538,26 +1200,8 @@ public class MainActivity extends Activity {
         }, 2500);
     }
 
-    private boolean isRtl() {
-        /* The language is the source of truth: a panel can be built before the
-           overlay has resolved its layout direction on the first frame. */
-        if (Strings.arabic) return true;
-        return overlay != null
-                && overlay.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL;
-    }
 
-    private float drawerOffscreenX() {
-        float w = drawerW > 0 ? drawerW : uiMm() * 0.72f;
-        boolean rtl = overlay != null
-                && overlay.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL;
-        return rtl ? w : -w;
-    }
 
-    private float fullOffscreenY() {
-        float h = panelHost != null && panelHost.getHeight() > 0 ? panelHost.getHeight() : 0f;
-        if (h <= 0f) h = root != null && root.getHeight() > 0 ? root.getHeight() : uiMm() * 1.4f;
-        return h;
-    }
 
     private void showPanel(int which) {
         releaseAll();
@@ -1787,38 +1431,7 @@ public class MainActivity extends Activity {
         return card;
     }
 
-    private void animateEntrance() {
-        if (!animationsEnabled) {
-            for (View v : entranceViews) {
-                v.setAlpha(1f);
-                v.setTranslationY(0f);
-            }
-            entranceViews.clear();
-            return;
-        }
-        int i = 0;
-        for (View v : entranceViews) {
-            v.setAlpha(0f);
-            v.setTranslationY(uiMm() * 0.030f);
-            v.setScaleX(0.97f);
-            v.setScaleY(0.97f);
-            v.animate().alpha(1f).translationY(0f).scaleX(1f).scaleY(1f)
-                    .setDuration(300)
-                    .setStartDelay(i * 55L)
-                    .setInterpolator(new android.view.animation.DecelerateInterpolator())
-                    .start();
-            i++;
-        }
-        entranceViews.clear();
-    }
 
-    private LinearLayout uiCardRow() {
-        LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setLayoutParams(new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        return row;
-    }
 
     private void addCard(LinearLayout row, View card, int index) {
         addCard(row, card, index, 1f);
@@ -1832,157 +1445,6 @@ public class MainActivity extends Activity {
         row.addView(card);
     }
 
-    private void buildMenuPanel() {
-        LinearLayout c = new LinearLayout(this);
-        c.setOrientation(LinearLayout.VERTICAL);
-        int pad = (int) dp(16f);
-        c.setPadding(pad, (int) dp(12f), pad, (int) dp(18f));
-
-        /* Top bar: a short accent mark, the word MENU, and a close button.
-           The old logo square and the PLAY button are gone: a tap on the game
-           area already closes this drawer. */
-        LinearLayout top = new LinearLayout(this);
-        top.setOrientation(LinearLayout.HORIZONTAL);
-        top.setGravity(Gravity.CENTER_VERTICAL);
-        TextView menuLabel = uiText("MENU", dp(20f));
-        menuLabel.setTextColor(textColor());
-        menuLabel.setTypeface(uiFace("sans-serif-black", true));
-        menuLabel.setLetterSpacing(Strings.arabic ? 0f : 0.01f);
-        LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(0,
-                ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        mlp.leftMargin = (int) dp(9f);
-        menuLabel.setLayoutParams(mlp);
-        top.addView(menuLabel);
-        top.addView(iconButton(R.drawable.ic_close, "Close menu", new Runnable() {
-            @Override public void run() { hidePanels(); }
-        }));
-        c.addView(top);
-
-        /* Status card: state first, then the honest counters. */
-        LinearLayout statusCard = new LinearLayout(this);
-        statusCard.setOrientation(LinearLayout.VERTICAL);
-        GradientDrawable sc = new GradientDrawable();
-        sc.setColor(lightSurface(panel()) ? blend(panel(), 0xFFFFFFFF, 0.70f)
-                : blend(panel(), 0xFFFFFFFF, 0.05f));
-        sc.setCornerRadius(dp(16f));
-        sc.setStroke(1, hairline());
-        statusCard.setBackground(sc);
-        statusCard.setPadding((int) dp(12f), (int) dp(10f), (int) dp(12f), (int) dp(10f));
-        LinearLayout.LayoutParams scp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        scp.topMargin = (int) dp(12f);
-        statusCard.setLayoutParams(scp);
-
-        statusPill = uiText("\u25CB  " + Strings.tStatus(status), dp(13.5f));
-        statusPill.setTextColor(statusReadyColor());
-        statusPill.setSingleLine(true);
-        statusPill.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        statusPill.setTypeface(uiFace("sans-serif-medium", false));
-        statusCard.addView(statusPill);
-
-        menuStatsText = uiText("", dp(11.5f));
-        menuStatsText.setTextColor(quietText());
-        menuStatsText.setTypeface(uiFace("monospace", false));
-        menuStatsText.setLineSpacing(dp(3f), 1f);
-        LinearLayout.LayoutParams stp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        stp.topMargin = (int) dp(6f);
-        menuStatsText.setLayoutParams(stp);
-        statusCard.addView(menuStatsText);
-        c.addView(statusCard);
-
-        /* One filled action. Pairing is the reason for this menu, so it is the
-           only button that looks like a button here. */
-        c.addView(uiAction(host != null ? "CONNECTED" : "PAIR A PC",
-                new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                if (host != null) showPanel(SCREEN_LINK);
-                else startPairingMode();
-            }
-        }));
-
-        section(c, "Pad");
-        LinearLayout quick = group();
-        quick.addView(navRow("Theme", THEME_NAMES[themeIndex], new Runnable() {
-            @Override public void run() {
-                settingsPage = 1;
-                scrollToTopOnce = true;
-                showPanel(SCREEN_SETTINGS);
-            }
-        }));
-        divider(quick);
-        quick.addView(navRow("Layout profiles", activeProfile, new Runnable() {
-            @Override public void run() { showPanel(SCREEN_PROFILES); }
-        }));
-        divider(quick);
-        quick.addView(navRow("Move controls", "Drag to place", new Runnable() {
-            @Override public void run() { enterLayoutEdit(); }
-        }));
-        divider(quick);
-        quick.addView(navRow("3D buttons (experimental)", tr(buttons3d ? "On" : "Off"),
-                new Runnable() {
-            @Override public void run() {
-                buttons3d = !buttons3d;
-                saveConfig();
-                if (view != null) {
-                    view.markStaticDirty();
-                    view.invalidate();
-                }
-                buzz();
-                showPanel(SCREEN_MENU);
-            }
-        }));
-        addRow(c, quick, 8f);
-
-        section(c, "Connection");
-        LinearLayout conn = group();
-        conn.addView(navRow("Link to phone",
-                host != null ? safeName(host) : tr("Not linked"), new Runnable() {
-            @Override public void run() { showPanel(SCREEN_LINK); }
-        }));
-        divider(conn);
-        conn.addView(navRow("Saved devices", deviceSummary(), new Runnable() {
-            @Override public void run() { showPanel(SCREEN_DEVICES); }
-        }));
-        divider(conn);
-        conn.addView(navRow("Rename controller", padName, new Runnable() {
-            @Override public void run() { renameDialog(); }
-        }));
-        addRow(c, conn, 8f);
-
-        section(c, "App");
-        LinearLayout app = group();
-        app.addView(navRow("Settings", tr("All settings"), new Runnable() {
-            @Override public void run() {
-                settingsPage = 0;
-                showPanel(SCREEN_SETTINGS);
-            }
-        }));
-        divider(app);
-        app.addView(navRow("About Controlatron", "v9.23", new Runnable() {
-            @Override public void run() { showPanel(SCREEN_ABOUT); }
-        }));
-        addRow(c, app, 10f);
-
-        c.addView(uiOutlineFull("RELEASE ALL INPUTS", new View.OnClickListener() {
-            @Override public void onClick(View v) { releaseAll(); }
-        }));
-        if (!focusMode) c.addView(uiOutlineFull("EXIT APP", new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                saveConfig();
-                finishAffinity();
-            }
-        }));
-        addGap(c, 10f);
-        TextView foot = uiText("500 Hz  \u2022  "
-                + tr(NativeCore.AVAILABLE ? "Rust core active" : "Java fallback")
-                + "  \u2022  " + tr(hapticsOn ? "haptics on" : "haptics off"), dp(11.5f));
-        foot.setTextColor(blend(textColor(), bg(), 0.48f));
-        foot.setGravity(Gravity.CENTER);
-        c.addView(foot);
-        attachPanel(c);
-        refreshMenuText();
-    }
 
     private void refreshMenuText() {
         String shownStatus = Strings.tStatus(status);
@@ -2046,22 +1508,6 @@ public class MainActivity extends Activity {
         }
     }
 
-    private void pickBackgroundImage() {
-        Intent pick = new Intent(Intent.ACTION_GET_CONTENT);
-        /* Ask the picker for every still format Android can decode, not just
-           JPEG: PNG, WebP, HEIC/HEIF, BMP and GIF all work. */
-        pick.setType("*/*");
-        pick.addCategory(Intent.CATEGORY_OPENABLE);
-        pick.putExtra(Intent.EXTRA_MIME_TYPES, new String[] {
-                "image/jpeg", "image/png", "image/webp", "image/heic", "image/heif",
-                "image/bmp", "image/gif", "image/*" });
-        try {
-            startActivityForResult(Intent.createChooser(pick, tr("Choose a background")),
-                    REQUEST_BG_IMAGE);
-        } catch (Throwable t) {
-            Toast.makeText(this, tr("This phone has no picture picker"), Toast.LENGTH_SHORT).show();
-        }
-    }
 
     @Override protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
@@ -2255,40 +1701,7 @@ public class MainActivity extends Activity {
         return bar;
     }
 
-    private void removeBackgroundImage() {
-        try { new File(bgImagePath).delete(); } catch (Throwable ignored) { }
-        bgImagePath = "";
-        if (bgBitmap != null) {
-            try { bgBitmap.recycle(); } catch (Throwable ignored) { }
-            bgBitmap = null;
-        }
-        saveConfig();
-        if (view != null) {
-            view.markStaticDirty();
-            view.invalidate();
-        }
-        showPanel(SCREEN_SETTINGS);
-    }
 
-    private void renameDialog() {
-        final EditText e = new EditText(this);
-        e.setText(padName);
-        new AlertDialog.Builder(this)
-                .setTitle(tr("Controller name"))
-                .setView(e)
-                .setPositiveButton(tr("OK"), new DialogInterface.OnClickListener() {
-                    @Override public void onClick(DialogInterface d, int which) {
-                        padName = e.getText().toString();
-                        if (padName.length() == 0) padName = "Controlatron";
-                        saveConfig();
-                        trySetAdapterName();
-                        reRegister();
-                        showPanel(SCREEN_MENU);
-                    }
-                })
-                .setNegativeButton(tr("Cancel"), null)
-                .show();
-    }
 
     /** Explicit pairing flow. The old auto-discovery was invisible and often
         blocked by the missing BLUETOOTH_ADVERTISE permission on Android 12+. */
@@ -2312,1100 +1725,33 @@ public class MainActivity extends Activity {
             .show();
     }
 
-    private void forgetHost() {
-        if (connectWatchdog != null) handler.removeCallbacks(connectWatchdog);
-        autoConnectEnabled = false;
-        prefs.edit().remove("host").putBoolean("autoconnect", false).apply();
-        BluetoothDevice old = host;
-        host = null;
-        sendHost = null;
-        sendHid = null;
-        stopHeartbeat();
-        releaseAll();
-        try {
-            if (hid != null && old != null) hid.disconnect(old);
-        } catch (Throwable ignored) { }
-        setStatus("PC forgotten - use PAIRING MODE to link again");
-    }
 
     /** One tap on a preset: its button art, its stick art and the standard
         button placement with 100% sizes. */
-    private void applyPreset(int style) {
-        buttonStyle = style;
-        stickStyleOverride = style;
-        for (int i = 0; i < customPos.length; i++) {
-            customPos[i][0] = Float.NaN;
-            customPos[i][1] = Float.NaN;
-            customScale[i] = 1f;
-        }
-        stickScalePct = 100;
-        buttonPct = 100;
-        saveConfig();
-        if (view != null) {
-            view.clearPointers();
-            view.recompute();
-            view.markStaticDirty();
-            view.invalidate();
-        }
-        if (identityFollowsPreset) republishIdentity();
-        Toast.makeText(this, tr(STYLE_NAMES[style]) + " " + tr("Preset applied"),
-                Toast.LENGTH_SHORT).show();
-        showPanel(SCREEN_PROFILES);
-    }
 
-    private void buildProfilesPanel() {
-        LinearLayout c = card();
-        float mm = uiMm();
-        c.addView(uiTitle("LAYOUT PROFILES", mm * 0.030f));
-        c.addView(uiSub(tr("Named setups") + "   /   " + tr("active") + ": " + activeProfile,
-                mm * 0.0165f));
 
-        section(c, "Controller presets");
-        LinearLayout presets = group();
-        for (int s = 0; s < STYLE_NAMES.length; s++) {
-            final int st = s;
-            presets.addView(navRow(STYLE_NAMES[s] + " " + tr("layout"),
-                    tr("APPLY"), new Runnable() {
-                @Override public void run() { applyPreset(st); }
-            }));
-            if (s < STYLE_NAMES.length - 1) divider(presets);
-        }
-        addRow(c, presets, 8f);
 
-        final JSONArray profiles = readProfiles();
-        if (profiles.length() == 0) profiles.put(snapshotProfile("Default"));
-        if (selectedProfile < 0) selectedProfile = 0;
-        if (selectedProfile >= profiles.length()) selectedProfile = profiles.length() - 1;
-        writeProfiles(profiles);
 
-        section(c, "Saved layouts");
-        for (int i = 0; i < profiles.length(); i++) {
-            final int idx = i;
-            JSONObject o = profiles.optJSONObject(i);
-            String name = o == null ? tr("Profile") + " " + (i + 1)
-                    : o.optString("name", tr("Profile") + " " + (i + 1));
-            final String pname = name;
-            String suffix = name.equals(activeProfile) ? "   " + tr("(ACTIVE)") : "";
-            View.OnClickListener pick = new View.OnClickListener() {
-                @Override public void onClick(View v) {
-                    selectedProfile = idx;
-                    showPanel(SCREEN_PROFILES);
-                }
-            };
-            /* The number is the slot: up to nine saved setups, 1 to 9. */
-            String label = (idx + 1) + ".  " + pname + suffix;
-            c.addView(idx == selectedProfile ? uiAction(label, pick)
-                    : uiOutlineFull(label, pick));
-        }
 
-        section(c, "Selected profile");
-        c.addView(uiAction("LOAD SELECTED", new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                loadProfileAt(selectedProfile);
-                showPanel(SCREEN_PROFILES);
-            }
-        }));
-        c.addView(uiOutlineFull("SAVE TO SELECTED", new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                saveProfileAt(selectedProfile);
-                showPanel(SCREEN_PROFILES);
-            }
-        }));
-        c.addView(uiAction("CREATE NEW FROM CURRENT", new View.OnClickListener() {
-            @Override public void onClick(View v) { createProfileDialog(); }
-        }));
-        c.addView(uiOutlineFull("RENAME SELECTED", new View.OnClickListener() {
-            @Override public void onClick(View v) { renameProfileDialog(); }
-        }));
-        c.addView(uiDangerFull("DELETE SELECTED", new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                deleteSelectedProfile();
-                showPanel(SCREEN_PROFILES);
-            }
-        }));
 
-        section(c, "Share");
-        addRow(c, uiHint("A layout code carries your placement, sizes, theme and button style. "
-                + "Send the code to a friend and the pad looks the same."), 8f);
-        c.addView(uiAction("COPY LAYOUT CODE", new View.OnClickListener() {
-            @Override public void onClick(View v) { copyLayoutCode(); }
-        }));
-        c.addView(uiOutlineFull("IMPORT LAYOUT CODE", new View.OnClickListener() {
-            @Override public void onClick(View v) { importLayoutDialog(); }
-        }));
 
-        section(c, "Exit");
-        c.addView(uiOutlineFull("BACK", new View.OnClickListener() {
-            @Override public void onClick(View v) { showPanel(profilesParent); }
-        }));
-        attachPanel(c);
-    }
 
-    private String layoutCode() {
-        try {
-            JSONObject o = new JSONObject();
-            o.put("v", 1);
-            o.put("n", padName);
-            o.put("st", buttonStyle);
-            o.put("sk", stickStyleOverride);
-            o.put("th", themeIndex);
-            o.put("ss", stickScalePct);
-            o.put("bs", buttonPct);
-            o.put("dz", deadzonePct);
-            o.put("fl", floatingStick);
-            JSONArray pos = new JSONArray();
-            for (int i = 1; i <= C_CAPTURE; i++) {
-                JSONObject p = new JSONObject();
-                if (!Float.isNaN(customPos[i][0])) {
-                    p.put("x", Math.round(customPos[i][0] * 10000) / 10000.0);
-                }
-                if (!Float.isNaN(customPos[i][1])) {
-                    p.put("y", Math.round(customPos[i][1] * 10000) / 10000.0);
-                }
-                if (customScale[i] != 1f) {
-                    p.put("s", Math.round(customScale[i] * 1000) / 1000.0);
-                }
-                pos.put(p);
-            }
-            o.put("p", pos);
-            String raw = o.toString();
-            return "CTRL1-" + android.util.Base64.encodeToString(raw.getBytes("UTF-8"),
-                    android.util.Base64.NO_WRAP | android.util.Base64.URL_SAFE);
-        } catch (Throwable t) {
-            return "";
-        }
-    }
 
-    private void copyLayoutCode() {
-        String code = layoutCode();
-        if (code.length() == 0) {
-            Toast.makeText(this, tr("Could not build the code"), Toast.LENGTH_SHORT).show();
-            return;
-        }
-        try {
-            android.content.ClipboardManager cm = (android.content.ClipboardManager)
-                    getSystemService(CLIPBOARD_SERVICE);
-            cm.setPrimaryClip(android.content.ClipData.newPlainText("Controlatron layout", code));
-            Toast.makeText(this, tr("Layout code copied"), Toast.LENGTH_SHORT).show();
-        } catch (Throwable ignored) { }
-    }
 
-    private void importLayoutDialog() {
-        final EditText e = new EditText(this);
-        e.setSingleLine(false);
-        e.setHint("CTRL1-...");
-        e.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 12);
-        new AlertDialog.Builder(this)
-            .setTitle(tr("Import layout code"))
-            .setMessage(tr("Paste the code from another Controlatron phone."))
-            .setView(e)
-            .setPositiveButton(tr("Apply"), new DialogInterface.OnClickListener() {
-                @Override public void onClick(DialogInterface d, int which) {
-                    if (applyLayoutCode(e.getText().toString())) {
-                        Toast.makeText(MainActivity.this, tr("Layout applied"),
-                                Toast.LENGTH_SHORT).show();
-                        showPanel(SCREEN_PROFILES);
-                    } else {
-                        Toast.makeText(MainActivity.this, tr("Invalid code"),
-                                Toast.LENGTH_SHORT).show();
-                    }
-                }
-            })
-            .setNegativeButton(tr("Cancel"), null)
-            .show();
-    }
 
-    private boolean applyLayoutCode(String text) {
-        try {
-            String body = text == null ? "" : text.trim();
-            int at = body.indexOf("CTRL1-");
-            if (at >= 0) body = body.substring(at + 6);
-            if (body.length() < 8) return false;
-            byte[] raw = android.util.Base64.decode(body,
-                    android.util.Base64.NO_WRAP | android.util.Base64.URL_SAFE);
-            JSONObject o = new JSONObject(new String(raw, "UTF-8"));
-            if (o.optInt("v", 0) != 1) return false;
-            padName = o.optString("n", padName);
-            buttonStyle = clampInt(o.optInt("st", buttonStyle), 0, STYLE_NAMES.length - 1);
-            stickStyleOverride = clampInt(o.optInt("sk", stickStyleOverride), -1, 2);
-            themeIndex = clampInt(o.optInt("th", themeIndex), 0, THEME_NAMES.length - 1);
-            stickScalePct = clampInt(o.optInt("ss", stickScalePct), 70, 140);
-            buttonPct = clampInt(o.optInt("bs", buttonPct), 80, 170);
-            deadzonePct = clampInt(o.optInt("dz", deadzonePct), 0, 15);
-            floatingStick = o.optBoolean("fl", floatingStick);
-            JSONArray pos = o.optJSONArray("p");
-            for (int i = 1; i <= C_CAPTURE; i++) {
-                customPos[i][0] = Float.NaN;
-                customPos[i][1] = Float.NaN;
-                customScale[i] = 1f;
-                if (pos == null || i - 1 >= pos.length()) continue;
-                JSONObject p = pos.optJSONObject(i - 1);
-                if (p == null) continue;
-                if (p.has("x")) customPos[i][0] = (float) p.optDouble("x");
-                if (p.has("y")) customPos[i][1] = (float) p.optDouble("y");
-                if (p.has("s")) {
-                    float v = (float) p.optDouble("s", 1.0);
-                    customScale[i] = v < 0.6f ? 0.6f : Math.min(1.6f, v);
-                }
-            }
-            saveConfig();
-            refreshThemeCache();
-            applySizes();
-            trySetAdapterName();
-            if (view != null) {
-                view.clearPointers();
-                view.recompute();
-                view.markStaticDirty();
-                view.invalidate();
-            }
-            return true;
-        } catch (Throwable t) {
-            return false;
-        }
-    }
-
-    private void createProfileDialog() {
-        final JSONArray a = readProfiles();
-        if (a.length() >= 9) {
-            Toast.makeText(this, tr("Maximum 9 profiles"), Toast.LENGTH_SHORT).show();
-            return;
-        }
-        final EditText e = new EditText(this);
-        e.setSingleLine(true);
-        e.setHint(tr("e.g. Mario Kart"));
-        new AlertDialog.Builder(this)
-            .setTitle(tr("New layout profile"))
-            .setMessage(tr("Copies the current layout and settings into a named profile."))
-            .setView(e)
-            .setPositiveButton(tr("Create"), new DialogInterface.OnClickListener() {
-                @Override public void onClick(DialogInterface d, int which) {
-                    String n = uniqueProfileName(a, e.getText().toString(), -1);
-                    a.put(snapshotProfile(n));
-                    writeProfiles(a);
-                    activeProfile = n;
-                    selectedProfile = a.length() - 1;
-                    saveConfig();
-                    showPanel(SCREEN_PROFILES);
-                }
-            })
-            .setNegativeButton(tr("Cancel"), null)
-            .show();
-    }
-
-    private void renameProfileDialog() {
-        final JSONArray a = readProfiles();
-        if (selectedProfile < 0 || selectedProfile >= a.length()) return;
-        final JSONObject o = a.optJSONObject(selectedProfile);
-        if (o == null) return;
-        final String oldName = o.optString("name", "Profile");
-        final EditText e = new EditText(this);
-        e.setText(oldName);
-        e.setSelection(e.getText().length());
-        e.setSingleLine(true);
-        new AlertDialog.Builder(this)
-            .setTitle(tr("Rename profile"))
-            .setMessage(tr("Only the name changes - the saved layout stays the same."))
-            .setView(e)
-            .setPositiveButton(tr("Rename"), new DialogInterface.OnClickListener() {
-                @Override public void onClick(DialogInterface d, int which) {
-                    String n = uniqueProfileName(a, e.getText().toString(), selectedProfile);
-                    try {
-                        o.put("name", n);
-                        a.put(selectedProfile, o);
-                    } catch (Exception ignored) { }
-                    writeProfiles(a);
-                    if (activeProfile.equals(oldName)) activeProfile = n;
-                    saveConfig();
-                    showPanel(SCREEN_PROFILES);
-                }
-            })
-            .setNegativeButton(tr("Cancel"), null)
-            .show();
-    }
-
-    private void deleteSelectedProfile() {
-        JSONArray a = readProfiles();
-        if (a.length() <= 1) {
-            Toast.makeText(this, tr("Keep at least one profile"), Toast.LENGTH_SHORT).show();
-            return;
-        }
-        if (selectedProfile < 0 || selectedProfile >= a.length()) return;
-        JSONObject doomed = a.optJSONObject(selectedProfile);
-        String doomedName = doomed == null ? "" : doomed.optString("name", "");
-        try { a.remove(selectedProfile); } catch (Exception ignored) { return; }
-        writeProfiles(a);
-        if (activeProfile.equals(doomedName)) {
-            JSONObject first = a.optJSONObject(0);
-            if (first != null) {
-                activeProfile = first.optString("name", "Default");
-                applyProfile(first);
-            }
-        }
-        selectedProfile = 0;
-        saveConfig();
-    }
-
-    private void resetPerformance() {
-        uiScalePct = 100;
-        stickScalePct = 100;
-        buttonPct = 100;
-        deadzonePct = 5;
-        curve = 0;
-        floatingStick = true;
-        stickRangePct = 100;
-        reportRateIndex = REPORT_RATE_MS.length - 1;
-        hapticsOn = true;
-        hapticLevel = 1;
-        rumbleOn = true;
-        showLabels = true;
-        invertX = false;
-        invertY = false;
-        activeProfile = "Default";
-        for (int i = 0; i < customPos.length; i++) {
-            customPos[i][0] = Float.NaN;
-            customPos[i][1] = Float.NaN;
-            customScale[i] = 1f;
-        }
-        refreshCurveLut();
-        if (view != null) {
-            view.clearPointers();
-            view.recompute();
-            view.markStaticDirty();
-            view.invalidate();
-        }
-        saveConfig();
-    }
-
-    private void buildSettingsPanel() {
-        /* The whole page scrolls, header included: a phone in landscape has
-           little height, so the title never eats the room. */
-        LinearLayout c = new LinearLayout(this);
-        c.setOrientation(LinearLayout.VERTICAL);
-        int pad = (int) dp(18f);
-        c.setPadding(pad, (int) dp(12f), pad, (int) dp(20f));
-        c.addView(pageHead(tr("Settings"), "v9.21   /   " + tr("Theme") + ": "
-                + tr(THEME_NAMES[themeIndex]) + "   /   " + padName, true));
-        addGap(c, 14f);
-        c.addView(tabBar());
-        addGap(c, 6f);
-        if (settingsPage == 0) buildPadPage(c);
-        else if (settingsPage == 1) buildLookPage(c);
-        else if (settingsPage == 2) buildFeelPage(c);
-        else buildSystemPage(c);
-        attachPanel(c);
-    }
-
-    private void buildPadPage(LinearLayout c) {
-        section(c, "Performance");
-        LinearLayout perf = group();
-        LinearLayout top = new LinearLayout(this);
-        top.setOrientation(LinearLayout.HORIZONTAL);
-        top.setGravity(Gravity.CENTER_VERTICAL);
-        ImageView bolt = new ImageView(this);
-        int bs = (int) dp(30f);
-        LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(bs, bs);
-        bp.rightMargin = (int) dp(10f);
-        bolt.setLayoutParams(bp);
-        bolt.setImageResource(R.drawable.ic_bolt);
-        bolt.setColorFilter(accent(), PorterDuff.Mode.SRC_IN);
-        GradientDrawable bb = new GradientDrawable();
-        bb.setColor(blend(accent(), panel(), 0.22f));
-        bb.setCornerRadius(bs * 0.32f);
-        bolt.setBackground(bb);
-        int bpad = (int) (bs * 0.22f);
-        bolt.setPadding(bpad, bpad, bpad, bpad);
-        top.addView(bolt);
-        TextView pt = uiText("Locked low latency", dp(15f));
-        pt.setTextColor(textColor());
-        pt.setTypeface(uiFace("sans-serif-medium", false));
-        top.addView(pt);
-        perf.addView(top);
-        TextView ps = uiText("500 Hz  \u2022  " + tr("linear stick")
-                + "  \u2022  " + tr("deadzone") + " \u2066" + deadzonePct + "%\u2069", dp(12.5f));
-        ps.setTextColor(quietText());
-        LinearLayout.LayoutParams psp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        psp.topMargin = (int) dp(6f);
-        ps.setLayoutParams(psp);
-        perf.addView(ps);
-        perf.addView(uiOutlineFull("RE-APPLY OPTIMAL SETTINGS", new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                resetPerformance();
-                showPanel(SCREEN_SETTINGS);
-            }
-        }));
-        addRow(c, perf, 8f);
-
-        section(c, "Size");
-        LinearLayout size = group();
-        addRange(size, "Stick size", stickScalePct, 70, 140, 5, "%", new RangeCallback() {
-            @Override public void onValue(int value) { stickScalePct = value; applySizes(); }
-        });
-        addRange(size, "Button size", buttonPct, 80, 170, 5, "%", new RangeCallback() {
-            @Override public void onValue(int value) { buttonPct = value; applySizes(); }
-        });
-        addRange(size, "Pad scale", uiScalePct, 70, 140, 5, "%", new RangeCallback() {
-            @Override public void onValue(int value) { uiScalePct = value; applySizes(); }
-        });
-        addRange(size, "Menu button size", menuScalePct, 70, 140, 5, "%",
-                new RangeCallback() {
-            @Override public void onValue(int value) {
-                menuScalePct = value;
-                if (view != null) {
-                    view.recompute();
-                    view.markStaticDirty();
-                    view.invalidate();
-                }
-            }
-        });
-        addRow(c, size, 6f);
-        addRow(c, uiHint("Pad scale changes the whole deck. Menu button size changes "
-                + "only the round MENU button."), 8f);
-        c.addView(uiAction("MOVE CONTROLS", new View.OnClickListener() {
-            @Override public void onClick(View v) { enterLayoutEdit(); }
-        }));
-        c.addView(uiOutlineFull("RESET LAYOUT", new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                resetLayout();
-                showPanel(SCREEN_SETTINGS);
-            }
-        }));
-        addRow(c, uiHint("Tap one control in MOVE CONTROLS, then SIZE - / SIZE + to change "
-                + "only that control (60-160%)."), 0f);
-
-        section(c, "Layouts");
-        LinearLayout prof = group();
-        prof.addView(navRow("Layout profiles", activeProfile, new Runnable() {
-            @Override public void run() {
-                profilesParent = SCREEN_SETTINGS;
-                showPanel(SCREEN_PROFILES);
-            }
-        }));
-        addRow(c, prof, 0f);
-    }
 
     /** Feel page: stick shape, vibration and sound. Nothing else. */
-    private void buildFeelPage(LinearLayout c) {
-        section(c, "Stick");
-        LinearLayout feel = group();
-        addChoice(feel, "Stick mode", new String[] { "Mobile", "Fixed" }, new ChoiceState() {
-            @Override public int get() { return floatingStick ? 0 : 1; }
-            @Override public void set(int value) {
-                floatingStick = (value == 0);
-                refreshCurveLut();
-                if (view != null) {
-                    view.clearPointers();
-                    view.recompute();
-                    view.markStaticDirty();
-                    view.invalidate();
-                }
-            }
-        }, null);
-        addRange(feel, "Stick travel", stickRangePct, 80, 120, 5, "%", new RangeCallback() {
-            @Override public void onValue(int value) { stickRangePct = value; }
-        });
-        addRange(feel, "Deadzone", deadzonePct, 0, 15, 1, "%", new RangeCallback() {
-            @Override public void onValue(int value) { deadzonePct = value; }
-        });
-        addChoice(feel, "Stick curve", CURVE_NAMES, new ChoiceState() {
-            @Override public int get() { return curve; }
-            @Override public void set(int value) { curve = value; refreshCurveLut(); }
-        }, null);
-        addToggle(feel, "Free stick travel", stickFree,
-                new android.widget.CompoundButton.OnCheckedChangeListener() {
-            @Override public void onCheckedChanged(android.widget.CompoundButton b, boolean v) {
-                stickFree = v;
-                if (view != null) view.invalidate();
-            }
-        });
-        addRange(feel, "Free travel", stickFreePct, 0, 40, 2, "%", new RangeCallback() {
-            @Override public void onValue(int value) {
-                stickFreePct = value;
-                if (view != null) view.invalidate();
-            }
-        });
-        addToggle(feel, "Invert X", invertX,
-                new android.widget.CompoundButton.OnCheckedChangeListener() {
-            @Override public void onCheckedChanged(android.widget.CompoundButton b, boolean v) {
-                invertX = v;
-                if (view != null) view.invalidate();
-            }
-        });
-        addToggle(feel, "Invert Y", invertY,
-                new android.widget.CompoundButton.OnCheckedChangeListener() {
-            @Override public void onCheckedChanged(android.widget.CompoundButton b, boolean v) {
-                invertY = v;
-                if (view != null) view.invalidate();
-            }
-        });
-        addRow(c, feel, 8f);
-        addRow(c, uiHint("Mobile puts the base under your thumb. Fixed keeps the ring in "
-                + "place. Free travel lets the cap ride a little outside the ring."), 8f);
 
-        section(c, "Vibration");
-        LinearLayout fb = group();
-        addToggle(fb, "Touch haptics", hapticsOn,
-                new android.widget.CompoundButton.OnCheckedChangeListener() {
-            @Override public void onCheckedChanged(android.widget.CompoundButton b, boolean v) {
-                hapticsOn = v;
-                if (v) buzz();
-            }
-        });
-        addChoice(fb, "Strength", new String[] { "Soft", "Medium", "Strong" },
-                new ChoiceState() {
-            @Override public int get() { return hapticLevel; }
-            @Override public void set(int value) { hapticLevel = value; }
-        }, new Runnable() {
-            @Override public void run() { buzz(); }
-        });
-        addRange(fb, "Haptic strength", hapticPct, 20, 100, 10, "%", new RangeCallback() {
-            @Override public void onValue(int value) { hapticPct = value; }
-        });
-        addRange(fb, "Haptic length", hapticMs, 5, 60, 5, " ms", new RangeCallback() {
-            @Override public void onValue(int value) { hapticMs = value; }
-        });
-        addToggle(fb, "Vibrate on buttons", hapticButtons,
-                new android.widget.CompoundButton.OnCheckedChangeListener() {
-            @Override public void onCheckedChanged(android.widget.CompoundButton b, boolean v) {
-                hapticButtons = v;
-                if (v) buzz();
-            }
-        });
-        addToggle(fb, "Vibrate on stick move", hapticStick,
-                new android.widget.CompoundButton.OnCheckedChangeListener() {
-            @Override public void onCheckedChanged(android.widget.CompoundButton b, boolean v) {
-                hapticStick = v;
-                if (v) tick(0.5f);
-            }
-        });
-        addToggle(fb, "PC rumble (game)", rumbleOn,
-                new android.widget.CompoundButton.OnCheckedChangeListener() {
-            @Override public void onCheckedChanged(android.widget.CompoundButton b, boolean v) {
-                rumbleOn = v;
-            }
-        });
-        addRow(c, fb, 8f);
-        c.addView(uiOutlineFull("TEST VIBRATION", new View.OnClickListener() {
-            @Override public void onClick(View v) { testVibration(); }
-        }));
 
-        section(c, "Sound");
-        LinearLayout snd = group();
-        addToggle(snd, "Menu sounds", uiSounds,
-                new android.widget.CompoundButton.OnCheckedChangeListener() {
-            @Override public void onCheckedChanged(android.widget.CompoundButton b, boolean v) {
-                uiSounds = v;
-                if (v) playUi(SND_CLICK);
-            }
-        });
-        addToggle(snd, "Connection sounds", connSounds,
-                new android.widget.CompoundButton.OnCheckedChangeListener() {
-            @Override public void onCheckedChanged(android.widget.CompoundButton b, boolean v) {
-                connSounds = v;
-            }
-        });
-        addToggle(snd, "Tactile menu press", tactileUi,
-                new android.widget.CompoundButton.OnCheckedChangeListener() {
-            @Override public void onCheckedChanged(android.widget.CompoundButton b, boolean v) {
-                tactileUi = v;
-            }
-        });
-        addRow(c, snd, 8f);
-
-        section(c, "Buttons");
-        LinearLayout btns = group();
-        addToggle(btns, "Swap A/B and X/Y", swapFace,
-                new android.widget.CompoundButton.OnCheckedChangeListener() {
-            @Override public void onCheckedChanged(android.widget.CompoundButton b, boolean v) {
-                swapFace = v;
-            }
-        });
-        addToggle(btns, "Swap left and right sticks", swapSticks,
-                new android.widget.CompoundButton.OnCheckedChangeListener() {
-            @Override public void onCheckedChanged(android.widget.CompoundButton b, boolean v) {
-                swapSticks = v;
-            }
-        });
-        addToggle(btns, "Swap L/R and ZL/ZR", swapTriggers,
-                new android.widget.CompoundButton.OnCheckedChangeListener() {
-            @Override public void onCheckedChanged(android.widget.CompoundButton b, boolean v) {
-                swapTriggers = v;
-            }
-        });
-        addToggle(btns, "Menu button on the left", menuLeft,
-                new android.widget.CompoundButton.OnCheckedChangeListener() {
-            @Override public void onCheckedChanged(android.widget.CompoundButton b, boolean v) {
-                menuLeft = v;
-                if (view != null) {
-                    view.recompute();
-                    view.markStaticDirty();
-                    view.invalidate();
-                }
-            }
-        });
-        final String[] turboNames = { "Turbo A", "Turbo B", "Turbo X", "Turbo Y" };
-        for (int t = 0; t < 4; t++) {
-            final int bit = 1 << t;
-            addToggle(btns, turboNames[t], (turboMask & bit) != 0,
-                    new android.widget.CompoundButton.OnCheckedChangeListener() {
-                @Override public void onCheckedChanged(android.widget.CompoundButton b, boolean v) {
-                    turboMask = v ? (turboMask | bit) : (turboMask & ~bit);
-                    if (!v && turboMask == 0) turboOn = false;
-                }
-            });
-        }
-        addRange(btns, "Turbo speed", turboHz, 2, 20, 1, " Hz", new RangeCallback() {
-            @Override public void onValue(int value) { turboHz = value; }
-        });
-        addRow(c, btns, 0f);
-    }
-
-    private void buildLookPage(LinearLayout c) {
-        section(c, "Theme");
-        addThemeGrid(c);
-        addGap(c, 8f);
-
-        section(c, "Background picture");
-        if (hasBgImage() && bgBitmap != null && !bgBitmap.isRecycled()) {
-            ImageView preview = new ImageView(this);
-            GradientDrawable pbg = new GradientDrawable();
-            pbg.setColor(blend(panel(), 0xFF000000, 0.25f));
-            pbg.setCornerRadius(dp(16f));
-            preview.setBackground(pbg);
-            preview.setClipToOutline(true);
-            preview.setScaleType(ImageView.ScaleType.CENTER_CROP);
-            preview.setImageBitmap(bgBitmap);
-            LinearLayout.LayoutParams ivp = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, (int) dp(104f));
-            ivp.bottomMargin = (int) dp(8f);
-            preview.setLayoutParams(ivp);
-            c.addView(preview);
-        }
-        c.addView(uiAction(hasBgImage() ? "CHANGE PICTURE" : "CHOOSE PICTURE",
-                new View.OnClickListener() {
-            @Override public void onClick(View v) { pickBackgroundImage(); }
-        }));
-        LinearLayout dim = group();
-        addRange(dim, "Dim", bgDimPct, 0, 85, 5, "%", new RangeCallback() {
-            @Override public void onValue(int value) {
-                bgDimPct = value;
-                if (view != null) {
-                    view.markStaticDirty();
-                    view.invalidate();
-                }
-            }
-        });
-        if (hasBgImage()) {
-            addRange(dim, "Zoom", bgZoomPct, 100, 250, 5, "%", new RangeCallback() {
-                @Override public void onValue(int value) {
-                    bgZoomPct = value;
-                    if (view != null) {
-                        view.markStaticDirty();
-                        view.invalidate();
-                    }
-                }
-            });
-        }
-        addRow(c, dim, 6f);
-        if (hasBgImage()) {
-            c.addView(uiOutlineFull("ADJUST PICTURE...", new View.OnClickListener() {
-                @Override public void onClick(View v) {
-                    showBackgroundPreview(new File(bgImagePath), true);
-                }
-            }));
-        }
-        if (hasBgImage()) {
-            c.addView(uiDangerFull("REMOVE PICTURE", new View.OnClickListener() {
-                @Override public void onClick(View v) { removeBackgroundImage(); }
-            }));
-        }
-        addRow(c, uiHint("JPG, PNG, WebP, HEIC and BMP are accepted. The picture is copied "
-                + "into the app, so it keeps working after the gallery closes. Zoom and the "
-                + "position sliders are applied before saving; Dim keeps the controls readable."), 0f);
-
-        section(c, "Stick style");
-        addChoice(c, "Stick art", new String[] { "Match buttons", "Nintendo", "Xbox", "PlayStation" },
-                new ChoiceState() {
-            @Override public int get() { return stickStyleOverride + 1; }
-            @Override public void set(int value) {
-                stickStyleOverride = value - 1;
-                if (view != null) {
-                    view.markStaticDirty();
-                    view.invalidate();
-                }
-            }
-        }, null);
-
-        section(c, "Button style");
-        addStylePicker(c);
-        addRow(c, uiHint("Pick the glyphs you know: Nintendo shows X Y A B, Xbox and "
-                + "PlayStation show their own letters and colours."), 6f);
-        LinearLayout styleBox = group();
-        addToggle(styleBox, "3D buttons (experimental)", buttons3d,
-                new android.widget.CompoundButton.OnCheckedChangeListener() {
-            @Override public void onCheckedChanged(android.widget.CompoundButton b, boolean v) {
-                buttons3d = v;
-                if (view != null) {
-                    view.markStaticDirty();
-                    view.invalidate();
-                }
-            }
-        });
-        addRow(c, styleBox, 0f);
-
-        addGap(c, 10f);
-        section(c, "Accent colour");
-        addAccentPicker(c);
-        addRow(c, uiHint("Accent colour changes buttons, sliders and highlights. The theme "
-                + "keeps its gradient."), 0f);
-    }
-
-    private void buildSystemPage(LinearLayout c) {
-        section(c, "Connection");
-        LinearLayout conn = group();
-        TextView cs = uiHint(bluetoothSummary());
-        cs.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, dp(13f));
-        cs.setLineSpacing(dp(4f), 1f);
-        cs.setPadding(0, (int) dp(10f), 0, (int) dp(8f));
-        conn.addView(cs);
-        conn.addView(navRow("Link to phone",
-                host != null ? tr("Connected") : tr("Not linked"), new Runnable() {
-            @Override public void run() { showPanel(SCREEN_LINK); }
-        }));
-        addRow(c, conn, 8f);
-        c.addView(uiAction("RECONNECT NOW", new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                reconnectNow();
-                showPanel(SCREEN_SETTINGS);
-            }
-        }));
-        c.addView(uiOutlineFull("MAKE DISCOVERABLE (5 MIN)", new View.OnClickListener() {
-            @Override public void onClick(View v) { startPhonePairing(); }
-        }));
-        c.addView(uiOutlineFull("FORGET SAVED HOST", new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                forgetHost();
-                showPanel(SCREEN_SETTINGS);
-            }
-        }));
-
-        section(c, tr("Diagnostics"));
-        LinearLayout diagBox = group();
-        boolean diagLinked = host != null;
-        long diagSecs = diagLinked && connectedAt > 0
-                ? Math.max(0, (System.currentTimeMillis() - connectedAt) / 1000) : 0;
-        diagBox.addView(diagRow(tr("Link state"), diagLinked ? tr("Connected") : tr("Disconnected")));
-        divider(diagBox);
-        diagBox.addView(diagRow(tr("PC"), diagLinked && lastHostName.length() > 0
-                ? lastHostName : tr("None yet")));
-        divider(diagBox);
-        diagBox.addView(diagRow(tr("Link time"), (diagSecs / 60) + tr("min") + " "
-                + (diagSecs % 60) + tr("sec")));
-        divider(diagBox);
-        diagBox.addView(diagRow(tr("Latency"), (latencyNs / 1_000_000L) + " ms"));
-        divider(diagBox);
-        diagBox.addView(diagRow(tr("Mode"), tr("Gamepad")));
-        divider(diagBox);
-        diagBox.addView(diagRow(tr("Report rate"), REPORT_RATE_NAMES[clampInt(reportRateIndex, 0,
-                REPORT_RATE_NAMES.length - 1)]));
-        divider(diagBox);
-        diagBox.addView(diagRow(tr("Reports sent"), String.valueOf(reportsSent)));
-        divider(diagBox);
-        diagBox.addView(diagRow(tr("Send failures"), String.valueOf(reportsFailed)));
-        divider(diagBox);
-        diagBox.addView(diagRow(tr("Reconnects"), String.valueOf(reconnects)));
-        addRow(c, diagBox, 6f);
-        c.addView(uiOutlineFull(tr("SHARE DIAGNOSTICS"), new View.OnClickListener() {
-            @Override public void onClick(View v) { shareDiagnostics(); }
-        }));
-        c.addView(uiOutlineFull(tr("RESET COUNTERS"), new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                resetCounters();
-                showPanel(SCREEN_SETTINGS);
-            }
-        }));
-
-        section(c, "PC identity");
-        LinearLayout idg = group();
-        addToggle(idg, "Match the selected button style", identityFollowsPreset,
-                new android.widget.CompoundButton.OnCheckedChangeListener() {
-            @Override public void onCheckedChanged(android.widget.CompoundButton b, boolean v) {
-                identityFollowsPreset = v;
-                republishIdentity();
-            }
-        });
-        addRow(c, idg, 6f);
-        c.addView(uiOutlineFull("REPUBLISH IDENTITY", new View.OnClickListener() {
-            @Override public void onClick(View v) { republishIdentity(); }
-        }));
-        addRow(c, uiHint("Android cannot send a USB vendor id. Windows reads the HID product "
-                + "name, so changing the button style unregisters the old device and pairs the "
-                + "new name automatically. Some XInput-only games still need the Windows bridge."), 8f);
-
-        section(c, "Screen");
-        LinearLayout scr = group();
-        addToggle(scr, "Keep screen on", keepScreenOn,
-                new android.widget.CompoundButton.OnCheckedChangeListener() {
-            @Override public void onCheckedChanged(android.widget.CompoundButton b, boolean v) {
-                keepScreenOn = v;
-                applyKeepScreenOn();
-            }
-        });
-        addToggle(scr, "Secure window (no screenshots)", secureWindow,
-                new android.widget.CompoundButton.OnCheckedChangeListener() {
-            @Override public void onCheckedChanged(android.widget.CompoundButton b, boolean v) {
-                secureWindow = v;
-                applySecureWindow();
-            }
-        });
-        addRow(c, scr, 0f);
-
-        section(c, "PC / Steam");
-        addRow(c, uiHint("Silksong reads the pad directly. Mortal Kombat 1 needs Steam "
-                + "Input in the middle - one setting, done once."), 8f);
-        c.addView(uiAction("STEAM + MK1 SETUP", new View.OnClickListener() {
-            @Override public void onClick(View v) { showSteamHelp(); }
-        }));
-        if (lastCrashText.length() > 0) {
-            c.addView(uiDangerFull("SHARE LAST CRASH LOG", new View.OnClickListener() {
-                @Override public void onClick(View v) { shareLastCrash(); }
-            }));
-        }
-
-        section(c, "Screen edge");
-        LinearLayout edge = group();
-        addToggle(edge, "Use the camera cutout area", cutoutOn,
-                new android.widget.CompoundButton.OnCheckedChangeListener() {
-            @Override public void onCheckedChanged(android.widget.CompoundButton b, boolean v) {
-                cutoutOn = v;
-                applyCutoutMode();
-            }
-        });
-        addToggle(edge, "Focus mode (locked full screen)", focusMode,
-                new android.widget.CompoundButton.OnCheckedChangeListener() {
-            @Override public void onCheckedChanged(android.widget.CompoundButton b, boolean v) {
-                focusMode = v;
-                applyFocusMode();
-            }
-        });
-        addToggle(edge, "Connection glow", edgeGlowOn,
-                new android.widget.CompoundButton.OnCheckedChangeListener() {
-            @Override public void onCheckedChanged(android.widget.CompoundButton b, boolean v) {
-                edgeGlowOn = v;
-                if (v) flashEdge(0xFF4ADE80);
-            }
-        });
-        addRow(c, edge, 8f);
-        addRow(c, uiHint("Cutout on draws the pad behind the selfie camera. Focus mode "
-                + "hides the system bars; hold the MENU button for 3 seconds to leave it."), 0f);
-
-        section(c, "Idle snooze");
-        LinearLayout snz = group();
-        addToggle(snz, "Snooze when idle", idleSnooze,
-                new android.widget.CompoundButton.OnCheckedChangeListener() {
-            @Override public void onCheckedChanged(android.widget.CompoundButton b, boolean v) {
-                idleSnooze = v;
-                lastActivityMs = SystemClock.uptimeMillis();
-                if (!v) wakeFromSnooze();
-            }
-        });
-        addRange(snz, "Snooze after", idleMinutes, 1, 60, 1, " min", new RangeCallback() {
-            @Override public void onValue(int value) { idleMinutes = value; }
-        });
-        addRow(c, snz, 8f);
-
-        section(c, "Update");
-        updateLabel = uiHint(updateSummary());
-        updateLabel.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, dp(13f));
-        updateLabel.setLineSpacing(dp(4f), 1f);
-        updateLabel.setPadding(0, (int) dp(10f), 0, (int) dp(8f));
-        LinearLayout updBox = group();
-        updBox.addView(updateLabel);
-        updBox.addView(navRow("Check for updates", "GitHub", new Runnable() {
-            @Override public void run() {
-                UpdateBridge.install();
-                if (updateLabel != null) updateLabel.setText(updateSummary());
-            }
-        }));
-        addRow(c, updBox, 8f);
-        handler.removeCallbacks(updatePoll);
-        handler.postDelayed(updatePoll, 700);
-
-        section(c, "Language");
-        LinearLayout langBox = group();
-        langBox.addView(languageRow());
-        addRow(c, langBox, 8f);
-
-        section(c, "About");
-        LinearLayout aboutBox = group();
-        aboutBox.addView(navRow(tr("About Controlatron"), "v9.21", new Runnable() {
-            @Override public void run() { showPanel(SCREEN_ABOUT); }
-        }));
-        addRow(c, aboutBox, 0f);
-
-        if (!bluetoothPermissionsGranted()) {
-            addRow(c, uiHint(tr("Bluetooth permissions") + ": " + tr("Needed")), 6f);
-            c.addView(uiAction(tr("GRANT PERMISSIONS"), new View.OnClickListener() {
-                @Override public void onClick(View v) {
-                    permissionsDenied = false;
-                    requestPermissionsIfNeeded();
-                }
-            }));
-        }
-
-        section(c, "Reset");
-        c.addView(uiDangerFull("RESET EVERYTHING", new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                resetEverything();
-                showPanel(SCREEN_SETTINGS);
-            }
-        }));
-        c.addView(uiAction("DONE   -   BACK TO GAME", new View.OnClickListener() {
-            @Override public void onClick(View v) { hidePanels(); }
-        }));
-        addGap(c, 4f);
-        TextView foot = uiText("Controlatron 9.15  \u2022  report id 1  \u2022  7 bytes", dp(11f));
-        foot.setTextColor(blend(textColor(), bg(), 0.50f));
-        foot.setGravity(Gravity.CENTER);
-        c.addView(foot);
-    }
 
 
     /* ---- accent: eight ready colours, the picker, and a reset ------------ */
 
     /** Overrides only the accent, so the theme gradient stays untouched. */
-    private void addAccentPicker(LinearLayout parent) {
-        final int[] colors = { 0xFF3B82F6, 0xFF22C55E, 0xFFEC4899, 0xFFF97316,
-                0xFF8B5CF6, 0xFFEF4444, 0xFF06B6D4, 0xFFEAB308 };
-        LinearLayout box = group();
-        LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(Gravity.CENTER);
-        for (int i = 0; i < colors.length; i++) {
-            final int c = colors[i];
-            boolean on = accentColor == c;
-            View sw = new View(this);
-            GradientDrawable g = new GradientDrawable();
-            g.setShape(GradientDrawable.OVAL);
-            g.setColor(c);
-            g.setStroke((int) dp(on ? 3f : 1f), on ? textColor() : hairline());
-            sw.setBackground(ripple(g, 0x55FFFFFF));
-            int size = (int) dp(34f);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(size, size);
-            lp.setMarginStart(i == 0 ? 0 : (int) dp(10f));
-            sw.setLayoutParams(lp);
-            sw.setClickable(true);
-            sw.setOnClickListener(new View.OnClickListener() {
-                @Override public void onClick(View v) {
-                    accentColor = c;
-                    refreshThemeCache();
-                    stylePanelHost(true);
-                    if (view != null) {
-                        view.markStaticDirty();
-                        view.invalidate();
-                    }
-                    saveConfig();
-                    buzz();
-                    showPanel(SCREEN_SETTINGS);
-                }
-            });
-            row.addView(sw);
-        }
-        box.addView(row);
-        addRow(parent, box, 6f);
-        parent.addView(uiOutlineFull("CUSTOM COLOUR...", new View.OnClickListener() {
-            @Override public void onClick(View v) { showPanel(SCREEN_COLOR); }
-        }));
-        parent.addView(uiDangerFull("RESET ACCENT", new View.OnClickListener() {
-            @Override public void onClick(View v) { resetAccent(); }
-        }));
-    }
 
-    private void resetAccent() {
-        accentColor = 0;
-        refreshThemeCache();
-        stylePanelHost(true);
-        if (view != null) {
-            view.markStaticDirty();
-            view.invalidate();
-        }
-        saveConfig();
-        Toast.makeText(this, tr("Accent reset to the theme colour"), Toast.LENGTH_SHORT).show();
-        showPanel(SCREEN_SETTINGS);
-    }
 
     /* ---- pick a button style by looking at the real glyphs ---------------- */
 
-    private void addStylePicker(LinearLayout parent) {
-        int[][] res = {
-            { R.drawable.ic_x, R.drawable.ic_y, R.drawable.ic_a, R.drawable.ic_b },
-            { R.drawable.xb_x, R.drawable.xb_y, R.drawable.xb_a, R.drawable.xb_b },
-            { R.drawable.ps_x, R.drawable.ps_y, R.drawable.ps_a, R.drawable.ps_b }
-        };
-        LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        for (int i = 0; i < STYLE_NAMES.length; i++) {
-            final int style = i;
-            boolean on = buttonStyle == i;
-            LinearLayout card = new LinearLayout(this);
-            card.setOrientation(LinearLayout.VERTICAL);
-            card.setGravity(Gravity.CENTER);
-            card.setPadding((int) dp(8f), (int) dp(11f), (int) dp(8f), (int) dp(9f));
-            GradientDrawable gd = new GradientDrawable();
-            gd.setColor(on ? blend(accent(), panel(), 0.24f) : surfaceColor());
-            gd.setCornerRadius(dp(16f));
-            gd.setStroke(on ? 2 : 1, on ? accent() : hairline());
-            card.setBackground(ripple(gd, blend(accent(), 0xFFFFFFFF, 0.18f)));
-
-            LinearLayout glyphs = new LinearLayout(this);
-            glyphs.setOrientation(LinearLayout.HORIZONTAL);
-            glyphs.setGravity(Gravity.CENTER);
-            for (int k = 0; k < 4; k++) {
-                ImageView iv = new ImageView(this);
-                int size = (int) dp(21f);
-                LinearLayout.LayoutParams lp =
-                        new LinearLayout.LayoutParams(size, size);
-                if (k > 0) lp.setMarginStart((int) dp(4f));
-                iv.setLayoutParams(lp);
-                iv.setImageResource(res[i][k]);
-                glyphs.addView(iv);
-            }
-            card.addView(glyphs);
-
-            TextView name = uiText(STYLE_NAMES[i], dp(11f));
-            name.setTextColor(on ? onAccent() : quietText());
-            name.setGravity(Gravity.CENTER);
-            name.setSingleLine(true);
-            name.setTypeface(uiFace("sans-serif-medium", true));
-            LinearLayout.LayoutParams np = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            np.topMargin = (int) dp(8f);
-            name.setLayoutParams(np);
-            card.addView(name);
-
-            LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
-                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-            if (i > 0) clp.setMarginStart((int) dp(8f));
-            card.setLayoutParams(clp);
-            card.setClickable(true);
-            card.setOnClickListener(new View.OnClickListener() {
-                @Override public void onClick(View v) {
-                    boolean changed = buttonStyle != style;
-                    buttonStyle = style;
-                    saveConfig();
-                    if (view != null) {
-                        view.markStaticDirty();
-                        view.invalidate();
-                    }
-                    buzz();
-                    if (changed) republishIdentity();
-                    showPanel(SCREEN_SETTINGS);
-                }
-            });
-            row.addView(card);
-        }
-        addRow(parent, row, 0f);
-    }
 
     private String updateSummary() {
         int st = UpdateBridge.state();
@@ -3470,21 +1816,6 @@ public class MainActivity extends Activity {
 
     /* ---- language -------------------------------------------------------- */
 
-    private View languageRow() {
-        LinearLayout wrap = new LinearLayout(this);
-        wrap.setOrientation(LinearLayout.VERTICAL);
-        final int[] picked = { Strings.lang };
-        addChoice(wrap, "Language", Strings.NAMES,
-                new ChoiceState() {
-                    @Override public int get() { return picked[0]; }
-                    @Override public void set(int value) { picked[0] = value; }
-                }, new Runnable() {
-                    @Override public void run() { setLanguage(Strings.codeOf(picked[0])); }
-                });
-        addRow(wrap, uiHint("The whole app flips to right-to-left in Arabic, including this "
-                + "drawer, the settings arrows and the pad menu button."), 0f);
-        return wrap;
-    }
 
     private void setLanguage(String code) {
         if (code.equals(prefs.getString("lang", "en"))) return;
@@ -3531,326 +1862,16 @@ public class MainActivity extends Activity {
         return set;
     }
 
-    private void savePrefsSet(String key, java.util.Set<String> set) {
-        StringBuilder sb = new StringBuilder();
-        for (String v : set) {
-            if (sb.length() > 0) sb.append(',');
-            sb.append(v);
-        }
-        prefs.edit().putString(key, sb.toString()).apply();
-    }
 
     private java.util.Set<String> favoriteHosts() { return prefsSet("favhosts"); }
     private java.util.Set<String> bannedHosts() { return prefsSet("bannedhosts"); }
 
     /** Paired PCs, phones and peripherals only. A headset is not a host. */
-    private java.util.List<BluetoothDevice> bondedHosts() {
-        java.util.ArrayList<BluetoothDevice> out = new java.util.ArrayList<>();
-        try {
-            BluetoothAdapter a = BluetoothAdapter.getDefaultAdapter();
-            if (a == null) return out;
-            Set<BluetoothDevice> bonded = a.getBondedDevices();
-            if (bonded == null) return out;
-            for (BluetoothDevice d : bonded) {
-                if (d == null) continue;
-                android.bluetooth.BluetoothClass cls = d.getBluetoothClass();
-                if (cls == null) continue;
-                int major = cls.getMajorDeviceClass();
-                if (major == android.bluetooth.BluetoothClass.Device.Major.COMPUTER
-                        || major == android.bluetooth.BluetoothClass.Device.Major.PHONE
-                        || major == android.bluetooth.BluetoothClass.Device.Major.PERIPHERAL) {
-                    out.add(d);
-                }
-            }
-        } catch (Throwable ignored) { }
-        return out;
-    }
 
-    private String deviceSummary() {
-        int n = bondedHosts().size();
-        if (n == 0) return tr("None yet");
-        return n + " " + tr(n == 1 ? "device" : "devices");
-    }
 
-    private void removeBond(BluetoothDevice d) {
-        try {
-            java.lang.reflect.Method m = d.getClass().getMethod("removeBond");
-            m.invoke(d);
-        } catch (Throwable ignored) { }
-    }
 
-    private void buildDevicesPanel() {
-        LinearLayout c = card();
-        float mm = uiMm();
-        c.addView(uiTitle("SAVED DEVICES", mm * 0.030f));
-        c.addView(uiSub(tr("Tap a device to connect. The star makes it the favourite. Block stops auto-connect."),
-                mm * 0.0165f));
 
-        java.util.List<BluetoothDevice> devices = bondedHosts();
-        section(c, "Devices");
-        if (devices.isEmpty()) {
-            addRow(c, uiHint(tr("No saved devices yet. Pair one and it appears here.")), 8f);
-        }
-        for (BluetoothDevice d : devices) {
-            c.addView(deviceCard(d));
-            addGap(c, 8f);
-        }
-        c.addView(uiAction(tr("PAIR A NEW DEVICE"), new View.OnClickListener() {
-            @Override public void onClick(View v) { startPairingMode(); }
-        }));
-        addRow(c, uiHint(tr("Blocked devices never connect again until you unblock them.")), 0f);
 
-        section(c, "Exit");
-        c.addView(uiOutlineFull("BACK", new View.OnClickListener() {
-            @Override public void onClick(View v) { showPanel(SCREEN_MENU); }
-        }));
-        attachPanel(c);
-    }
-
-    private View deviceCard(final BluetoothDevice d) {
-        final String addr;
-        try { addr = d.getAddress(); } catch (Throwable t) { return new View(this); }
-        boolean connected = host != null && addr.equals(host.getAddress());
-        boolean favorite = favoriteHosts().contains(addr);
-        boolean banned = bannedHosts().contains(addr);
-
-        LinearLayout card = new LinearLayout(this);
-        card.setOrientation(LinearLayout.VERTICAL);
-        card.setPadding((int) dp(14f), (int) dp(12f), (int) dp(12f), (int) dp(10f));
-        GradientDrawable gd = new GradientDrawable();
-        gd.setColor(surfaceColor());
-        gd.setCornerRadius(dp(18f));
-        gd.setStroke(connected ? 2 : 1,
-                connected ? accent() : banned ? 0x66FF7B72 : hairline());
-        card.setBackground(gd);
-
-        LinearLayout head = new LinearLayout(this);
-        head.setOrientation(LinearLayout.HORIZONTAL);
-        head.setGravity(Gravity.CENTER_VERTICAL);
-        TextView name = uiLabel(safeName(d));
-        name.setTextColor(banned ? blend(textColor(), bg(), 0.55f) : textColor());
-        name.setTypeface(uiFace("sans-serif-medium", true));
-        name.setSingleLine(true);
-        name.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        name.setLayoutParams(new LinearLayout.LayoutParams(0,
-                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        head.addView(name);
-
-        TextView state = uiText(connected ? "Connected" : banned ? "Blocked"
-                : favorite ? "Favorite" : "Saved", dp(11f));
-        state.setTextColor(connected ? statusConnectedColor()
-                : banned ? 0xFFFF8A80 : favorite ? accentBright() : quietText());
-        state.setTypeface(uiFace("sans-serif-medium", true));
-        state.setSingleLine(true);
-        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        sp.leftMargin = (int) dp(8f);
-        state.setLayoutParams(sp);
-        head.addView(state);
-        card.addView(head);
-
-        TextView sub = uiText(tr(hostKind(d)) + "  \u00B7  " + addr, dp(11f));
-        sub.setTextColor(quietText());
-        sub.setSingleLine(true);
-        sub.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        LinearLayout.LayoutParams subp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        subp.topMargin = (int) dp(3f);
-        sub.setLayoutParams(subp);
-        card.addView(sub);
-
-        LinearLayout actions = new LinearLayout(this);
-        actions.setOrientation(LinearLayout.HORIZONTAL);
-        actions.setGravity(Gravity.CENTER_VERTICAL);
-        LinearLayout.LayoutParams ap = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        ap.topMargin = (int) dp(9f);
-        actions.setLayoutParams(ap);
-
-        View star = iconButton(R.drawable.ic_star, "Favorite", new Runnable() {
-            @Override public void run() {
-                java.util.Set<String> set = favoriteHosts();
-                if (!set.remove(addr)) set.add(addr);
-                savePrefsSet("favhosts", set);
-                buzz();
-                showPanel(SCREEN_DEVICES);
-            }
-        });
-        if (favorite) ((ImageView) star).setColorFilter(accent(), PorterDuff.Mode.SRC_IN);
-        LinearLayout.LayoutParams slp = (LinearLayout.LayoutParams) star.getLayoutParams();
-        slp.rightMargin = (int) dp(8f);
-        actions.addView(star);
-
-        View block = iconButton(R.drawable.ic_block, "Block", new Runnable() {
-            @Override public void run() {
-                java.util.Set<String> set = bannedHosts();
-                if (!set.remove(addr)) {
-                    set.add(addr);
-                    if (host != null && addr.equals(host.getAddress())) {
-                        try { if (hid != null) hid.disconnect(host); } catch (Throwable ignored) { }
-                        host = null;
-                        sendHost = null;
-                    }
-                }
-                savePrefsSet("bannedhosts", set);
-                buzz();
-                showPanel(SCREEN_DEVICES);
-            }
-        });
-        if (banned) ((ImageView) block).setColorFilter(0xFFFF8A80, PorterDuff.Mode.SRC_IN);
-        LinearLayout.LayoutParams blp = (LinearLayout.LayoutParams) block.getLayoutParams();
-        blp.rightMargin = (int) dp(8f);
-        actions.addView(block);
-
-        View trash = iconButton(R.drawable.ic_trash, "Remove", new Runnable() {
-            @Override public void run() {
-                if (host != null && addr.equals(host.getAddress())) {
-                    try { if (hid != null) hid.disconnect(host); } catch (Throwable ignored) { }
-                    host = null;
-                    sendHost = null;
-                }
-                removeBond(d);
-                java.util.Set<String> fav = favoriteHosts();
-                fav.remove(addr);
-                savePrefsSet("favhosts", fav);
-                java.util.Set<String> ban = bannedHosts();
-                ban.remove(addr);
-                savePrefsSet("bannedhosts", ban);
-                if (addr.equals(prefs.getString("host", ""))) {
-                    prefs.edit().remove("host").remove("hostname").apply();
-                    lastHostName = "";
-                }
-                buzz();
-                showPanel(SCREEN_DEVICES);
-            }
-        });
-        actions.addView(trash);
-
-        View gap = new View(this);
-        gap.setLayoutParams(new LinearLayout.LayoutParams(0, 1, 1f));
-        actions.addView(gap);
-
-        Button connect = uiOutlineAction(connected ? tr("DISCONNECT") : tr("CONNECT"),
-                new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                if (host != null && addr.equals(host.getAddress())) {
-                    try { if (hid != null) hid.disconnect(host); } catch (Throwable ignored) { }
-                    host = null;
-                    sendHost = null;
-                    setStatus("Disconnected");
-                } else if (hid != null && registered) {
-                    try {
-                        if (hid.connect(d)) {
-                            autoConnectEnabled = true;
-                            armConnectWatchdog();
-                            setStatus("Connecting to " + safeName(d) + "...");
-                        }
-                    } catch (Throwable ignored) { }
-                } else {
-                    setStatus("HID is not ready yet");
-                }
-                showPanel(SCREEN_DEVICES);
-            }
-        });
-        connect.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, dp(12.5f));
-        connect.setMinHeight((int) dp(38f));
-        connect.setMinimumHeight((int) dp(38f));
-        connect.setMinWidth((int) dp(104f));
-        connect.setMinimumWidth((int) dp(104f));
-        connect.setPadding((int) dp(14f), 0, (int) dp(14f), 0);
-        actions.addView(connect);
-        card.addView(actions);
-        return card;
-    }
-
-    private void buildAboutPanel() {
-        LinearLayout c = new LinearLayout(this);
-        c.setOrientation(LinearLayout.VERTICAL);
-        int pad = (int) dp(18f);
-        c.setPadding(pad, (int) dp(12f), pad, (int) dp(22f));
-        c.addView(pageHead(tr("About Controlatron"),
-                tr("A phone turned into a real Bluetooth gamepad."), true));
-        addGap(c, 16f);
-
-        LinearLayout hero = new LinearLayout(this);
-        hero.setOrientation(LinearLayout.HORIZONTAL);
-        hero.setGravity(Gravity.CENTER_VERTICAL);
-        GradientDrawable hg = new GradientDrawable();
-        hg.setColor(surfaceColor());
-        hg.setCornerRadius(dp(22f));
-        hg.setStroke(1, hairline());
-        hero.setBackground(hg);
-        hero.setPadding((int) dp(16f), (int) dp(16f), (int) dp(16f), (int) dp(16f));
-
-        ImageView icon = new ImageView(this);
-        int is = (int) dp(56f);
-        LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(is, is);
-        ip.rightMargin = (int) dp(14f);
-        icon.setLayoutParams(ip);
-        icon.setImageResource(R.drawable.app_icon);
-        icon.setBackground(ripple(new GradientDrawable(), 0x00000000));
-        icon.setClipToOutline(true);
-        GradientDrawable ib = new GradientDrawable();
-        ib.setCornerRadius(dp(16f));
-        ib.setColor(blend(panel(), 0xFFFFFFFF, 0.06f));
-        icon.setBackground(ib);
-        icon.setClipToOutline(true);
-        hero.addView(icon);
-
-        LinearLayout texts = new LinearLayout(this);
-        texts.setOrientation(LinearLayout.VERTICAL);
-        texts.setLayoutParams(new LinearLayout.LayoutParams(0,
-                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        TextView brand = uiText("Controlatron", dp(21f));
-        brand.setTypeface(uiFace("sans-serif-black", true));
-        brand.setTextColor(textColor());
-        texts.addView(brand);
-        TextView ver = uiText("9.18-Java   \u00B7   build 41   \u00B7   xoventic", dp(12f));
-        ver.setTextColor(quietText());
-        texts.addView(ver);
-        hero.addView(texts);
-        addRow(c, hero, 12f);
-
-        section(c, "Details");
-        LinearLayout d = group();
-        infoRow(d, tr("Developer"), "Xoventic");
-        divider(d);
-        infoRow(d, tr("Version"), "9.23-Java  (46)");
-        divider(d);
-        infoRow(d, tr("Device"), Build.MANUFACTURER + " " + Build.MODEL);
-        divider(d);
-        infoRow(d, tr("Android"), Build.VERSION.RELEASE
-                + "  (API " + Build.VERSION.SDK_INT + ")");
-        divider(d);
-        infoRow(d, tr("Native core"), NativeCore.AVAILABLE
-                ? "Rust " + NativeCore.VERSION : "Java");
-        divider(d);
-        infoRow(d, tr("Report"), "7 bytes  \u00B7  id 1");
-        addRow(c, d, 10f);
-
-        section(c, "Privacy");
-        addRow(c, uiHint(tr("No internet permission. No ads. No tracking.")), 6f);
-        addRow(c, uiHint(tr("Protocol: Bluetooth HID gamepad, 7-byte report id 1.")), 12f);
-
-        section(c, "Security");
-        addRow(c, uiHint(tr("Checks the installed file: signing certificate, installer and "
-                + "debug flag. A changed certificate means the app was rebuilt by someone else.")), 8f);
-        c.addView(uiAction("SECURITY CHECK", new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                new AlertDialog.Builder(MainActivity.this)
-                    .setTitle(tr("Security check"))
-                    .setMessage(securityReport())
-                    .setPositiveButton(tr("OK"), null)
-                    .show();
-            }
-        }));
-
-        TextView made = uiText(tr("Made by Xoventic"), dp(12f));
-        made.setGravity(Gravity.CENTER);
-        made.setTextColor(blend(textColor(), bg(), 0.48f));
-        c.addView(made);
-        attachPanel(c);
-    }
 
     /** A different signing key means someone else rebuilt this app. The pin
         is set on the first launch and never leaves the phone. */
@@ -3880,70 +1901,9 @@ public class MainActivity extends Activity {
     }
 
     /** Real, local tamper check: the APK signature is pinned on first run. */
-    private String securityReport() {
-        StringBuilder sb = new StringBuilder();
-        try {
-            android.content.pm.PackageInfo pi = getPackageManager()
-                    .getPackageInfo(getPackageName(), android.content.pm.PackageManager.GET_SIGNATURES);
-            String hex = "unknown";
-            if (pi.signatures != null && pi.signatures.length > 0) {
-                java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
-                byte[] d = md.digest(pi.signatures[0].toByteArray());
-                StringBuilder h = new StringBuilder();
-                for (int i = 0; i < 8; i++) h.append(String.format("%02x", d[i]));
-                hex = h.toString();
-            }
-            sb.append(tr("Signature")).append(": ").append(hex).append("\n");
-            String pin = prefs.getString("sigpin", "");
-            if (pin.length() == 0) {
-                prefs.edit().putString("sigpin", hex).apply();
-                sb.append(tr("Status")).append(": ").append(tr("pinned now, no change")).append("\n");
-            } else if (pin.equals(hex)) {
-                sb.append(tr("Status")).append(": ").append(tr("signature unchanged")).append("\n");
-            } else {
-                sb.append(tr("Status")).append(": ").append(tr("SIGNATURE CHANGED")).append("\n");
-            }
-            boolean debuggable = (getApplicationInfo().flags
-                    & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0;
-            sb.append(tr("Debug build")).append(": ").append(debuggable ? tr("yes") : tr("no"))
-                    .append("\n");
-            sb.append(tr("Installer")).append(": ");
-            try {
-                sb.append(getPackageManager().getInstallSourceInfo(getPackageName())
-                        .getInstallingPackageName());
-            } catch (Throwable t) {
-                sb.append("-");
-            }
-            sb.append("\n").append(tr("Package")).append(": ").append(getPackageName())
-                    .append("\n").append(tr("Version")).append(": ")
-                    .append(pi.versionName).append("  (").append(pi.versionCode).append(")");
-            sb.append("\n").append(tr("Config seal")).append(": ")
-                    .append(configTampered ? tr("CHANGED - layout reset") : tr("intact"));
-            sb.append("\n").append(tr("Debugger")).append(": ")
-                    .append(android.os.Debug.isDebuggerConnected() ? tr("yes") : tr("no"));
-            sb.append("\n").append(tr("Root files")).append(": ")
-                    .append(rootFilesFound() ? tr("found") : tr("not found"));
-            sb.append("\n").append(tr("Secure window")).append(": ")
-                    .append(secureWindow ? tr("on") : tr("off"));
-        } catch (Throwable t) {
-            sb.append(tr("Check failed")).append(": ").append(t.getClass().getSimpleName());
-        }
-        return sb.toString();
-    }
 
     /** Best-effort local root check: package-private apps cannot see much, but
         the common su binaries are world-readable paths. */
-    private boolean rootFilesFound() {
-        String[] paths = { "/system/bin/su", "/system/xbin/su", "/sbin/su",
-                "/data/local/bin/su", "/data/local/xbin/su", "/su/bin/su",
-                "/system/app/Superuser.apk", "/system/app/Magisk.apk" };
-        for (String p : paths) {
-            try {
-                if (new File(p).exists()) return true;
-            } catch (Throwable ignored) { }
-        }
-        return false;
-    }
 
     /* ---- first run: splash, then the tutorial ---------------------------- */
 
@@ -4079,273 +2039,20 @@ public class MainActivity extends Activity {
     }
 
     /** The five finished themes as full-width rows: swatch, name, tick. */
-    private void addThemeGrid(LinearLayout parent) {
-        LinearLayout box = group();
-        for (int i = 0; i < THEME_NAMES.length; i++) {
-            final int idx = i;
-            boolean on = themeIndex == idx;
-            LinearLayout row = new LinearLayout(this);
-            row.setOrientation(LinearLayout.HORIZONTAL);
-            row.setGravity(Gravity.CENTER_VERTICAL);
-            row.setMinimumHeight((int) dp(52f));
-            row.setPadding((int) dp(6f), (int) dp(5f), (int) dp(6f), (int) dp(5f));
 
-            View dot = new View(this);
-            GradientDrawable dg = new GradientDrawable(
-                    GradientDrawable.Orientation.TL_BR,
-                    new int[] { THEME_BG[idx], THEME_BG2[idx] });
-            dg.setShape(GradientDrawable.OVAL);
-            dg.setStroke(2, THEME_ACCENT[idx]);
-            dot.setBackground(dg);
-            LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(
-                    (int) dp(26f), (int) dp(26f));
-            dlp.setMarginEnd((int) dp(12f));
-            dot.setLayoutParams(dlp);
-            row.addView(dot);
-
-            TextView t = uiText(THEME_NAMES[idx], dp(14.5f));
-            t.setTextColor(on ? onAccent() : blend(textColor(), bg(), 0.10f));
-            t.setTypeface(uiFace("sans-serif-medium", on));
-            t.setLayoutParams(new LinearLayout.LayoutParams(0,
-                    ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-            row.addView(t);
-
-            TextView tick = uiText(on ? "\u2713" : "", dp(16f));
-            tick.setTextColor(on ? onAccent() : accent());
-            tick.setTypeface(uiFace("sans-serif-medium", true));
-            row.addView(tick);
-
-            GradientDrawable rbg = new GradientDrawable();
-            rbg.setColor(on ? blend(accent(), panel(), 0.16f) : Color.TRANSPARENT);
-            rbg.setCornerRadius(dp(12f));
-            row.setBackground(ripple(rbg, blend(accent(), 0xFFFFFFFF, 0.16f)));
-            row.setClickable(true);
-            row.setOnClickListener(new View.OnClickListener() {
-                @Override public void onClick(View v) { applyTheme(idx); }
-            });
-            box.addView(row);
-            if (i < THEME_NAMES.length - 1) divider(box);
-        }
-        addRow(parent, box, 8f);
-    }
-
-    private void applyTheme(int idx) {
-        themeIndex = Math.max(0, Math.min(THEME_NAMES.length - 1, idx));
-        refreshThemeCache();
-        if (view != null) {
-            view.markStaticDirty();
-            view.invalidate();
-        }
-        styleEditBar();
-        saveConfig();
-        startThemeAnim();
-        showPanel(SCREEN_SETTINGS);
-    }
 
     /** Test vibration sits here so the settings layout stays easy to read. */
-    private void testVibration() {
-        if (vibrator == null) {
-            setStatus("This phone reported no vibrator.");
-            return;
-        }
-        try {
-            int a = hapticLevel == 0 ? 95 : hapticLevel == 1 ? 170 : 235;
-            a = clampInt(a * hapticPct / 100, 10, 255);
-            if (Build.VERSION.SDK_INT >= 26) {
-                vibrator.vibrate(VibrationEffect.createWaveform(
-                        new long[] { 0, 45, 70, 45 }, new int[] { 0, a, 0, a }, -1));
-            } else {
-                vibrator.vibrate(new long[] { 0, 45, 70, 45 }, -1);
-            }
-        } catch (Throwable ignored) { }
-    }
 
     /** The second phone is a Bluetooth HID *host* (Android has one built in),
         so the pad it pairs with is a normal gamepad, exactly like on a PC.
         There is no companion app on the other side. */
-    private void buildLinkPanel() {
-        LinearLayout c = card();
-        float mm = uiMm();
-        c.addView(uiTitle("LINK TO PHONE", mm * 0.030f));
-        c.addView(uiSub("This phone is the controller. The other phone is the host, "
-                + "exactly like a PC over Bluetooth.", mm * 0.0165f));
-        c.addView(uiOutlineFull(tr("BACK") + "  \u203A", new View.OnClickListener() {
-            @Override public void onClick(View v) { showPanel(SCREEN_MENU); }
-        }));
 
-        section(c, "Status");
-        LinearLayout st = card();
-        boolean linked = host != null;
-        st.addView(uiTitle(linked ? "CONNECTED" : "WAITING FOR A HOST", mm * 0.0235f));
-        st.addView(uiSub(bluetoothSummary(), mm * 0.0155f));
-        c.addView(st);
 
-        section(c, "Pair it with the other phone");
-        c.addView(uiSub("1.  " + tr("On the other phone open Settings > Bluetooth.") + "\n"
-                + "2.  " + tr("Pair the pad") + " \"" + padName + "\" - "
-                + tr("Android lists it as a gamepad, not as a headset or speaker.") + "\n"
-                + "3.  " + tr("Keep this app in front while pairing, then start the game.") + "\n\n"
-                + tr("The second phone needs no app, no cable and no PC. Anything it can do with a Bluetooth controller, it can do with this phone."),
-                mm * 0.017f));
-        c.addView(uiAction("MAKE DISCOVERABLE (5 MIN)", new View.OnClickListener() {
-            @Override public void onClick(View v) { startPhonePairing(); }
-        }));
-        c.addView(uiOutlineFull("OPEN BLUETOOTH SETTINGS", new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                try { startActivity(new Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS)); }
-                catch (Exception ignored) { }
-            }
-        }));
-        if (host != null) {
-            c.addView(uiDangerFull("DISCONNECT THIS HOST", new View.OnClickListener() {
-                @Override public void onClick(View v) { forgetHost(); showPanel(SCREEN_LINK); }
-            }));
-        }
-
-        section(c, "Honest limits");
-        c.addView(uiSub("The game must read controllers. Touch-only mobile games will not "
-                + "see this pad - they need screen-touch mapping, which is a different "
-                + "mechanism and is not part of this build.\n\n"
-                + "If the other phone finds the pad but the game ignores it, the game is "
-                + "touch-only: check its controller support first, not the pad.", mm * 0.0155f));
-        attachPanel(c);
-    }
-
-    private void startPhonePairing() {
-        permissionsDenied = false;
-        autoConnectEnabled = true;
-        prefs.edit().putBoolean("autoconnect", true).apply();
-        trySetAdapterName();
-        discoverableAsked = false;
-        makeDiscoverableSilently();
-        setStatus("Discoverable as '" + padName + "' for 5 minutes");
-        new AlertDialog.Builder(this)
-                .setTitle(tr("Pair with another phone"))
-                .setMessage("1.  " + tr("Second phone: Settings > Bluetooth.") + "\n"
-                        + "2.  " + tr("Add device, choose") + " \"" + padName + "\".\n"
-                        + "3.  " + tr("Keep Controlatron in front while pairing.") + "\n\n"
-                        + tr("It appears under gamepads. Games with controller support pick it up automatically - no app on the second phone."))
-                .setPositiveButton(tr("OK"), null)
-                .show();
-    }
-
-    private void reconnectNow() {
-        autoConnectEnabled = true;
-        prefs.edit().putBoolean("autoconnect", true).apply();
-        if (registered) {
-            autoConnect();
-            setStatus("Looking for the last host...");
-        } else {
-            initStarted = false;
-            registered = false;
-            setStatus("Re-opening Bluetooth HID...");
-            initBluetooth();
-        }
-    }
 
     /** A generic Bluetooth HID pad is DirectInput to Windows. Silksong reads
         that directly; MK1 is XInput-only, so Steam Input has to be the bridge.
         These are the exact clicks, kept in the app so they are not lost. */
-    private void showSteamHelp() {
-        String msg = tr("1.  Pair the pad (PAIR). Windows lists it as \"Controlatron\".") + "\n\n"
-                + tr("2.  Steam  >  Settings  >  Controller  >  enable \"Generic Gamepad Configuration Support\" and \"Xbox Configuration Support\".") + "\n\n"
-                + tr("3.  Same page  >  Test controller. Move a stick / press A. If nothing lights up, open Steam in Big Picture, Controller settings, and map the axes and buttons once - Steam then presents an Xbox 360 pad to games.") + "\n\n"
-                + tr("4.  Library  >  Mortal Kombat 1  >  Properties  >  Controller  >  \"Enable Steam Input\". Without this MK1 ignores every HID gamepad.") + "\n\n"
-                + tr("5.  Connect the pad first, then launch MK1.") + "\n\n"
-                + tr("Why Silksong worked: it reads the pad itself (DirectInput), so it never needed Steam in the middle.");
-        /* The steps are longer than a dialog on a phone in landscape, so the
-           text scrolls instead of being cut off mid-sentence. */
-        android.widget.TextView body = new android.widget.TextView(this);
-        int pad = (int) (uiMm() * 0.018f);
-        body.setPadding(pad, pad, pad, pad);
-        body.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, uiMm() * 0.0185f);
-        body.setText(msg);
-        android.widget.ScrollView sc = new android.widget.ScrollView(this);
-        sc.addView(body);
-        new android.app.AlertDialog.Builder(this)
-                .setTitle(tr("Steam / MK1 setup"))
-                .setView(sc)
-                .setPositiveButton(tr("GOT IT"), null)
-                .show();
-    }
 
-    private void buildColorPanel() {
-        LinearLayout c = card();
-        float mm = uiMm();
-
-        /* Open where the user actually is, not at a fixed blue. */
-        float[] seed = new float[3];
-        Color.colorToHSV(accent(), seed);
-        nativeH = seed[0] / 360f;
-        nativeS = seed[1];
-        nativeV = seed[2];
-
-        c.addView(uiTitle("PICK AN ACCENT", mm * 0.030f));
-        c.addView(uiSub("Starts from the current accent. Apply to save.", mm * 0.017f));
-
-        section(c, "Preview");
-        final View preview = new View(this);
-        preview.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-                (int) (mm * 0.11f)));
-        final GradientDrawable pv = new GradientDrawable();
-        pv.setColor(Color.HSVToColor(new float[] { nativeH * 360f, nativeS, nativeV }));
-        pv.setCornerRadius(mm * 0.016f);
-        pv.setStroke(2, accent());
-        preview.setBackground(pv);
-        c.addView(preview);
-
-        final TextView readout = uiText("", dp(12.5f));
-        readout.setTextColor(switchOn());
-        readout.setTypeface(Typeface.DEFAULT_BOLD);
-        LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        rp.topMargin = (int) (mm * 0.006f);
-        readout.setLayoutParams(rp);
-        updateColorReadout(readout, pv);
-        c.addView(readout);
-
-        section(c, "Channels");
-        SeekBar hs = new SeekBar(this);
-        hs.setMax(360);
-        hs.setProgress((int) (nativeH * 360f));
-        hs.setOnSeekBarChangeListener(seek(readout, pv, 0));
-        styleSeek(hs);
-        c.addView(uiRow("Hue", hs));
-
-        SeekBar ss = new SeekBar(this);
-        ss.setMax(100);
-        ss.setProgress((int) (nativeS * 100f));
-        ss.setOnSeekBarChangeListener(seek(readout, pv, 1));
-        styleSeek(ss);
-        c.addView(uiRow("Saturation", ss));
-
-        SeekBar vs = new SeekBar(this);
-        vs.setMax(100);
-        vs.setProgress((int) (nativeV * 100f));
-        vs.setOnSeekBarChangeListener(seek(readout, pv, 2));
-        styleSeek(vs);
-        c.addView(uiRow("Brightness", vs));
-
-        section(c, "Apply");
-        c.addView(uiAction("APPLY COLOUR", new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                /* The picker used to jump the theme to the last entry, which
-                   replaced Daylight with a flat colour. Now it only overrides
-                   the accent and the gradient stays. */
-                accentColor = Color.HSVToColor(new float[] { nativeH * 360f, nativeS, nativeV });
-                refreshThemeCache();
-                view.markStaticDirty();
-                saveConfig();
-                stylePanelHost(true);
-                styleEditBar();
-                showPanel(SCREEN_SETTINGS);
-            }
-        }));
-        c.addView(uiOutlineFull("BACK TO SETTINGS", new View.OnClickListener() {
-            @Override public void onClick(View v) { showPanel(SCREEN_SETTINGS); }
-        }));
-        attachPanel(c);
-    }
 
     private String hexColor(int c) {
         return String.format(Locale.US, "#%06X", 0xFFFFFF & c);
@@ -4563,17 +2270,6 @@ public class MainActivity extends Activity {
         return candidate;
     }
 
-    private void saveProfileAt(int idx) {
-        JSONArray a = readProfiles();
-        if (idx < 0 || idx >= a.length()) return;
-        JSONObject old = a.optJSONObject(idx);
-        String name = old == null ? "Profile" : old.optString("name", "Profile");
-        try { a.put(idx, snapshotProfile(name)); } catch (Exception ignored) { }
-        writeProfiles(a);
-        activeProfile = name;
-        selectedProfile = idx;
-        saveConfig();
-    }
 
     private void loadProfileAt(int idx) {
         JSONArray a = readProfiles();
@@ -4626,7 +2322,6 @@ public class MainActivity extends Activity {
         stickRangePct = clampInt(prefs.getInt("stickrange", 100), 80, 120);
         reportRateIndex = REPORT_RATE_MS.length - 1; // 500 Hz
         hapticsOn = prefs.getBoolean("haptics", true);
-        buttons3d = prefs.getBoolean("buttons3d", false);
         stickFree = prefs.getBoolean("stickfree", true);
         stickFreePct = clampInt(prefs.getInt("stickfree_pct", 22), 0, 40);
         hapticButtons = prefs.getBoolean("haptic_buttons", true);
@@ -4766,7 +2461,6 @@ public class MainActivity extends Activity {
         e.putBoolean("haptic_default", true);
         e.putBoolean("floatingstick", floatingStick);
         e.putInt("stickrange", stickRangePct);
-        e.putBoolean("buttons3d", buttons3d);
         e.putBoolean("stickfree", stickFree);
         e.putInt("stickfree_pct", stickFreePct);
         e.putBoolean("haptic_buttons", hapticButtons);
@@ -4841,19 +2535,6 @@ public class MainActivity extends Activity {
     }
 
     /** RGB walks the full hue circle. RGM walks red -> green -> magenta. */
-    private int animatedAccent() {
-        float t = (System.currentTimeMillis() % 7200L) / 7200f;
-        float hue;
-        if (themeIndex == THEME_RGB) {
-            hue = t * 360f;
-        } else {
-            if (t < 0.34f) hue = (t / 0.34f) * 140f;
-            else if (t < 0.67f) hue = 140f + ((t - 0.34f) / 0.33f) * 180f;
-            else hue = 320f + ((t - 0.67f) / 0.33f) * 40f;
-        }
-        if (hue >= 360f) hue -= 360f;
-        return Color.HSVToColor(new float[] { hue, 0.74f, 1f });
-    }
 
     private boolean animatedTheme() {
         return themeIndex == THEME_RGB || themeIndex == THEME_RGM;
@@ -4900,9 +2581,6 @@ public class MainActivity extends Activity {
                 : themeIndex == 0 ? 0xFF8BE39A : accentBright();
     }
 
-    private int latencyGoodColor() {
-        return themeIndex == 0 ? 0xFF8BE39A : accentBright();
-    }
 
     private int latencyWarnColor() { return 0xFFFFC46B; }
 
@@ -5282,23 +2960,6 @@ public class MainActivity extends Activity {
 
     /** A previously paired PC/phone lets the pad reconnect silently, so it does
         not have to ask Android to become discoverable on every launch. */
-    private boolean hasLinkableHost() {
-        try {
-            BluetoothAdapter a = BluetoothAdapter.getDefaultAdapter();
-            if (a == null) return false;
-            Set<BluetoothDevice> bonded = a.getBondedDevices();
-            if (bonded == null) return false;
-            for (BluetoothDevice d : bonded) {
-                if (d == null) continue;
-                android.bluetooth.BluetoothClass cls = d.getBluetoothClass();
-                if (cls == null) continue;
-                int major = cls.getMajorDeviceClass();
-                if (major == android.bluetooth.BluetoothClass.Device.Major.COMPUTER
-                        || major == android.bluetooth.BluetoothClass.Device.Major.PHONE) return true;
-            }
-        } catch (Throwable ignored) { }
-        return false;
-    }
 
     private void applyCutoutMode() {
         try {
@@ -5399,26 +3060,6 @@ public class MainActivity extends Activity {
         } catch (Throwable ignored) { }
     }
 
-    private String bluetoothSummary() {
-        BluetoothAdapter a = BluetoothAdapter.getDefaultAdapter();
-        String on = a == null ? tr("missing") : tr(a.isEnabled() ? "on" : "off");
-        String name = "-";
-        String addr = "-";
-        try {
-            if (a != null) {
-                if (a.getName() != null) name = a.getName();
-                if (a.getAddress() != null) addr = a.getAddress();
-            }
-        } catch (Throwable ignored) { }
-        return tr("Adapter") + ": " + name + "  (" + addr + ")  " + tr("Bluetooth") + " " + on
-                + "\n" + tr("HID") + ": " + tr(registered ? "registered" : "not registered")
-                + "\n" + tr("Host") + ": "
-                + (host != null ? safeName(host) + " [" + tr(hostKind(host)) + "]" : tr("none"))
-                + "\n" + tr("Last host") + ": "
-                + (lastHostName.length() > 0 ? lastHostName : tr("none"))
-                + "\n" + tr("sent") + " " + reportsSent + "  " + tr("fail") + " " + reportsFailed
-                + "  " + tr("peak") + " " + (peakNs / 1_000_000L) + " ms";
-    }
 
     @SuppressWarnings("deprecation")
     private void initBluetooth() {
@@ -5789,29 +3430,6 @@ public class MainActivity extends Activity {
         scheduleReRegister();
     }
 
-    private void showNameDialog() {
-        final EditText input = new EditText(this);
-        input.setText(padName);
-        input.setSelection(padName.length());
-        input.setSingleLine(true);
-        new AlertDialog.Builder(this)
-            .setTitle(tr("Controller name"))
-            .setMessage(tr("Windows will show this name when pairing. Use any name you like."))
-            .setView(input)
-            .setPositiveButton(tr("Use this name"), new DialogInterface.OnClickListener() {
-                @Override public void onClick(DialogInterface dialog, int which) {
-                    String n = input.getText().toString().trim();
-                    if (n.length() > 0 && !n.equals(padName)) {
-                        padName = n;
-                        saveConfig();
-                        trySetAdapterName();
-                        reRegister();
-                    }
-                }
-            })
-            .setNegativeButton(tr("Cancel"), null)
-            .show();
-    }
 
     /* ---- local crash log (no INTERNET, share via any app) ---------------- */
     private void installCrashHandler() {
@@ -5882,13 +3500,6 @@ public class MainActivity extends Activity {
         } catch (Throwable ignored) { }
     }
 
-    private LinearLayout diagRow(String label, String value) {
-        TextView v = uiValue(value);
-        v.setTypeface(uiFace("sans-serif-medium", true));
-        v.setGravity(isRtl() ? Gravity.START : Gravity.END);
-        v.setMaxWidth((int) dp(200f));
-        return uiRow(label, v);
-    }
 
     private void resetCounters() {
         reportsSent = 0;
@@ -5989,23 +3600,6 @@ public class MainActivity extends Activity {
         } catch (Throwable ignored) { }
     }
 
-    private void buzz() {
-        if (!hapticsOn || vibrator == null) return;
-        try {
-            if (!vibrator.hasVibrator()) return;
-            int amp = hapticLevel == 0 ? 90 : hapticLevel == 1 ? 165 : 240;
-            amp = clampInt(amp * hapticPct / 100, 10, 255);
-            if (Build.VERSION.SDK_INT >= 30) {
-                vibrator.vibrate(VibrationEffect.startComposition()
-                        .addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, amp / 255f, 0)
-                        .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK,
-                                amp / 255f * 0.70f, 10)
-                        .compose());
-            } else {
-                vibrator.vibrate(VibrationEffect.createOneShot(14, amp));
-            }
-        } catch (Exception ignored) { }
-    }
 
     /** PC/game rumble (HID output report 2). Windows sends this through the
         shim; the phone vibrates with the requested strength. */
@@ -7208,53 +4802,6 @@ public class MainActivity extends Activity {
         private void glyph(Canvas c, float x, float y, float r, Bitmap b, boolean on) {
             float size = r * 2.15f;
             tmpRect.set(x - size / 2f, y - size / 2f, x + size / 2f, y + size / 2f);
-            if (buttons3d) {
-                /* Moulded cap: contact shadow, bezel, dome and specular top.
-                   Pressing shrinks the cap by 4.5%, removes the lift and adds an
-                   inner shadow, so the press reads as real travel. */
-                float press = on ? 0.955f : 1f;
-                float cap = r * 1.16f * press;
-                float lift = on ? 0f : Math.max(2f, r * 0.10f);
-                paint.setStyle(Paint.Style.FILL);
-                if (!on) {
-                    paint.setColor(0x70000000);
-                    c.drawCircle(x, y + lift * 2.05f, cap * 0.99f, paint);
-                    paint.setColor(0x2E000000);
-                    c.drawCircle(x, y + lift * 1.22f, cap * 1.09f, paint);
-                }
-                RadialGradient capG = new RadialGradient(
-                        x - cap * 0.34f, y + lift - cap * 0.46f, cap * 1.80f,
-                        blend(panel(), 0xFFFFFFFF, on ? 0.20f : 0.66f),
-                        blend(panel(), 0xFF000000, on ? 0.66f : 0.44f),
-                        Shader.TileMode.CLAMP);
-                paint.setShader(capG);
-                c.drawCircle(x, y + lift * 0.55f, cap, paint);
-                paint.setShader(null);
-                stroke.setStyle(Paint.Style.STROKE);
-                stroke.setStrokeWidth(Math.max(1f, r * 0.048f));
-                stroke.setColor(blend(panel(), 0xFFFFFFFF, on ? 0.10f : 0.34f));
-                c.drawCircle(x, y + lift * 0.55f, cap - stroke.getStrokeWidth() / 2f, stroke);
-                if (on) {
-                    stroke.setStrokeWidth(Math.max(1f, r * 0.075f));
-                    stroke.setColor(0x3D000000);
-                    c.drawCircle(x, y + r * 0.02f, cap * 0.80f, stroke);
-                } else {
-                    paint.setColor(0x26FFFFFF);
-                    c.drawCircle(x - cap * 0.20f, y + lift - cap * 0.34f,
-                            cap * 0.44f, paint);
-                }
-                stroke.setStyle(Paint.Style.FILL);
-                if (b != null) {
-                    float gsize = r * 2.02f * (on ? 0.97f : 1f);
-                    tmpRect.set(x - gsize / 2f, y + lift * 0.55f - gsize / 2f,
-                            x + gsize / 2f, y + lift * 0.55f + gsize / 2f);
-                    int oldAlpha = paint.getAlpha();
-                    paint.setAlpha(on ? 225 : 255);
-                    c.drawBitmap(b, null, tmpRect, paint);
-                    paint.setAlpha(oldAlpha);
-                }
-                return;
-            }
             if (on) {
                 paint.setStyle(Paint.Style.FILL);
                 paint.setColor(Color.argb(85, 255, 255, 255));
@@ -7571,7 +5118,7 @@ public class MainActivity extends Activity {
                 SF_TURBO = 9, SF_IDLE = 10;
         /* actions */
         private static final int A_CLOSE_MENU = 1, A_GO_MENU = 2, A_OPEN_SETTINGS = 3,
-                A_SET_TAB = 4, A_THEME = 5, A_BUTTON_STYLE = 6, A_TOGGLE_3D = 7,
+                A_SET_TAB = 4, A_THEME = 5, A_BUTTON_STYLE = 6,
                 A_STICK_STYLE = 8, A_LANGUAGE = 9, A_PRESET = 10, A_SAVE_PROFILE = 11,
                 A_LOAD_PROFILE = 12, A_RENAME_PROFILE = 13, A_DELETE_PROFILE = 14,
                 A_CONNECT_BT = 15, A_SHARE_CRASH = 16, A_SHARE_DIAG = 17, A_TOGGLE_TURBO = 18,
@@ -8193,18 +5740,18 @@ public class MainActivity extends Activity {
             }
 
             void section(String title) {
-                y += dp(16f);
-                float size = dp(12.5f);
+                y += dp(18f);
+                float size = dp(13.5f);
                 float cy = y + size * 0.45f + dp(1f);
-                float dotR = dp(3f);
+                float dotR = dp(3.5f);
                 if (rtl) {
                     circleW(x + cw - dp(4f), cy, dotR, themeCacheAccent, 0, 0f);
-                    textAt(x + cw - dp(15f), cy + size * 0.36f, size, labelText(), title, AL_R, true);
+                    textAt(x + cw - dp(16f), cy + size * 0.36f, size, labelText(), title, AL_R, true);
                 } else {
                     circleW(x + dp(4f), cy, dotR, themeCacheAccent, 0, 0f);
-                    textAt(x + dp(15f), cy + size * 0.36f, size, labelText(), title, AL_L, true);
+                    textAt(x + dp(16f), cy + size * 0.36f, size, labelText(), title, AL_L, true);
                 }
-                y += size + dp(11f);
+                y += size + dp(12f);
             }
 
             void hint(String s) {
@@ -8222,13 +5769,13 @@ public class MainActivity extends Activity {
             }
 
             void navRow(String label, String value, int action, int arg, boolean chevron, int lead, int iconKind) {
-                float h = dp(54f);
+                float h = dp(58f);
                 float depth = dp(2.5f);
                 float top = y;
                 float fx = x + dp(6f), fy = top + dp(4f), fw = cw - dp(12f), fh = h - dp(8f) - depth;
                 btn3dW(fx, fy, fw, fh, dp(13f), neutralFace(), neutralEdge(), depth);
-                float left = fx + dp(14f);
-                float right = fx + fw - dp(14f);
+                float left = fx + dp(16f);
+                float right = fx + fw - dp(16f);
                 float cy = fy + fh / 2f;
                 float size = dp(15f);
                 float base = cy + size * 0.35f;
@@ -8266,7 +5813,7 @@ public class MainActivity extends Activity {
             }
 
             void infoRow(String label, String value, boolean first) {
-                float h = dp(50f);
+                float h = dp(54f);
                 float top = y;
                 float left = x + dp(16f), right = x + cw - dp(16f);
                 if (!first) lineW(left, top, right, top, dividerColor(), 1.5f);
@@ -8283,12 +5830,12 @@ public class MainActivity extends Activity {
             }
 
             void toggleRow(String label, boolean on, int action, int arg) {
-                float h = dp(54f);
+                float h = dp(58f);
                 float depth = dp(2.5f);
                 float top = y;
                 float fx = x + dp(6f), fy = top + dp(4f), fw = cw - dp(12f), fh = h - dp(8f) - depth;
                 btn3dW(fx, fy, fw, fh, dp(13f), neutralFace(), neutralEdge(), depth);
-                float left = fx + dp(14f), right = fx + fw - dp(14f);
+                float left = fx + dp(16f), right = fx + fw - dp(16f);
                 float cy = fy + fh / 2f;
                 float size = dp(15f);
                 float base = cy + size * 0.35f;
@@ -8303,7 +5850,7 @@ public class MainActivity extends Activity {
             }
 
             void choiceRow(String label, String[] opts, int[] acts, int[] args, boolean[] sel, boolean first) {
-                float h = dp(66f);
+                float h = dp(70f);
                 float depth = dp(4f);
                 float top = y;
                 float left = x + dp(16f), right = x + cw - dp(16f);
@@ -8569,7 +6116,7 @@ public class MainActivity extends Activity {
             }
 
             void actionButtonIcon(String label, int action, int arg, boolean primary, int iconKind, boolean badge) {
-                float h = dp(50f);
+                float h = dp(54f);
                 float depth = dp(5f);
                 float rx = x, ry = y + dp(2f), rw = cw, rh = h;
                 float rad = h / 2f;
@@ -8809,12 +6356,7 @@ public class MainActivity extends Activity {
                 int[] faceArgs = { 0, 1, 2 };
                 boolean[] faceSel = { bs == 0, bs == 1, bs == 2 };
                 b.choiceRow(b.t("Button style", "شكل الأزرار"), faceOpts, faceActs, faceArgs, faceSel, false);
-                b.toggleRow(b.t("3D buttons (experimental)", "أزرار ثلاثية الأبعاد (تجريبي)"), buttons3d, A_TOGGLE_3D, 0);
                 b.cardEnd(start, top);
-                if (buttons3d) {
-                    b.hint(b.t("Experimental - not finished yet. The 3D look is a preview; some shapes are still simple.",
-                            "تجريبي - غير مكتمل بعد. المظهر ثلاثي الأبعاد معاينة؛ بعض الأشكال ما زالت بسيطة."));
-                }
             } else if (tab == 2) {
                 b.section(b.t("Stick", "العصا"));
                 int start = b.cardStart();
@@ -9030,7 +6572,7 @@ public class MainActivity extends Activity {
                 b.infoRow(b.t("App", "التطبيق"), "Controlatron", true);
                 b.infoRow(b.t("Developer", "المطوّر"), "Mouhamed Dhia Chemkhi", false);
                 b.infoRow(b.t("Publisher", "الناشر"), "Xoventic", false);
-                b.infoRow(b.t("Version", "الإصدار"), "9.21-Java", false);
+                b.infoRow(b.t("Version", "الإصدار"), "9.24-Java", false);
                 b.cardEnd(start, top);
 
                 b.section(b.t("Reset", "إعادة الضبط"));
@@ -9041,7 +6583,7 @@ public class MainActivity extends Activity {
         private String buildKey() {
             StringBuilder k = new StringBuilder();
             k.append(scr).append('|').append(tab).append('|');
-            k.append(themeIndex).append('|').append(buttonStyle).append('|').append(buttons3d).append('|');
+            k.append(themeIndex).append('|').append(buttonStyle).append('|');
             k.append(stickStyleOverride).append('|').append(Strings.lang).append('|');
             k.append(floatingStick).append(',').append(stickFree).append(',').append(stickFreePct).append(',');
             k.append(stickRangePct).append(',').append(invertX).append(',').append(invertY).append(',');
@@ -9371,6 +6913,7 @@ public class MainActivity extends Activity {
             for (int i = 0; i < cws.size(); i++) drawWidget(c, cws.get(i), areaX, oy);
             drawPress(c, areaX, oy, areaX, areaY, areaW, areaH);
             c.restore();
+            drawScrollBar(c, dx, areaY, dw, areaH, scroll, cScrollMax);
         }
 
         private void drawSettings(Canvas c, float ease) {
@@ -9390,6 +6933,22 @@ public class MainActivity extends Activity {
             }
             for (int i = 0; i < cws.size(); i++) drawWidget(c, cws.get(i), 0f, oy);
             drawPress(c, 0f, oy, 0f, 0f, W, H);
+            drawScrollBar(c, 0f, 12f * dp, W, H - 24f * dp, sc, cScrollMax);
+        }
+
+        /** Slim scroll indicator for menu and settings when the list scrolls. */
+        private void drawScrollBar(Canvas c, float ax, float ay, float aw, float ah, float scroll, float scrollMax) {
+            if (scrollMax <= 1f || ah <= 0f) return;
+            Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+            float tw = 3.5f * dp;
+            float pad = 5f * dp;
+            float x = isRtlLang() ? ax + pad : ax + aw - tw - pad;
+            float bh = Math.max(28f * dp, ah * ah / (ah + scrollMax));
+            if (bh > ah) bh = ah;
+            float frac = Math.max(0f, Math.min(1f, scroll / scrollMax));
+            float y = ay + (ah - bh) * frac;
+            p.setColor(withAlpha(blend(themeCacheText, themeCacheBg, 0.55f), 0.5f));
+            c.drawRoundRect(new RectF(x, y, x + tw, y + bh), tw / 2f, tw / 2f, p);
         }
 
         private int withAlpha(int color, float alpha) {
@@ -10207,7 +7766,6 @@ public class MainActivity extends Activity {
                     cfgChanged();
                     if (identityFollowsPreset) republishIdentity();
                     break;
-                case A_TOGGLE_3D: buttons3d = !buttons3d; cfgChanged(); break;
                 case A_STICK_STYLE: stickStyleOverride = Math.max(-1, Math.min(2, arg)); cfgChanged(); break;
                 case A_LANGUAGE:
                     if (arg >= 0 && arg < Strings.CODES.length && arg != Strings.lang) {
