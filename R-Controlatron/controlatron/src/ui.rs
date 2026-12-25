@@ -2056,7 +2056,7 @@ fn build_menu(b: &mut B) {
 
     b.y += b.dp(14.0);
     let foot_size = b.dp(11.0);
-    let foot = "R-Controlatron 9.24-Rust".to_string();
+    let foot = "R-Controlatron 9.25-Rust".to_string();
     b.text_at(
         b.x + b.cw / 2.0,
         b.y + foot_size,
@@ -2447,7 +2447,7 @@ fn build_settings(b: &mut B, tab: usize) {
             let pub_lbl = b.t("Publisher", "الناشر");
             b.info_row(&pub_lbl, "Xoventic", false);
             let ver = b.t("Version", "الإصدار");
-            b.info_row(&ver, "9.24-Rust", false);
+            b.info_row(&ver, "9.25-Rust", false);
             b.card_end(start, top);
 
             b.section(&b.t("Reset", "إعادة الضبط"));
@@ -4185,7 +4185,6 @@ impl Ui {
             self.hits.push(Hot { rect: shifted, hit });
             self.hit_btns.push(c.hit_btns.get(i).copied().flatten());
         }
-        draw_scrollbar(frame, RectF::new(dx, area_y, dw, area_h), scroll, scroll_max, rtl, pal, dp);
         self.draw_press(frame, text, rtl, area_x, area_y - scroll, area);
     }
 
@@ -4300,53 +4299,7 @@ impl Ui {
             self.hits.push(Hot { rect: shifted, hit });
             self.hit_btns.push(c.hit_btns.get(i).copied().flatten());
         }
-        draw_scrollbar(
-            frame,
-            RectF::new(0.0, 12.0 * dp, w, h - 24.0 * dp),
-            scroll,
-            scroll_max,
-            cfg.rtl(),
-            pal,
-            dp,
-        );
         self.draw_press(frame, text, cfg.rtl(), 0.0, slide - scroll, RectF::new(0.0, 0.0, w, h));
-    }
-}
-
-/// Slim scroll indicator for menu and settings when the list scrolls.
-fn draw_scrollbar(
-    frame: &mut Pixmap,
-    area: RectF,
-    scroll: f32,
-    scroll_max: f32,
-    rtl: bool,
-    pal: &Palette,
-    dp: f32,
-) {
-    if scroll_max <= 1.0 || area.h <= 0.0 {
-        return;
-    }
-    let tw = 3.5 * dp;
-    let pad = 5.0 * dp;
-    let x = if rtl { area.x + pad } else { area.x + area.w - tw - pad };
-    let mut bh = (area.h * area.h / (area.h + scroll_max)).max(28.0 * dp);
-    if bh > area.h {
-        bh = area.h;
-    }
-    let frac = (scroll / scroll_max).clamp(0.0, 1.0);
-    let y = area.y + (area.h - bh) * frac;
-    let c = blend(pal.text, pal.bg, 0.55);
-    let mut p = Paint::default();
-    p.anti_alias = true;
-    p.set_color(Color::from_rgba8(
-        ((c >> 16) & 0xFF) as u8,
-        ((c >> 8) & 0xFF) as u8,
-        (c & 0xFF) as u8,
-        125,
-    ));
-    let half = tw / 2.0;
-    if let Some(path) = round_rect_path(x, y, tw, bh, [half, half, half, half]) {
-        frame.fill_path(&path, &p, tiny_skia::FillRule::Winding, Transform::identity(), None);
     }
 }
 

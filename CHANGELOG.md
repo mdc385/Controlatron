@@ -3,6 +3,15 @@
 All notable releases of Controlatron. Download the APKs from
 [GitHub Releases](../../releases).
 
+## v9.25 - 2026-12-25
+
+Both apps (Controlatron 9.25-Java, versionCode 48; R-Controlatron 9.25-Rust,
+versionCode 27).
+
+- Removed the side scroll bar that v9.24 added to the menu and the settings.
+  The GUI polish from v9.24 stays (taller rows, wider padding, bigger section
+  headers).
+
 ## v9.24 - 2026-12-25
 
 Both apps (Controlatron 9.24-Java, versionCode 47; R-Controlatron 9.24-Rust,

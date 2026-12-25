@@ -6572,7 +6572,7 @@ public class MainActivity extends Activity {
                 b.infoRow(b.t("App", "التطبيق"), "Controlatron", true);
                 b.infoRow(b.t("Developer", "المطوّر"), "Mouhamed Dhia Chemkhi", false);
                 b.infoRow(b.t("Publisher", "الناشر"), "Xoventic", false);
-                b.infoRow(b.t("Version", "الإصدار"), "9.24-Java", false);
+                b.infoRow(b.t("Version", "الإصدار"), "9.25-Java", false);
                 b.cardEnd(start, top);
 
                 b.section(b.t("Reset", "إعادة الضبط"));
@@ -6913,7 +6913,6 @@ public class MainActivity extends Activity {
             for (int i = 0; i < cws.size(); i++) drawWidget(c, cws.get(i), areaX, oy);
             drawPress(c, areaX, oy, areaX, areaY, areaW, areaH);
             c.restore();
-            drawScrollBar(c, dx, areaY, dw, areaH, scroll, cScrollMax);
         }
 
         private void drawSettings(Canvas c, float ease) {
@@ -6933,22 +6932,6 @@ public class MainActivity extends Activity {
             }
             for (int i = 0; i < cws.size(); i++) drawWidget(c, cws.get(i), 0f, oy);
             drawPress(c, 0f, oy, 0f, 0f, W, H);
-            drawScrollBar(c, 0f, 12f * dp, W, H - 24f * dp, sc, cScrollMax);
-        }
-
-        /** Slim scroll indicator for menu and settings when the list scrolls. */
-        private void drawScrollBar(Canvas c, float ax, float ay, float aw, float ah, float scroll, float scrollMax) {
-            if (scrollMax <= 1f || ah <= 0f) return;
-            Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-            float tw = 3.5f * dp;
-            float pad = 5f * dp;
-            float x = isRtlLang() ? ax + pad : ax + aw - tw - pad;
-            float bh = Math.max(28f * dp, ah * ah / (ah + scrollMax));
-            if (bh > ah) bh = ah;
-            float frac = Math.max(0f, Math.min(1f, scroll / scrollMax));
-            float y = ay + (ah - bh) * frac;
-            p.setColor(withAlpha(blend(themeCacheText, themeCacheBg, 0.55f), 0.5f));
-            c.drawRoundRect(new RectF(x, y, x + tw, y + bh), tw / 2f, tw / 2f, p);
         }
 
         private int withAlpha(int color, float alpha) {
