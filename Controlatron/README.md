@@ -57,3 +57,6 @@ Both apps share `res/` and `assets/` at the repository root; the launcher icon
 lives in each app's own `res-icon/` folder. The default icon of both apps is
 `assets/app_icon.jpg` (black gamepad on light grey), built by
 `tools/make-icons.py`.
+The small GUI icons (menu, settings tabs and rows, snooze pill) use the D2
+icon set (d2lang/d2, icons.d2lang.com), stored in shared
+`res/drawable-nodpi/d2_*.png`.
