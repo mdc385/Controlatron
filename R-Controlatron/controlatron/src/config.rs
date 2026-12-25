@@ -335,8 +335,9 @@ impl Config {
                             }
                         }
                     }
+                    // Only l<number> is a layout line; "lang" falls through.
+                    continue;
                 }
-                continue;
             }
             let Ok(v) = value.parse::<i64>() else {
                 continue;

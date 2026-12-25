@@ -38,6 +38,7 @@ import android.os.SystemClock;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.os.VibratorManager;
+import android.view.Display;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
@@ -402,6 +403,7 @@ public class MainActivity extends Activity {
             setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
             getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         } catch (Exception ignored) { }
+        applyMaxRefreshRate();
         Strings.load(this);
         prefs = getSharedPreferences("switchpad", MODE_PRIVATE);
         for (int i = 0; i < customPos.length; i++) {
@@ -1957,7 +1959,7 @@ public class MainActivity extends Activity {
             }
         }));
         divider(app);
-        app.addView(navRow("About Controlatron", "v9.22", new Runnable() {
+        app.addView(navRow("About Controlatron", "v9.23", new Runnable() {
             @Override public void run() { showPanel(SCREEN_ABOUT); }
         }));
         addRow(c, app, 10f);
@@ -3813,7 +3815,7 @@ public class MainActivity extends Activity {
         LinearLayout d = group();
         infoRow(d, tr("Developer"), "Xoventic");
         divider(d);
-        infoRow(d, tr("Version"), "9.22-Java  (43)");
+        infoRow(d, tr("Version"), "9.23-Java  (46)");
         divider(d);
         infoRow(d, tr("Device"), Build.MANUFACTURER + " " + Build.MODEL);
         divider(d);
@@ -4660,9 +4662,10 @@ public class MainActivity extends Activity {
         padTitle = prefs.getBoolean("padtitle", true);
         edgeGlowOn = prefs.getBoolean("edgeglow", true);
         stickStyleOverride = clampInt(prefs.getInt("stickstyle", 2), -1, 2);
-        settingsZoomPct = 130;
-        activeProfile = "Default";
-        selectedProfile = 0;
+        settingsZoomPct = clampInt(prefs.getInt("settingszoom", 130), 90, 170);
+        activeProfile = prefs.getString("active_profile", "Default");
+        if (activeProfile == null || activeProfile.length() == 0) activeProfile = "Default";
+        selectedProfile = Math.max(0, profileIndex(readProfiles(), activeProfile));
 
         int cfgver = prefs.getInt("cfgver", 0);
         for (int i = 0; i < customPos.length; i++) {
@@ -4948,6 +4951,7 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         UpdateBridge.refresh();
+        applyMaxRefreshRate();
         lastActivityMs = SystemClock.uptimeMillis();
         releaseAll();
         if (hid == null) {
@@ -4961,6 +4965,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onPause() {
+        saveConfig();
         releaseAll();
         super.onPause();
     }
@@ -5368,6 +5373,29 @@ public class MainActivity extends Activity {
         try {
             if (keepScreenOn) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
             else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        } catch (Throwable ignored) { }
+    }
+
+    /** Asks the display to run at its highest supported refresh rate. */
+    private void applyMaxRefreshRate() {
+        try {
+            if (Build.VERSION.SDK_INT < 23) return;
+            Display d = getWindowManager().getDefaultDisplay();
+            Display.Mode[] modes = d.getSupportedModes();
+            if (modes == null || modes.length == 0) return;
+            int bestId = d.getMode().getModeId();
+            float best = 0f;
+            for (Display.Mode m : modes) {
+                if (m.getRefreshRate() > best + 0.5f) {
+                    best = m.getRefreshRate();
+                    bestId = m.getModeId();
+                }
+            }
+            WindowManager.LayoutParams lp = getWindow().getAttributes();
+            if (lp.preferredDisplayModeId != bestId) {
+                lp.preferredDisplayModeId = bestId;
+                getWindow().setAttributes(lp);
+            }
         } catch (Throwable ignored) { }
     }
 
@@ -7870,7 +7898,7 @@ public class MainActivity extends Activity {
             /* D2 icon set artwork (res/drawable-nodpi/d2_*.png), same in both apps. */
             Bitmap d2 = d2Bitmap(kind);
             if (d2 != null) {
-                float half = size * 0.62f;
+                float half = size * 0.56f;
                 irect.set(cx - half, cy - half, cx + half, cy + half);
                 c.drawBitmap(d2, null, irect, ip);
                 return;

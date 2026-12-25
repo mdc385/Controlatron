@@ -38,7 +38,7 @@ use geom::*;
 use hid::{Hid, ST_CONNECTED};
 use input::{handle_motion, Input};
 use pad::Renderer;
-use platform::{apply_immersive, apply_keep_screen_on};
+use platform::{apply_immersive, apply_keep_screen_on, apply_max_refresh};
 use splash::Splash;
 use ui::Ui;
 use update::Update;
@@ -154,10 +154,9 @@ pub extern "C" fn android_main(app: AndroidApp) {
             && hid.as_ref().map_or(false, |h| h.state == ST_CONNECTED)
             && turbo_face_pressed(&input, &cfg);
         let timeout = if need_draw || ui.is_animating() || splash.active() {
-            // About 60 frames per second while something moves. Input events
-            // still wake the loop at once, so touch response is not capped.
-            // Half the old rate: less CPU and battery on old phones.
-            Duration::from_millis(16)
+            // Up to the display refresh rate while something moves. Input
+            // events still wake the loop at once, so touch is never delayed.
+            Duration::from_millis(6)
         } else if turbo_any {
             Duration::from_millis(10)
         } else if need_save {
@@ -173,6 +172,7 @@ pub extern "C" fn android_main(app: AndroidApp) {
                 need_draw = true;
                 want_immersive = true;
                 want_keep = true;
+                want_refresh = true;
             }
             PollEvent::Main(MainEvent::WindowResized { .. }) => {
                 need_draw = true;
@@ -199,6 +199,12 @@ pub extern "C" fn android_main(app: AndroidApp) {
                 need_draw = true;
             }
             PollEvent::Main(MainEvent::Destroy) => {
+                // Flush pending settings so the last change is never lost.
+                if cfg_dirty || need_save {
+                    cfg_dirty = false;
+                    need_save = false;
+                    cfg.save(&cfg_path);
+                }
                 if let Some(h) = hid.as_ref() {
                     h.shutdown();
                 }
@@ -523,6 +529,7 @@ pub extern "C" fn android_main(app: AndroidApp) {
         }
         if want_refresh {
             want_refresh = false;
+            unsafe { apply_max_refresh(&app); }
             if let Some(h) = hid.as_ref() {
                 h.refresh();
             }
@@ -560,7 +567,7 @@ pub extern "C" fn android_main(app: AndroidApp) {
         }
         // Write the config once the changes settle (a slider drag changes the
         // settings every frame; one atomic write is enough).
-        if need_save && cfg_dirty_at.elapsed() >= Duration::from_millis(350) {
+        if need_save && cfg_dirty_at.elapsed() >= Duration::from_millis(150) {
             need_save = false;
             cfg.save(&cfg_path);
             log::info!("config saved");
@@ -806,7 +813,7 @@ fn diag_report(cfg: &Config, h: &Hid) -> String {
         _ => 500,
     };
     format!(
-        "R-Controlatron 9.22-Rust diagnostics\nLink: {link}\nPC: {}\nLink time: {link_time}\nLatency: {} ms\nReport rate: {rate} Hz\nReports sent: {}\nSend failures: {}\nReconnects: {}\nTheme: {}\nLanguage: {}\n",
+        "R-Controlatron 9.23-Rust diagnostics\nLink: {link}\nPC: {}\nLink time: {link_time}\nLatency: {} ms\nReport rate: {rate} Hz\nReports sent: {}\nSend failures: {}\nReconnects: {}\nTheme: {}\nLanguage: {}\n",
         if h.host.is_empty() { "-" } else { h.host.as_str() },
         h.latency_ms.max(0),
         h.sent,

@@ -166,15 +166,15 @@ with a USB Bluetooth dongle (Windows has the driver built in).
 
 ## 📥 Download
 
-Get the latest APKs from the [**v9.16-rust release**](https://github.com/mdc385/Controlatron/releases/tag/v9.16-rust) (Rust) and the [**v9.16 release**](https://github.com/mdc385/Controlatron/releases/tag/v9.16) (Java).
-Every release ships **three signed APKs**:
+Get the latest APKs from the [**v9.23-rust release**](https://github.com/mdc385/Controlatron/releases/tag/v9.23-rust) (Rust) and the [**v9.23 release**](https://github.com/mdc385/Controlatron/releases/tag/v9.23) (Java).
+Every release ships signed APKs:
 
 | APK | Native libraries | Use it on |
 | --- | --- | --- |
-| [**R-Controlatron-v9.16.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.16-rust/R-Controlatron-v9.16.apk) | `arm64-v8a` + `armeabi-v7a` + `x86_64` | Any phone or emulator — **recommended** (Rust) |
-| [**Controlatron-v9.16.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.16/Controlatron-v9.16.apk) | pure Java, no native libraries | Any phone or emulator (Java) |
-| [**R-Controlatron-v9.16-arm64.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.16-rust/R-Controlatron-v9.16-arm64.apk) | `arm64-v8a` | Modern 64-bit phones (smaller download) |
-| [**R-Controlatron-v9.16-armv7.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.16-rust/R-Controlatron-v9.16-armv7.apk) | `armeabi-v7a` | Older 32-bit phones |
+| [**R-Controlatron-v9.23.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.23-rust/R-Controlatron-v9.23.apk) | `arm64-v8a` + `armeabi-v7a` | Any phone — **recommended** (Rust) |
+| [**Controlatron-v9.23.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.23/Controlatron-v9.23.apk) | pure Java, no native libraries | Any phone or emulator (Java) |
+| [**R-Controlatron-v9.23-arm64.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.23-rust/R-Controlatron-v9.23-arm64.apk) | `arm64-v8a` | Modern 64-bit phones (smaller download) |
+| [**R-Controlatron-v9.23-armv7.apk**](https://github.com/mdc385/Controlatron/releases/download/v9.23-rust/R-Controlatron-v9.23-armv7.apk) | `armeabi-v7a` | Older 32-bit phones |
 
 Each APK is signed (v1 + v2 + v3) with the Controlatron release key and
 aligned with `zipalign -P 16`.
@@ -487,9 +487,12 @@ The script compiles the Rust crate for three ABIs, compiles the Java bridges
 with `javac` + `d8`, links resources with `aapt2`, then packs, aligns
 (`zipalign -P 16`), signs and verifies three APKs in `release/`:
 
-- `R-Controlatron-v9.16.apk` (universal)
-- `R-Controlatron-v9.16-arm64.apk`
-- `R-Controlatron-v9.16-armv7.apk`
+- `R-Controlatron-v9.23.apk` (universal: arm64-v8a + armeabi-v7a)
+- `R-Controlatron-v9.23-arm64.apk`
+- `R-Controlatron-v9.23-armv7.apk`
+
+It also builds `R-Controlatron-x86_64-test.apk` in `R-Controlatron/build/`
+for the x86_64 emulator; that APK is not released.
 
 The normal Java app needs only the SDK (no NDK, no Rust, no gcc):
 
@@ -497,7 +500,7 @@ The normal Java app needs only the SDK (no NDK, no Rust, no gcc):
 powershell -NoProfile -ExecutionPolicy Bypass -File Controlatron\build.ps1
 ```
 
-It builds `Controlatron-v9.16.apk` into `release/`.
+It builds `Controlatron-v9.23.apk` into `release/`.
 
 No Gradle is used.
 

@@ -1,9 +1,11 @@
-# R-Controlatron v9.22 (Rust) - Android build script
+# R-Controlatron v9.23 (Rust) - Android build script
 #
 # Builds three signed APKs into <repo>/release:
-#   R-Controlatron-v9.22.apk         universal (arm64-v8a, armeabi-v7a, x86_64)
-#   R-Controlatron-v9.22-arm64.apk   arm64-v8a phones only
-#   R-Controlatron-v9.22-armv7.apk   armeabi-v7a phones only
+#   R-Controlatron-v9.23.apk         universal (arm64-v8a, armeabi-v7a)
+#   R-Controlatron-v9.23-arm64.apk   arm64-v8a phones only
+#   R-Controlatron-v9.23-armv7.apk   armeabi-v7a phones only
+# Also builds an x86_64 emulator APK into <repo>/R-Controlatron/build
+# (not a release; for testing on an x86_64 emulator only).
 #
 # Requirements:
 #   - Android SDK with platform 35/36 and NDK
@@ -28,7 +30,7 @@ $RELEASE = Join-Path $ROOT 'release'
 $RES = Join-Path $ROOT 'res'
 $RESICON = Join-Path $HERE 'res-icon'
 $KEYSTORE = Join-Path $ROOT 'switchpad.keystore'
-$VERSION = '9.22'
+$VERSION = '9.23'
 
 function Fail($msg) { Write-Host "FAILED: $msg"; exit 1 }
 function Check([string]$what) {
@@ -151,10 +153,10 @@ foreach ($t in $TARGETS) {
 }
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 
-function Build-Apk([string]$outName, [string[]]$abis) {
+function Build-Apk([string]$outName, [string[]]$abis, [string]$dest = $RELEASE) {
     $apk = Join-Path $BUILD "$outName.unsigned.apk"
     Copy-Item $base $apk -Force
-    $jarArgs = @('uf0', $apk)
+    $jarArgs = @('uf', $apk)
     foreach ($abi in $abis) {
         $jarArgs += @('-C', $libs, "lib/$abi/libmain.so")
     }
@@ -164,7 +166,7 @@ function Build-Apk([string]$outName, [string[]]$abis) {
     $aligned = Join-Path $BUILD "$outName.aligned.apk"
     & $zipalign -P 16 -f 4 $apk $aligned
     if ($LASTEXITCODE -ne 0) { Fail "zipalign failed for $outName" }
-    $out = Join-Path $RELEASE $outName
+    $out = Join-Path $dest $outName
     $log = & $apksigner sign --ks $KEYSTORE --ks-pass env:SWITCHPAD_KS_PASS --key-pass env:SWITCHPAD_KS_PASS --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true --v4-signing-enabled false --out $out $aligned 2>&1
     if ($LASTEXITCODE -ne 0) { $log | Write-Host; Fail "apksigner sign failed for $outName" }
     & $apksigner verify $out
@@ -180,8 +182,9 @@ function Build-Apk([string]$outName, [string[]]$abis) {
     Write-Host "      $outName  [$($abis -join ', ')]  SHA256 $hash"
 }
 
-Build-Apk "R-Controlatron-v$VERSION.apk" @('arm64-v8a', 'armeabi-v7a', 'x86_64')
+Build-Apk "R-Controlatron-v$VERSION.apk" @('arm64-v8a', 'armeabi-v7a')
 Build-Apk "R-Controlatron-v$VERSION-arm64.apk" @('arm64-v8a')
 Build-Apk "R-Controlatron-v$VERSION-armv7.apk" @('armeabi-v7a')
+Build-Apk 'R-Controlatron-x86_64-test.apk' @('x86_64') $BUILD
 
 Write-Host "[5/5] done. APKs are in $RELEASE"

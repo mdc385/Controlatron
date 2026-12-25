@@ -202,3 +202,78 @@ pub unsafe fn apply_immersive(app: &AndroidApp) {
         }
     }
 }
+
+/// Asks the window to run at the highest refresh rate the display supports.
+/// The work runs on the UI thread inside HidBridge.maxRefresh(Activity).
+pub unsafe fn apply_max_refresh(app: &AndroidApp) {
+    let vm = app.vm_as_ptr() as *mut jni_sys::JavaVM;
+    let activity = app.activity_as_ptr() as jni_sys::jobject;
+    if vm.is_null() || activity.is_null() {
+        return;
+    }
+    let vm_iface = &**vm;
+    let mut env_raw: *mut c_void = std::ptr::null_mut();
+    let get_env = vm_iface.GetEnv.unwrap();
+    if get_env(vm, &mut env_raw, jni_sys::JNI_VERSION_1_6) != jni_sys::JNI_OK {
+        let attach = vm_iface.AttachCurrentThread.unwrap();
+        if attach(vm, &mut env_raw, std::ptr::null_mut()) != jni_sys::JNI_OK {
+            return;
+        }
+    }
+    if env_raw.is_null() {
+        return;
+    }
+    let env_ptr = env_raw as *mut jni_sys::JNIEnv;
+    let vtable = *(env_ptr as *const jni_sys::JNIEnv);
+    let t = &*vtable;
+    let cstr = |s: &'static [u8]| s.as_ptr() as *const std::os::raw::c_char;
+
+    // app classes live in the APK class loader, not the system one
+    let act_class = (t.GetObjectClass.unwrap())(env_ptr, activity);
+    let get_loader = (t.GetMethodID.unwrap())(
+        env_ptr,
+        act_class,
+        cstr(b"getClassLoader\0"),
+        cstr(b"()Ljava/lang/ClassLoader;\0"),
+    );
+    if get_loader.is_null() {
+        clear_exc(t, env_ptr, "getClassLoader id");
+        return;
+    }
+    let loader = (t.CallObjectMethod.unwrap())(env_ptr, activity, get_loader);
+    if clear_exc(t, env_ptr, "getClassLoader") || loader.is_null() {
+        return;
+    }
+    let loader_class = (t.FindClass.unwrap())(env_ptr, cstr(b"java/lang/ClassLoader\0"));
+    clear_exc(t, env_ptr, "FindClass ClassLoader");
+    if loader_class.is_null() {
+        return;
+    }
+    let load_class = (t.GetMethodID.unwrap())(
+        env_ptr,
+        loader_class,
+        cstr(b"loadClass\0"),
+        cstr(b"(Ljava/lang/String;)Ljava/lang/Class;\0"),
+    );
+    if load_class.is_null() {
+        clear_exc(t, env_ptr, "loadClass id");
+        return;
+    }
+    let name = (t.NewStringUTF.unwrap())(env_ptr, cstr(b"com.mouha.switchpad.rust.HidBridge\0"));
+    let local = (t.CallObjectMethod.unwrap())(env_ptr, loader, load_class, name);
+    if clear_exc(t, env_ptr, "loadClass HidBridge") || local.is_null() {
+        return;
+    }
+    let m_refresh = (t.GetStaticMethodID.unwrap())(
+        env_ptr,
+        local,
+        cstr(b"maxRefresh\0"),
+        cstr(b"(Landroid/app/Activity;)V\0"),
+    );
+    if !clear_exc(t, env_ptr, "maxRefresh id") && !m_refresh.is_null() {
+        (t.CallStaticVoidMethod.unwrap())(env_ptr, local, m_refresh, activity);
+        clear_exc(t, env_ptr, "maxRefresh");
+    }
+    (t.DeleteLocalRef.unwrap())(env_ptr, local);
+    (t.DeleteLocalRef.unwrap())(env_ptr, name);
+}

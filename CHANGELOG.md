@@ -3,6 +3,34 @@
 All notable releases of Controlatron. Download the APKs from
 [GitHub Releases](../../releases).
 
+## v9.23 - 2026-12-25
+
+Both apps (Controlatron 9.23-Java, versionCode 46; R-Controlatron 9.23-Rust,
+versionCode 25).
+
+- **Launcher icon no longer zoomed**: `tools/make-icons.py` keeps a safe
+  margin in the adaptive foreground (art 300 px in the 432 px layer) and
+  centers the art at 448 px on the 512 px legacy icon. Both apps use the
+  rebuilt icons.
+- **GUI icons**: the D2 icons are drawn 10% smaller (factor 1.12; Java
+  half = size * 0.56), so they fit inside their rows.
+- **Settings and layout survive updates and restarts**:
+  - Controlatron (Java): `loadConfig` now reads `active_profile` and
+    `settingszoom` (they were always reset to Default / 130), and `onPause`
+    saves the config.
+  - R-Controlatron: fixed the config reader that skipped every key starting
+    with `l`, so `lang=` was ignored and the language reset on every start.
+    The config is also saved on Destroy and after 150 ms (was 350 ms).
+- **Max refresh rate and smoother frame loop**: both apps ask the window for
+  the highest refresh mode the display reports (`preferredDisplayModeId`),
+  on start and on resume. The R-Controlatron draw loop polls at 6 ms
+  (was 16 ms).
+- **Smaller R-Controlatron APKs**: native libraries are compressed inside
+  the APK (the manifest already extracts them), and the universal APK ships
+  arm64-v8a + armeabi-v7a only. Universal 16.2 -> 7.7 MB, arm64 6.6 ->
+  4.7 MB, armv7 6.3 -> 4.7 MB. A separate x86_64 test APK is built into
+  `R-Controlatron/build/` for the emulator and is not released.
+
 ## v9.22 - 2026-12-25
 
 Both apps (Controlatron 9.22-Java, versionCode 45; R-Controlatron 9.22-Rust,

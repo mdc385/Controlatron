@@ -1,8 +1,9 @@
 """Builds the launcher icons for both apps.
 
 Both apps use the same default icon: assets/app_icon.jpg (a black gamepad
-on a light grey background, 736x736), used full-bleed, not cropped and not
-zoomed. It is the single icon of Controlatron (Java) and R-Controlatron.
+on a light grey background, 736x736). The adaptive foreground keeps a safe
+margin around the gamepad so launchers do not crop it. It is the single
+icon of Controlatron (Java) and R-Controlatron.
 """
 from PIL import Image, ImageDraw
 import os
@@ -33,8 +34,10 @@ def place(bg, art, width):
 
 
 def full_icon(art):
-    """Full square icon: the artwork itself, resized to 512 x 512."""
-    return art.resize((BASE, BASE), Image.LANCZOS).convert('RGB')
+    """Square icon: artwork on the icon grey, with a margin around it."""
+    bg = Image.new('RGBA', (BASE, BASE), ICON_BG + (255,))
+    place(bg, art, 448)
+    return bg.convert('RGB')
 
 
 def build_app(app_dir, art, master):
@@ -61,9 +64,10 @@ def build_app(app_dir, art, master):
                 '    <foreground android:drawable="@drawable/ic_launcher_fg" />\n'
                 '</adaptive-icon>\n')
 
-    # foreground: the icon fills the 108dp layer; the launcher masks the edges.
+    # foreground: 108dp layer; only the central 72dp (288 of 432 px) is
+    # visible after the launcher mask, so the art stays at 300 px.
     fg = Image.new('RGBA', (432, 432), (0, 0, 0, 0))
-    place(fg, art, 432)
+    place(fg, art, 300)
     fg.save(os.path.join(res, 'drawable-nodpi', 'ic_launcher_fg.png'), optimize=True)
 
     # full square icon (about screen and previews)

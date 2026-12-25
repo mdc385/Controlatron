@@ -21,6 +21,9 @@ import android.os.VibrationAttributes;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.os.VibratorManager;
+import android.view.Display;
+import android.view.Window;
+import android.view.WindowManager;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -37,6 +40,34 @@ import java.util.concurrent.locks.LockSupport;
  * sender thread, rumble output and connection state.
  */
 public final class HidBridge {
+
+    /** Asks the window to run at the highest refresh rate the display has. */
+    public static void maxRefresh(final Activity a) {
+        if (a == null || Build.VERSION.SDK_INT < 23) return;
+        a.runOnUiThread(new Runnable() {
+            @Override public void run() {
+                try {
+                    Window w = a.getWindow();
+                    WindowManager wm = a.getWindowManager();
+                    Display d = wm.getDefaultDisplay();
+                    Display.Mode[] modes = d.getSupportedModes();
+                    int bestId = d.getMode().getModeId();
+                    float best = 0f;
+                    for (Display.Mode m : modes) {
+                        if (m.getRefreshRate() > best + 0.5f) {
+                            best = m.getRefreshRate();
+                            bestId = m.getModeId();
+                        }
+                    }
+                    WindowManager.LayoutParams lp = w.getAttributes();
+                    if (lp.preferredDisplayModeId != bestId) {
+                        lp.preferredDisplayModeId = bestId;
+                        w.setAttributes(lp);
+                    }
+                } catch (Throwable ignored) { }
+            }
+        });
+    }
 
     /* These numbers must match src/hid.rs. */
     private static final int STATE_STARTING = 0;

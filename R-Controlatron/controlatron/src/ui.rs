@@ -396,7 +396,7 @@ fn d2_icon(kind: IconKind) -> Option<&'static Pixmap> {
 /// vector fallback in the theme colour.
 fn draw_icon(pix: &mut Pixmap, kind: IconKind, cx: f32, cy: f32, size: f32, color: u32, width: f32) {
     if let Some(bmp) = d2_icon(kind) {
-        crate::art::draw_bitmap(pix, bmp, cx, cy, size * 1.24, tiny_skia::FilterQuality::Bilinear, 1.0);
+        crate::art::draw_bitmap(pix, bmp, cx, cy, size * 1.12, tiny_skia::FilterQuality::Bilinear, 1.0);
         return;
     }
     let s = size * 0.5;
@@ -2057,7 +2057,7 @@ fn build_menu(b: &mut B) {
 
     b.y += b.dp(14.0);
     let foot_size = b.dp(11.0);
-    let foot = "R-Controlatron 9.22-Rust".to_string();
+    let foot = "R-Controlatron 9.23-Rust".to_string();
     b.text_at(
         b.x + b.cw / 2.0,
         b.y + foot_size,
