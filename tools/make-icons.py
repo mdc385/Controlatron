@@ -1,11 +1,8 @@
 """Builds the launcher icons for both apps.
 
-Same gamepad artwork centered on a solid background, not zoomed: the artwork
-takes about 58% of the square icon width. The artwork is the D2 icon set
-gamepad icon (d2lang/d2, https://icons.d2lang.com/tech%2F048-gamepad.svg),
-saved as assets/icon_d2.png.
-Controlatron (Java): red background (#E01B24).
-R-Controlatron (Rust): pure orange background (#FF8000).
+Both apps use the same default icon: assets/app_icon.jpg (a black gamepad
+on a light grey background, 736x736), used full-bleed, not cropped and not
+zoomed. It is the single icon of Controlatron (Java) and R-Controlatron.
 """
 from PIL import Image, ImageDraw
 import os
@@ -13,19 +10,16 @@ import shutil
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-RED = (224, 27, 36)
-RUST = (255, 128, 0)
+# Edge colour of the artwork, used as the adaptive icon background layer.
+ICON_BG = (227, 227, 227)
 
 BASE = 512
-ART = os.path.join(ROOT, 'assets', 'icon_d2.png')
-ART_FULL = 0.58   # artwork width / square icon width (not zoomed)
-ART_FG = 0.40     # artwork width / 432 px adaptive foreground layer
+ART = os.path.join(ROOT, 'assets', 'app_icon.jpg')
 
 
 def icon_art():
-    """The shared gamepad artwork, cropped to its visible pixels (RGBA)."""
-    im = Image.open(ART).convert('RGBA')
-    return im.crop(im.getbbox())
+    """The default app icon as a square RGBA image."""
+    return Image.open(ART).convert('RGBA')
 
 
 def place(bg, art, width):
@@ -38,13 +32,12 @@ def place(bg, art, width):
     return bg
 
 
-def full_icon(color, art):
-    bg = Image.new('RGBA', (BASE, BASE), color + (255,))
-    place(bg, art, int(round(BASE * ART_FULL)))
-    return bg.convert('RGB')
+def full_icon(art):
+    """Full square icon: the artwork itself, resized to 512 x 512."""
+    return art.resize((BASE, BASE), Image.LANCZOS).convert('RGB')
 
 
-def build_app(app_dir, color, art, master):
+def build_app(app_dir, art, master):
     res = os.path.join(app_dir, 'res-icon')
     if os.path.isdir(res):
         shutil.rmtree(res)
@@ -60,7 +53,7 @@ def build_app(app_dir, color, art, master):
         f.write('<?xml version="1.0" encoding="utf-8"?>\n'
                 '<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">\n'
                 '    <solid android:color="#FF%02X%02X%02X" />\n'
-                '</shape>\n' % (color[0], color[1], color[2]))
+                '</shape>\n' % (ICON_BG[0], ICON_BG[1], ICON_BG[2]))
     with open(os.path.join(res, 'mipmap-anydpi-v26', 'ic_launcher.xml'), 'w', newline='\n') as f:
         f.write('<?xml version="1.0" encoding="utf-8"?>\n'
                 '<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\n'
@@ -68,13 +61,13 @@ def build_app(app_dir, color, art, master):
                 '    <foreground android:drawable="@drawable/ic_launcher_fg" />\n'
                 '</adaptive-icon>\n')
 
-    # foreground: the artwork inside the safe zone of the 108dp layer
+    # foreground: the icon fills the 108dp layer; the launcher masks the edges.
     fg = Image.new('RGBA', (432, 432), (0, 0, 0, 0))
-    place(fg, art, int(round(432 * ART_FG)))
+    place(fg, art, 432)
     fg.save(os.path.join(res, 'drawable-nodpi', 'ic_launcher_fg.png'), optimize=True)
 
     # full square icon (about screen and previews)
-    full = full_icon(color, art)
+    full = full_icon(art)
     full.save(os.path.join(res, 'drawable-nodpi', 'app_icon.png'), optimize=True)
     master(full)
 
@@ -99,15 +92,15 @@ def main():
     os.makedirs(os.path.join(ROOT, 'docs', 'images'), exist_ok=True)
 
     build_app(
-        os.path.join(ROOT, 'Controlatron'), RED, art,
+        os.path.join(ROOT, 'Controlatron'), art,
         lambda im: im.save(os.path.join(ROOT, 'assets', 'app_icon_controlatron.png'), optimize=True),
     )
     build_app(
-        os.path.join(ROOT, 'R-Controlatron'), RUST, art,
+        os.path.join(ROOT, 'R-Controlatron'), art,
         lambda im: im.save(os.path.join(ROOT, 'assets', 'app_icon_rcontrolatron.png'), optimize=True),
     )
-    # keep assets/app_icon.png as the Java app icon (about/docs use)
-    full_icon(RED, art).save(os.path.join(ROOT, 'assets', 'app_icon.png'), optimize=True)
+    # assets/app_icon.png is the Java app icon (about/docs use)
+    full_icon(art).save(os.path.join(ROOT, 'assets', 'app_icon.png'), optimize=True)
     Image.open(os.path.join(ROOT, 'assets', 'app_icon_controlatron.png')).resize(
         (256, 256), Image.LANCZOS).save(
         os.path.join(ROOT, 'docs', 'images', 'icon-preview-java.png'))

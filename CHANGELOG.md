@@ -3,6 +3,16 @@
 All notable releases of Controlatron. Download the APKs from
 [GitHub Releases](../../releases).
 
+## v9.21 - 2026-12-25
+
+- **Default app icon changed**: both Controlatron (Java) and R-Controlatron now
+  use `assets/app_icon.jpg` (black gamepad on a light grey background) as the
+  launcher icon, full-bleed for both apps. The D2 gamepad artwork on red /
+  orange is no longer used. `tools/make-icons.py` builds both icon sets from
+  `assets/app_icon.jpg`.
+- Version 9.21-Java, versionCode 44. R-Controlatron icon resources are
+  updated (APK not rebuilt in this release).
+
 ## v9.20 - 2026-12-25
 
 Controlatron (Java edition) now uses the same UI design as R-Controlatron.

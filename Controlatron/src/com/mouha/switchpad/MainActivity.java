@@ -1957,7 +1957,7 @@ public class MainActivity extends Activity {
             }
         }));
         divider(app);
-        app.addView(navRow("About Controlatron", "v9.20", new Runnable() {
+        app.addView(navRow("About Controlatron", "v9.21", new Runnable() {
             @Override public void run() { showPanel(SCREEN_ABOUT); }
         }));
         addRow(c, app, 10f);
@@ -2681,7 +2681,7 @@ public class MainActivity extends Activity {
         c.setOrientation(LinearLayout.VERTICAL);
         int pad = (int) dp(18f);
         c.setPadding(pad, (int) dp(12f), pad, (int) dp(20f));
-        c.addView(pageHead(tr("Settings"), "v9.20   /   " + tr("Theme") + ": "
+        c.addView(pageHead(tr("Settings"), "v9.21   /   " + tr("Theme") + ": "
                 + tr(THEME_NAMES[themeIndex]) + "   /   " + padName, true));
         addGap(c, 14f);
         c.addView(tabBar());
@@ -3236,7 +3236,7 @@ public class MainActivity extends Activity {
 
         section(c, "About");
         LinearLayout aboutBox = group();
-        aboutBox.addView(navRow(tr("About Controlatron"), "v9.20", new Runnable() {
+        aboutBox.addView(navRow(tr("About Controlatron"), "v9.21", new Runnable() {
             @Override public void run() { showPanel(SCREEN_ABOUT); }
         }));
         addRow(c, aboutBox, 0f);
@@ -3813,7 +3813,7 @@ public class MainActivity extends Activity {
         LinearLayout d = group();
         infoRow(d, tr("Developer"), "Xoventic");
         divider(d);
-        infoRow(d, tr("Version"), "9.20-Java  (43)");
+        infoRow(d, tr("Version"), "9.21-Java  (43)");
         divider(d);
         infoRow(d, tr("Device"), Build.MANUFACTURER + " " + Build.MODEL);
         divider(d);
@@ -5877,7 +5877,7 @@ public class MainActivity extends Activity {
         boolean linked = host != null;
         long secs = linked && connectedAt > 0
                 ? Math.max(0, (System.currentTimeMillis() - connectedAt) / 1000) : 0;
-        String ver = "9.20-Java";
+        String ver = "9.21-Java";
         try {
             android.content.pm.PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
             ver = pi.versionName + " (" + pi.versionCode + ")";
@@ -8712,7 +8712,7 @@ public class MainActivity extends Activity {
             b.y += b.dp(14f);
             float footSize = b.dp(11f);
             b.textAt(b.x + b.cw / 2f, b.y + footSize, footSize,
-                    blend(themeCacheText, themeCacheBg, 0.50f), "Controlatron 9.20-Java", AL_C, false);
+                    blend(themeCacheText, themeCacheBg, 0.50f), "Controlatron 9.21-Java", AL_C, false);
             b.y += footSize * 2f + b.dp(6f);
         }
 
@@ -8975,7 +8975,7 @@ public class MainActivity extends Activity {
                 b.infoRow(b.t("App", "التطبيق"), "Controlatron", true);
                 b.infoRow(b.t("Developer", "المطوّر"), "Mouhamed Dhia Chemkhi", false);
                 b.infoRow(b.t("Publisher", "الناشر"), "Xoventic", false);
-                b.infoRow(b.t("Version", "الإصدار"), "9.20-Java", false);
+                b.infoRow(b.t("Version", "الإصدار"), "9.21-Java", false);
                 b.cardEnd(start, top);
 
                 b.section(b.t("Reset", "إعادة الضبط"));
